@@ -136,6 +136,12 @@ picks a port; without one it asks for a free one and prints the URL.
 
 ## Status
 
+![progress](docs/badges/progress.svg)
+
+The count is rendered from `docs/platforms.json` and folded from the plan's segment pages; CI
+refuses a stale image.
+
+
 Early, and specific about it: nothing is released, `package.json` stays at `0.0.0` until a first
 release, and two gaps are worth knowing before you start.
 

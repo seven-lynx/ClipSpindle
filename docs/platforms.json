@@ -1,0 +1,10 @@
+{
+  "progress": {"closed":23,"total":41},
+  "platforms": [
+    {
+      "id": "cli",
+      "name": "cli",
+      "state": "live"
+    }
+  ]
+}
