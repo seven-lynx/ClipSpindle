@@ -16,7 +16,27 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-08 · Give the merge commit its entry — the changelog check counts every
+- **pending** · 2026-12-16 · American spelling is the house style — the owner's ruling, and the pull
+  request template is the first file to carry it: its heading said `Behaviour`, and the owed
+  line under it repeated the word - so a reviewer copying the template got one spelling while
+  every commit before it said the other. Both now say `Behavior`. The ruling is the house's
+  rather than one file's: prose, comments and identifiers written from here are American -
+  `behavior`, `color`, `initialize`, `gray` - and the corpus that already says otherwise stands
+  until a step takes it, because rewriting a thousand lines of changelog to change one letter is
+  a diff nobody can read.
+  `.github/PULL_REQUEST_TEMPLATE.md`, `CHANGELOG.md`. Proved by `test/changelog.test.js`.
+
+- **750623e** · 2026-12-08 · A pull request template with eight named sections —
+  `.github/PULL_REQUEST_TEMPLATE.md` asks a branch's author eight questions in the order a reviewer
+  reads them: what, why, steps, verification, behavior, docs, refs and ruling. Each section is a
+  comment that says what it wants and what it refuses - a verification that copies the done event's
+  counts rather than claiming a check ran, a docs line that names what the diff made stale, a ruling
+  quoted from the note that asked for it and left standing until a person answers it. No source
+  change. This entry was written after the commit landed rather than in it, which is the one
+  order this file tolerates: the check counts every commit, and that commit arrived without one.
+  `.github/PULL_REQUEST_TEMPLATE.md`. Proved by `test/changelog.test.js`.
+
+- **3fbaf1e** · 2026-12-08 · Give the merge commit its entry — the changelog check counts every
   commit, including one the forge makes, and that is the only kind no turn can write into: it does
   not exist until it is made. This entry records `4487a6b` beside the two it carries and stamps the
   last of them, so `main` passes the gate it landed under. No source or doc changes. Proved by
