@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-19 · Seconds per usable shot — every take in the bench
+- **pending** · 2026-12-19 · The verdict, and what it rules out — the note states
+  the phone bar, the measured numbers per cell and model, what breaks first, what
+  ffmpeg fixes and what it cannot, and what the next purchase would buy: one 5B
+  cell clears the bar and every 1.3B take is spent. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **f9fb037** · 2026-12-19 · Seconds per usable shot — every take in the bench
   ledger is kept or spent against the phone bar, and the note states seconds per
   kept shot beside seconds per take for every window of both models: the 5B keeps
   8 of 64 takes, the 1.3B keeps none at arm's length. No source change. Proved by
