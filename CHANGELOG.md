@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-16 · American spelling is the house style — the owner's ruling, and the pull
+- **pending** · 2026-12-19 · The bench shoots one shot every way — one still sentence
+  across three resolutions, four windows, two step counts and two guidances for the
+  1.3B, and the same windows at both 720p shapes for the 5B: 64 takes in one ledger,
+  12.7 hours of wall clock, each row carrying the seed, the command and the seconds.
+  The bench is data in the ignored demo tree, so no source change. Proved by
+  `test/changelog.test.js`.
+
+- **1143933** · 2026-12-16 · American spelling is the house style — the owner's ruling, and the pull
   request template is the first file to carry it: its heading said `Behaviour`, and the owed
   line under it repeated the word - so a reviewer copying the template got one spelling while
   every commit before it said the other. Both now say `Behavior`. The ruling is the house's
