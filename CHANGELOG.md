@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-19 · The bench shoots one shot every way — one still sentence
+- **pending** · 2026-12-19 · The second model on the same card — Wan 2.2
+  TI2V-5B shoots the same four windows through its own driver named by the project,
+  at 1280x704 and 704x1280, h264 at 24 fps; the job record states the model, the
+  size and the seconds, and the runtime is a program the project names. No source
+  change. Proved by `test/changelog.test.js`.
+
+- **6853574** · 2026-12-19 · The bench shoots one shot every way — one still sentence
   across three resolutions, four windows, two step counts and two guidances for the
   1.3B, and the same windows at both 720p shapes for the 5B: 64 takes in one ledger,
   12.7 hours of wall clock, each row carrying the seed, the command and the seconds.
