@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-19 · The second model on the same card — Wan 2.2
+- **pending** · 2026-12-19 · Seconds per usable shot — every take in the bench
+  ledger is kept or spent against the phone bar, and the note states seconds per
+  kept shot beside seconds per take for every window of both models: the 5B keeps
+  8 of 64 takes, the 1.3B keeps none at arm's length. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **e1d6ae9** · 2026-12-19 · The second model on the same card — Wan 2.2
   TI2V-5B shoots the same four windows through its own driver named by the project,
   at 1280x704 and 704x1280, h264 at 24 fps; the job record states the model, the
   size and the seconds, and the runtime is a program the project names. No source
