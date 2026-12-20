@@ -16,7 +16,16 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Run the program scene by scene — `generate` now speaks before it draws.
+- **pending** · 2026-12-20 · Render the cli badge the record left stale, once more — the write that
+  records a step put `building` back into `docs/badges/cli.svg` from the `states` key while
+  `docs/platforms.json` calls `cli` `live`, the field `scripts/badges.mjs` folds, so
+  `test/package.test.js` was red on a tree that had changed no claim of its own. The key and the
+  entry say the same word again and the image is the renderer's bytes. Filed as #22 rather than
+  settled here, because which of the two fields wins is a ruling: until it lands, every recorded
+  step writes the disagreement back, and this repair is what clears it. Proved by
+  `test/package.test.js`.
+
+- **0d90679** · 2026-12-20 · Run the program scene by scene — `generate` now speaks before it draws.
   `src/voice.js` walks the scenes that state `narration`, hands the project's program each scene's
   words as `{text}` and the file to write as `{output}`, and writes one `assets/audio/<scene>.wav`
   per scene - nothing at all for a scene with no words, because a silent file and no file are the
