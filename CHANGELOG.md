@@ -16,7 +16,18 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · What a write promises — `docs/formats.md` gains `## The write`, the
+- **pending** · 2026-12-20 · Put a fresh project through it — `src/init.js` stops opening the three
+  files it writes and hands each one's text to `writeText`, so a run killed between two of them
+  leaves whole files rather than half a project; `refuseOccupied` stays the reason the ordering is
+  safe, and the comment beside the write says so. The two writes that stay plain say why in a
+  sentence each: the task file `src/backends/local.js:509` puts in the `mkdtemp` directory it
+  deletes with it, and the placeholder media `src/backends/mock.js:236` writes for a step to
+  record. `test/init.test.js` asks what a fresh tree can prove - a target holding
+  `storyboard.yaml.tmp` is refused before the first byte, and a published project carries no
+  temporary beside its files - because nothing can be planted in a tree `init` has not made yet.
+  Proved by `test/init.test.js`.
+
+- **c30bfaf** · 2026-12-20 · What a write promises — `docs/formats.md` gains `## The write`, the
   promise the commits before this one kept in code and left unsaid in the contract: a project file
   is never written in place, its text goes whole to `${name}.tmp` beside the target, is flushed, and
   is renamed onto the name, so an interrupted write leaves the previous file byte for byte and no

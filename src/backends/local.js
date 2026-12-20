@@ -506,6 +506,9 @@ export function createLocalBackend({
       model: name,
     });
 
+    // A task file is scratch rather than a project document: it lives in the `mkdtemp` directory
+    // made above and deleted with it, so no reader of the tree ever sees it and no later command
+    // parses it - which is why it is a plain write and not `writeText`.
     writeFileSync(taskFile, `${JSON.stringify(payload, null, 2)}\n`);
 
     inFlight = id;

@@ -232,6 +232,8 @@ export function createMockBackend({ dir, model = 'mock-video-1', software = 'uns
 
       if (stopping) throw stopped(id, PROGRESS_TICKS.at(-1));
 
+      // The placeholder is media, not a document: the next take replaces the file whole, and the
+      // step that records it reads the bytes this call returned rather than opening the file again.
       mkdirSync(dirname(absolute), { recursive: true });
       writeFileSync(absolute, text);
 
