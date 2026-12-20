@@ -67,6 +67,74 @@ test('the README names every verb the command line dispatches, and no other', ()
     'the front page and the usage block name the same commands',
   );
 });
+// The exit codes are the second pair read from both sides, and the same kind of fact: the usage block
+// prints them on one line because a person runs `--help`, the README states them in a sentence because
+// a person reads the front page first, and a script is meant to read neither - it reads the number.
+// What has to agree is the set, because a fifth code added to one side and not the other is the drift
+// a person introduces by documenting the thing they just wrote.
+//
+// The held machine is the one code that is not about the project at all, so the doc that describes the
+// lock has to say what a caller does with it. That doc is prose rather than a list, so the check is the
+// number beside the waiting rather than a table copied a third time.
+
+/** The codes the usage block prints: `Exit codes: 0 done, 1 refused, 2 usage, 3 the machine is ...`. */
+function printed() {
+  const line = /^Exit codes: (.+)$/m.exec(read('bin/clipspindle.js'))?.[1];
+  assert.ok(line, 'the usage block states the exit codes on one line');
+
+  return line.split(', ').map((part) => {
+    const code = /^(\d+) \S/.exec(part);
+    assert.ok(code, `"${part}" starts with the code it names`);
+    return Number(code[1]);
+  });
+}
+
+/** The codes the README's exit paragraph names in backticks, from the sentence that opens it. */
+function stated() {
+  const text = read('README.md');
+  const at = text.indexOf('The exit codes');
+  assert.notEqual(at, -1, 'the README says what an exit code means');
+
+  const paragraph = text.slice(at).split(/\n\s*\n/)[0];
+  return [...paragraph.matchAll(/`(\d+)`/g)].map((match) => Number(match[1]));
+}
+
+test('the README names the exit codes the usage block prints, and no other', () => {
+  const codes = printed();
+  assert.ok(codes.length >= 3, `the command line answers more than one code: ${codes.length}`);
+  assert.deepEqual(
+    stated().sort((a, b) => a - b),
+    codes.sort((a, b) => a - b),
+    'the front page and the usage block name the same exit codes',
+  );
+});
+
+test('the lock section says a held run is waited for rather than fixed', () => {
+  const line = /^Exit codes: (.+)$/m.exec(read('bin/clipspindle.js'))?.[1] ?? '';
+  const held = line.split(', ').find((part) => /held/.test(part));
+  assert.ok(held, 'the usage block has a code for a machine another job holds');
+  const code = /^(\d+)/.exec(held)[1];
+
+  const text = read('docs/formats.md');
+  const at = text.indexOf('### The lock file');
+  assert.notEqual(at, -1, 'the doc has a section for the lock');
+
+  const rest = text.slice(at);
+  const end = rest.search(/\n##/);
+  const section = end === -1 ? rest : rest.slice(0, end);
+
+  assert.ok(
+    section.includes(`\`${code}\``),
+    `the lock section names the code a held run exits (${code})`,
+  );
+  assert.match(
+    section,
+    /\bwait(?:s|ing)?\b/i,
+    'and says a caller waits rather than fixing a project that was never the fault',
+  );
+});
+
+
 
 test('the README states the requirement the package states', () => {
   const doc = JSON.parse(read('package.json'));

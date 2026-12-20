@@ -16,7 +16,22 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · A held machine has its own exit code — `src/profiles.js` gains
+- **pending** · 2026-12-20 · Say so where the list is written — the fourth exit code existed in the
+  usage block and nowhere a person reads. `README.md` now names all four codes in the paragraph that
+  promises a script never has to read a sentence, and says the held machine is the one refusal there
+  is nothing to fix: the run exits `3`, and what a script does is wait. `docs/formats.md` states the
+  same where the lock is described, so a reader who arrives there meets the code beside the waiting.
+  `test/package.test.js` reads the codes out of the usage block and out of the README's paragraph,
+  fails when the two sets differ, and holds the lock section to naming the held code beside a line
+  about waiting, against the paragraph that named three. Proved by `test/package.test.js`.
+
+- **4ad3537** · 2026-12-20 · Merge pull request #18 from seven-lynx/feat/24-a-refusal-a-script-can-
+  tell-apart — the merge that put the held machine's exit code on `main`. Its tree is the tree the
+  branch already had: the delivery added a parent rather than a file, and the entry for the step
+  beside this one was written before it. Proved by `test/changelog.test.js`.
+
+
+- **0fdb06e** · 2026-12-20 · A held machine has its own exit code — `src/profiles.js` gains
   `SlotHeldError`, raised by the one refusal `acquireSlot` makes when `jobs/gpu.lock` names another
   live job, and it keeps the sentence that refusal has always printed. It is a `ProfileError`
   subclass, so the page's `400` (`gui/server.js:288`) and the two `instanceof` questions in
