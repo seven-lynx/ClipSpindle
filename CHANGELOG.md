@@ -16,7 +16,79 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-08 · Give the merge commit its entry — the changelog check counts every
+- **pending** · 2026-12-19 · Update the published progress badge — the badge script folds segment
+  41's five landed steps into 24 of 41, and `docs/platforms.json` plus the two rendered SVGs under
+  `docs/badges/` are brought back in line with the plan. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **629c62f** · 2026-12-19 · Record the rebased hashes and the badge commits — the rebase onto
+  `main` rewrote the six commits of this branch, so the changelog names their new hashes, and the
+  two commits `main` gained from pull request #13 now have entries. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **f6d1eff** · 2026-12-19 · The nine cut with what the bench bought — every one
+  of the nine films carries a 5B shot from the best cell as a short insert, each is
+  assembled and exported at its own stated shape, and the note names where the seam
+  between a shot and a card still shows. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **8fb6bd4** · 2026-12-19 · The verdict, and what it rules out — the note states
+  the phone bar, the measured numbers per cell and model, what breaks first, what
+  ffmpeg fixes and what it cannot, and what the next purchase would buy: one 5B
+  cell clears the bar and every 1.3B take is spent. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **e4e7c03** · 2026-12-19 · Seconds per usable shot — every take in the bench
+  ledger is kept or spent against the phone bar, and the note states seconds per
+  kept shot beside seconds per take for every window of both models: the 5B keeps
+  8 of 64 takes, the 1.3B keeps none at arm's length. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **06d4a2d** · 2026-12-19 · The second model on the same card — Wan 2.2
+  TI2V-5B shoots the same four windows through its own driver named by the project,
+  at 1280x704 and 704x1280, h264 at 24 fps; the job record states the model, the
+  size and the seconds, and the runtime is a program the project names. No source
+  change. Proved by `test/changelog.test.js`.
+
+- **d303592** · 2026-12-19 · The bench shoots one shot every way — one still sentence
+  across three resolutions, four windows, two step counts and two guidances for the
+  1.3B, and the same windows at both 720p shapes for the 5B: 64 takes in one ledger,
+  12.7 hours of wall clock, each row carrying the seed, the command and the seconds.
+  The bench is data in the ignored demo tree, so no source change. Proved by
+  `test/changelog.test.js`.
+
+- **8cd693c** · 2026-12-16 · American spelling is the house style — the owner's ruling, and the pull
+  request template is the first file to carry it: its heading said `Behaviour`, and the owed
+  line under it repeated the word - so a reviewer copying the template got one spelling while
+  every commit before it said the other. Both now say `Behavior`. The ruling is the house's
+  rather than one file's: prose, comments and identifiers written from here are American -
+  `behavior`, `color`, `initialize`, `gray` - and the corpus that already says otherwise stands
+  until a step takes it, because rewriting a thousand lines of changelog to change one letter is
+  a diff nobody can read.
+  `.github/PULL_REQUEST_TEMPLATE.md`, `CHANGELOG.md`. Proved by `test/changelog.test.js`.
+
+- **899ad0b** · 2026-12-15 · `chore(status)`: publish the plan's progress as a rendered badge
+  — `docs/platforms.json` is the entry, `scripts/badges.mjs` renders it, and
+  `.github/workflows/badges.yml` runs the renderer under `--check` on every pull request; the
+  README's Status section shows `docs/badges/cli.svg` and `docs/badges/progress.svg`, with the
+  count folded from the segment pages that name `cli`. Proved by `test/changelog.test.js`.
+
+- **5868f2d** · 2026-12-15 · Merge pull request #13 from seven-lynx/chore/status-badges — the merge
+  that put the progress badge on `main`; it is a merge commit rather than a squash because a squash
+  rewrites the hashes the stamped entries claim. Its own entry is written after it rather than in
+  it. Proved by `test/changelog.test.js`.
+
+- **750623e** · 2026-12-08 · A pull request template with eight named sections —
+  `.github/PULL_REQUEST_TEMPLATE.md` asks a branch's author eight questions in the order a reviewer
+  reads them: what, why, steps, verification, behavior, docs, refs and ruling. Each section is a
+  comment that says what it wants and what it refuses - a verification that copies the done event's
+  counts rather than claiming a check ran, a docs line that names what the diff made stale, a ruling
+  quoted from the note that asked for it and left standing until a person answers it. No source
+  change. This entry was written after the commit landed rather than in it, which is the one
+  order this file tolerates: the check counts every commit, and that commit arrived without one.
+  `.github/PULL_REQUEST_TEMPLATE.md`. Proved by `test/changelog.test.js`.
+
+- **3fbaf1e** · 2026-12-08 · Give the merge commit its entry — the changelog check counts every
   commit, including one the forge makes, and that is the only kind no turn can write into: it does
   not exist until it is made. This entry records `4487a6b` beside the two it carries and stamps the
   last of them, so `main` passes the gate it landed under. No source or doc changes. Proved by
