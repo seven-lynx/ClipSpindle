@@ -24,10 +24,10 @@
 //                              the artefact that carries it either way, and the person deciding is
 //                              holding the pack.
 //
-// The items are facts the render and the storyboard already hold - `resolution`, `duration` and
-// `audio` here, with `loudness` and `captions` added by the steps that measure them. Nothing in this
-// module spawns a program, reads a file or knows a platform: it folds what a caller measured, which
-// is what lets `test/quality.test.js` hold the fold without a video tool anywhere on the machine.
+// The items are facts the render and the storyboard already hold - `resolution`, `duration`,
+// `audio`, `loudness` and `captions`. Nothing in this module spawns a program, reads a file or
+// knows a platform: it folds what a caller measured, which is what lets `test/quality.test.js` hold
+// the fold without a video tool anywhere on the machine.
 //
 // `docs/formats.md` states the item list, the three statuses and the fold under `## Exports`.
 
@@ -146,9 +146,14 @@ function durationItem({ rendered }) {
 /** The scenes a storyboard states words for: the ones a silent film leaves unspoken. */
 function spokenScenes(loaded) {
   const scenes = Array.isArray(loaded?.storyboard?.scenes) ? loaded.storyboard.scenes : [];
-  return scenes.filter(
-    (scene) => typeof scene?.narration === 'string' && scene.narration.trim() !== '',
-  );
+  return scenes
+    .map((scene, index) => ({
+      scene,
+      id: typeof scene?.id === 'string' && scene.id !== '' ? scene.id : `scene ${index + 1}`,
+    }))
+    .filter(
+      ({ scene }) => typeof scene?.narration === 'string' && scene.narration.trim() !== '',
+    );
 }
 
 /** The tracks a film carries, as the words a sentence uses: none, one, or both. */
@@ -194,6 +199,51 @@ function audioItem({ rendered, loaded }) {
     id: 'audio',
     status: 'pass',
     message: 'the film carries no audio track, and no scene states narration',
+  });
+}
+
+/**
+ * Whether the film's words are in the picture, in a file, or nowhere at all.
+ *
+ * Three states a delivery can be in, and the middle one is the reason this item exists. A film whose
+ * captions are burnt in plays with them everywhere. A film that states narration and carries no cue
+ * plays with nothing - and nothing in the tree is broken when it does: the picture is right, the
+ * record is right, the export is the one somebody asked for, and the words arrived at the platform as
+ * a soft subtitle track, which every platform this build packs for drops on upload.
+ *
+ * The sentence names `captions.enabled`, because that is the field that changes it and this build
+ * will not change it itself: a person may be delivering a file for a platform with subtitles of its
+ * own, and editing somebody's cut because of where it might go is the kind of help nobody asked for.
+ */
+function captionsItem({ rendered, loaded }) {
+  const cues = Array.isArray(rendered.captions?.cues) ? rendered.captions.cues : [];
+  if (cues.length > 0) {
+    return item({
+      id: 'captions',
+      status: 'pass',
+      message: `${counted(cues.length, 'caption line')} burnt into the picture`,
+    });
+  }
+
+  const spoken = spokenScenes(loaded);
+  if (spoken.length > 0) {
+    const why =
+      rendered.captions?.enabled === true
+        ? 'the cut places no cue for it'
+        : '`captions.enabled` is off, and a platform that drops a soft subtitle track shows nothing';
+    return item({
+      id: 'captions',
+      status: 'fail',
+      message:
+        `${spoken[0].id} states narration and the film carries no caption - ${why}` +
+        (spoken.length === 1 ? '' : `, and ${spoken.length - 1} more scene${spoken.length === 2 ? '' : 's'} said the same`),
+    });
+  }
+
+  return item({
+    id: 'captions',
+    status: 'pass',
+    message: 'no scene states narration, so there is no caption to place',
   });
 }
 
@@ -249,6 +299,7 @@ export function qualityReport({ rendered, loaded, loudness = null }) {
     resolutionItem({ rendered }),
     durationItem({ rendered }),
     audioItem({ rendered, loaded }),
+    captionsItem({ rendered, loaded }),
   ];
   const skipped = [];
 

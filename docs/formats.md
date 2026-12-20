@@ -815,6 +815,15 @@ A caption is drawn into the picture and written beside it. `output.subtitles: tr
 `exports/<format>.srt` as well, because a player, an upload form and a translator read text rather than
 pixels - the same cues, in the same seconds, with the same lines.
 
+Whether those words reach a person watching is a second question, and the platforms a pack is made for
+answer it badly: they drop a soft subtitle track on upload, so a film whose captions are only in the
+`.srt` plays with no words at all. Two commands say so before it costs a download. `validate` reports
+`captions-soft-only` once a cut exists and the cut burns none of the storyboard's narration in, naming
+the field that changes it; and the delivery's report carries a `captions` item, `fail` in the same case
+and `pass` when the words are in the picture. Neither of them turns captions on: a person may be
+delivering a file for a platform with subtitles of its own, and this build does not edit a cut because
+of where it might go.
+
 ### A card and a caption
 
 A scene may state both the words to show and the words to say, and every scene a template writes does:
@@ -1411,6 +1420,7 @@ in. `warnings` and `failures` count the two, read off the same fold that wrote t
 | `duration` | The length the film really runs, at the rate it was drawn at, and that the record says the same length. `pass` for the reason above. |
 | `audio` | The track the film carries - a narration track, a music bed, or both. `warn` when it carries none while a scene states narration: the words were written and never spoken, and a silent film over those words is one nobody reaches the end of. |
 | `loudness` | What the film measures against the one target. `pass` within `1` of `-14` LUFS and `warn` outside it, with the value, the target and the tolerance in the sentence; `warn` when nothing could measure it, naming what could not. It is the only item that costs a second read of the file - `ffmpeg -af ebur128 -f null -` - and it is measured by the program that drew the film unless the renderer names a `meter` of its own. |
+| `captions` | Whether the film's words are in the picture. `pass` when the cues are burnt in, `fail` when the storyboard states narration and no cue reaches the film - naming the scene and `captions.enabled`, the field that changes it - and `pass` when no scene states narration at all. |
 
 Two absences are stated rather than passed over. A film with no audio track skips `loudness`, and the
 report's `skipped` list says why - a check silently left out would read as one that passed. A meter

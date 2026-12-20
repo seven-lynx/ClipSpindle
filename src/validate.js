@@ -44,7 +44,14 @@ import { PROBE_PROGRAM, findProbe, reviewFindings } from './export.js';
 import { cutRate, framesOf, rateOf, secondsOf, shownSeconds } from './formats.js';
 import { GENERATED_TYPES } from './generate.js';
 import { OverlayError } from './overlays.js';
-import { PROJECT_FILE, STORYBOARD_FILE, readProject, sceneLabel, validateProject } from './project.js';
+import {
+  PROJECT_FILE,
+  ROUGH_CUT_FILE,
+  STORYBOARD_FILE,
+  readProject,
+  sceneLabel,
+  validateProject,
+} from './project.js';
 import { DEFAULT_RENDERER } from './render.js';
 
 /** A count a person reads: `1 problem`, `3 problems`. */
@@ -282,6 +289,48 @@ function gridFindings({ loaded }) {
 }
 
 /**
+ * The words a film states that its picture will not carry.
+ *
+ * `assemble` writes the cut with captions off unless the cut already says otherwise, and a platform
+ * drops a soft subtitle track on upload - so a project whose storyboard states narration and whose cut
+ * does not burn captions in is a film that arrives with no words at all. Nothing is wrong with it, which
+ * is exactly why it needs a sentence: the export is correct, the caption file is correct, and the film
+ * is unpublishable for a reason no command stated.
+ *
+ * Asked only once a cut exists, because before `assemble` there is no decision to report: the cut is
+ * where `captions.enabled` lives, and a finding about a field nobody has written yet is a complaint
+ * about the order a person works in. The message names that field, and this module never turns it on:
+ * a person may be delivering a file for a platform with subtitles of its own.
+ */
+function captionsFindings({ loaded }) {
+  if (loaded.roughCut === null || loaded.roughCut === undefined) return [];
+  if (loaded.roughCut?.captions?.enabled === true) return [];
+
+  const scenes = Array.isArray(loaded.storyboard?.scenes) ? loaded.storyboard.scenes : [];
+  const spoken = scenes.filter(
+    (scene) => typeof scene?.narration === 'string' && scene.narration.trim() !== '',
+  );
+  if (spoken.length === 0) return [];
+
+  const sidecar = loaded.project?.output?.subtitles === true;
+  const first = spoken[0]?.id ?? 'a scene';
+
+  return [
+    {
+      code: 'captions-soft-only',
+      file: ROUGH_CUT_FILE,
+      scene: first,
+      field: 'captions.enabled',
+      message:
+        `${ROUGH_CUT_FILE}: ${first} states narration and the cut burns no caption into the picture - ` +
+        `${sidecar ? 'the .srt beside the film is where those words are' : 'nothing carries those words'}, ` +
+        'and the platforms a pack is made for drop a soft subtitle track - set `captions.enabled: true` ' +
+        'in the cut, or deliver a file for something with subtitles of its own',
+    },
+  ];
+}
+
+/**
  * Load the project in `dir` and say what stands between it and a run.
  *
  * Returns `{ dir, name, findings, ok, summary }`: the directory as `readProject` resolved it, its
@@ -311,6 +360,7 @@ export function validate(dir, { renderer = DEFAULT_RENDERER } = {}) {
     ...validateProject(loaded),
     ...kitFindings({ loaded }),
     ...gridFindings({ loaded }),
+    ...captionsFindings({ loaded }),
     ...reviewFindings({ loaded }),
     ...machineFindings({ ...loaded, renderer }),
   ];

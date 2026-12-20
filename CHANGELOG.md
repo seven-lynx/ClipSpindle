@@ -16,7 +16,18 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Measure the sound a platform hears — the report grows a `loudness`
+- **pending** · 2026-12-20 · Say when a caption will not survive the platform — the report grows a
+  `captions` item and `validate` grows the finding that says the same thing before a render. The
+  item is `pass` when the cues are burnt into the picture, `fail` when the storyboard states
+  narration and no cue reaches the film - naming that scene and `captions.enabled`, the field that
+  changes it - and `pass` when no scene states narration at all. `validate` reports
+  `captions-soft-only` once a cut exists and that cut burns none of the words in, naming the file,
+  the scene and the field; before a cut there is no decision to report, and a film with its captions
+  on says nothing. No code path turns captions on: a person may be delivering a file for a platform
+  with subtitles of its own. The cli badge the record left stale is repaired in this commit too, and
+  #22 is the ruling it waits on. Proved by `test/quality.test.js` and `test/validate.test.js`.
+
+- **dbc463b** · 2026-12-20 · Measure the sound a platform hears — the report grows a `loudness`
   item, measured by one extra pass of `ffmpeg -af ebur128 -f null -` over the file that just landed,
   and folded against one target: `LOUDNESS_TARGET_LUFS` is `-14` and the tolerance is one LUFS
   either way, both stated in `docs/formats.md`. Inside it the item is a `pass`; outside it is a

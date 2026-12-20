@@ -89,6 +89,15 @@ function narrated(t) {
   return dir;
 }
 
+/** That film with its captions turned on, so the words are in the picture rather than only in a file. */
+function subtitled(t) {
+  const dir = narrated(t);
+  const path = join(dir, 'edit', 'rough-cut.yaml');
+  const text = readFileSync(path, 'utf8').replace(/\r\n/g, '\n').replace(/\n*$/, '\n');
+  writeFileSync(path, `${text}captions:\n  enabled: true\n  language: "en"\n`);
+  return dir;
+}
+
 /**
  * The renderer a machine has: a script this suite writes and `node` runs, so a render is a real child
  * process - a probe beside it that reports the frame and the length the plan drew, and a meter that
@@ -158,6 +167,9 @@ const audioOf = (report) => report.items.find((one) => one.id === 'audio');
 /** The loudness item of a report, for the same reason. */
 const loudnessOf = (report) => report.items.find((one) => one.id === 'loudness');
 
+/** The captions item of a report, for the same reason. */
+const captionsOf = (report) => report.items.find((one) => one.id === 'captions');
+
 /** A rendered film with no sound at all: the three facts the fold reads off a render. */
 const silent = {
   frame: { resolution: '1080x1920', fps: 30 },
@@ -168,7 +180,10 @@ const silent = {
 /** The project half of a report: `beats` scenes whose words exist whether or not the film has sound. */
 const stated = (beats) => ({
   storyboard: {
-    scenes: Array.from({ length: beats }, (unused, index) => ({ narration: BEATS[index % 3] })),
+    scenes: Array.from({ length: beats }, (unused, index) => ({
+      id: `scene-0${index + 1}`,
+      narration: BEATS[index % 3],
+    })),
   },
 });
 
@@ -217,7 +232,7 @@ test('an item answers for three fields, and a status the list does not hold is a
 test('no caller can state the status a report carries', () => {
   const report = qualityReport({ rendered: silent, loaded: stated(2), status: 'pass' });
 
-  assert.equal(report.status, 'warn', 'two scenes state words and the film carries none');
+  assert.equal(report.status, 'fail', 'the scenes state words, the film has none, and a caller was ignored');
   assert.deepEqual(Object.keys(report), ['status', 'warnings', 'failures', 'items', 'skipped']);
 });
 
@@ -262,7 +277,12 @@ test('a delivery writes its report beside its record, and both say the same verd
 
   const report = reportFile(dir, exported.name);
   assert.deepEqual(Object.keys(report), ['status', 'warnings', 'failures', 'items', 'skipped']);
-  assert.deepEqual(report.items.map((one) => one.id), ['resolution', 'duration', 'audio']);
+  assert.deepEqual(report.items.map((one) => one.id), [
+    'resolution',
+    'duration',
+    'audio',
+    'captions',
+  ]);
   for (const one of report.items) {
     assert.deepEqual(Object.keys(one), ['id', 'status', 'message']);
     assert.ok(REPORT_STATUSES.includes(one.status), `${one.id} carries a status the doc states`);
@@ -275,17 +295,21 @@ test('a delivery writes its report beside its record, and both say the same verd
     'a check that could not be made is stated rather than left out',
   );
 
-  assert.equal(report.status, 'warn', 'the beats were written and the film is silent');
-  assert.equal(report.warnings, 1);
-  assert.equal(report.failures, 0);
+  // Three scenes state beats and the cut burns none of them in: the film is whole and would arrive
+  // with no words, which is the one `fail` this build writes and the reason the report exists.
+  assert.equal(report.status, 'fail');
+  assert.equal(report.failures, 1);
+  assert.equal(report.warnings, 1, 'and the silent film is still a warning of its own');
+  assert.match(captionsOf(report).message, /^scene-01 states narration/);
+  assert.match(captionsOf(report).message, /`captions\.enabled` is off/);
   assert.equal(exported.report.status, report.status, 'a caller reads the same verdict as the file');
 });
 
-// A film that carries its narration is the other side: the same project, one track under it, and the
-// report says so in the item rather than in a note - and now that there is sound, its loudness is
-// measured too, against the one target this build states.
+// A film that carries its narration and burns its captions in is the pass this build wants: the words
+// are in the picture everywhere it plays, the track carries the sound, and its loudness is measured
+// against the one target this build states.
 test('a film that carries its narration is a pass, and the sentence names the track', async (t) => {
-  const dir = narrated(t);
+  const dir = subtitled(t);
   const exported = await exportProject({ dir, renderer: program(dir, WRITES) });
 
   const report = reportFile(dir, exported.name);
@@ -293,7 +317,15 @@ test('a film that carries its narration is a pass, and the sentence names the tr
   assert.equal(report.warnings, 0);
   assert.match(audioOf(report).message, /carries a narration track/);
   assert.equal(report.skipped, undefined, 'nothing was skipped, so the file has no such line');
-  assert.deepEqual(report.items.map((one) => one.id), ['resolution', 'duration', 'audio', 'loudness']);
+  assert.deepEqual(report.items.map((one) => one.id), [
+    'resolution',
+    'duration',
+    'audio',
+    'captions',
+    'loudness',
+  ]);
+  assert.match(captionsOf(report).message, /caption lines burnt into the picture/);
+  assert.equal(captionsOf(report).status, 'pass');
   assert.match(loudnessOf(report).message, /-14\.2 LUFS against a target of -14 LUFS/);
   assert.equal(loudnessOf(report).status, 'pass', 'within the tolerance this build states');
 });
@@ -302,7 +334,7 @@ test('a film that carries its narration is a pass, and the sentence names the tr
 // uploads, and nobody watches it. A `warn` with the distance in the sentence, never a `fail` - the mix
 // is the person's.
 test('a film mixed under the target is a warn, and the sentence says by how much', async (t) => {
-  const dir = narrated(t);
+  const dir = subtitled(t);
   const quiet = `process.stderr.write('I: -23.0 LUFS\\n');\n`;
   const exported = await exportProject({ dir, renderer: program(dir, WRITES, quiet) });
 
@@ -317,7 +349,7 @@ test('a film mixed under the target is a warn, and the sentence says by how much
 // A build whose renderer has no `ebur128` cannot measure anything, and that is a sentence rather than
 // a refusal: the film is fine, the machine is short one filter, and the person can still post it.
 test('a meter that cannot measure is a warn naming what could not be measured', async (t) => {
-  const dir = narrated(t);
+  const dir = subtitled(t);
   const exported = await exportProject({ dir, renderer: program(dir, WRITES, NO_FILTER) });
 
   const report = reportFile(dir, exported.name);
@@ -330,10 +362,31 @@ test('a meter that cannot measure is a warn naming what could not be measured', 
 // A meter that exits clean and prints nothing is the worse case, because it looks like a measure of
 // zero: it is a `warn` too, and it says the summary never came.
 test('a meter that reports no summary is a warn too', async (t) => {
-  const dir = narrated(t);
+  const dir = subtitled(t);
   const exported = await exportProject({ dir, renderer: program(dir, WRITES, SILENT_METER) });
 
   assert.match(loudnessOf(reportFile(dir, exported.name)).message, /printed no loudness summary/);
+});
+
+// Three states of a film's words, held against the project each one is: in the picture, in the
+// storyboard and nowhere else, and not there at all. The middle one is the failure this build writes,
+// and its sentence names the field that changes it and no code path reaches for.
+test('the captions item says where the words ended up', () => {
+  const inThePicture = qualityReport({
+    rendered: { ...silent, captions: { enabled: true, cues: [{}, {}] } },
+    loaded: stated(2),
+  });
+  assert.equal(captionsOf(inThePicture).status, 'pass');
+  assert.match(captionsOf(inThePicture).message, /2 caption lines burnt into the picture/);
+
+  const nowhere = qualityReport({ rendered: { ...silent, captions: { enabled: false, cues: [] } }, loaded: stated(2) });
+  assert.equal(captionsOf(nowhere).status, 'fail');
+  assert.match(captionsOf(nowhere).message, /^scene-01 states narration and the film carries no caption/);
+  assert.match(captionsOf(nowhere).message, /1 more scene said the same/);
+
+  const nothing = qualityReport({ rendered: silent, loaded: stated(0) });
+  assert.equal(captionsOf(nothing).status, 'pass');
+  assert.match(captionsOf(nothing).message, /no scene states narration/);
 });
 
 // A render that failed is refused before a measurement, so there is nothing to be a verdict about -
@@ -376,7 +429,7 @@ test('the doc states the items, the three statuses and the fold', () => {
   const end = rest.search(/^#{2,3} /m);
   const text = (end < 0 ? rest : rest.slice(0, end)).replace(/\s+/g, ' ');
 
-  for (const id of ['resolution', 'duration', 'audio', 'loudness']) {
+  for (const id of ['resolution', 'duration', 'audio', 'loudness', 'captions']) {
     assert.ok(text.includes(`\`${id}\``), `the doc names the ${id} item`);
   }
   for (const status of REPORT_STATUSES) {

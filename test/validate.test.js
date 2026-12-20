@@ -610,3 +610,39 @@ test('a kit that is not a kit is a finding rather than a crash', (t) => {
 });
 
 
+
+// The one sentence `validate` owes before a render: a film whose storyboard states words and whose cut
+// burns none of them in arrives with no words at all wherever it is posted, and learning that after an
+// upload costs a download. The sentence names the field, and no code path reaches for it.
+test('a cut that burns no caption into the picture is reported before a render', (t) => {
+  const dir = fixture(t, { roughCut: ROUGH_CUT.replace('enabled: true', 'enabled: false') });
+  const report = checked(dir);
+  const found = report.findings.find((finding) => finding.code === 'captions-soft-only');
+
+  assert.ok(found, 'the finding is made');
+  assert.equal(found.scene, 'scene-01', 'and names the first scene that states words');
+  assert.equal(found.field, 'captions.enabled', 'and the field that changes it');
+  assert.equal(found.file, 'edit/rough-cut.yaml', 'and the file it lives in');
+  assert.match(found.message, /the \.srt beside the film is where those words are/);
+  assert.match(found.message, /captions\.enabled: true/, 'the fix is the field, named');
+  assert.equal(report.ok, false, 'a finding is a finding: nothing to report is the other outcome');
+});
+
+// With the words in the picture there is nothing to say about them, and a project that has not
+// assembled yet has made no decision to report: the cut is where `captions.enabled` lives.
+test('a cut that burns its captions in, and a project with no cut, are not told about captions', (t) => {
+  const inside = fixture(t);
+  assert.equal(
+    checked(inside).findings.some((one) => one.code === 'captions-soft-only'),
+    false,
+    'the worked example has its captions on',
+  );
+
+  const uncut = fixture(t, { roughCut: null });
+  assert.equal(
+    checked(uncut).findings.some((one) => one.code === 'captions-soft-only'),
+    false,
+    'no cut, no decision to report',
+  );
+});
+
