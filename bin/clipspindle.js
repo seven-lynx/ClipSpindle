@@ -57,6 +57,7 @@ import { OverlayError } from '../src/overlays.js';
 import { PlanError, SCRIPT_DEFAULT_SECONDS, planProject } from '../src/planner.js';
 import { ProfileError, SlotHeldError } from '../src/profiles.js';
 import { PLATFORM_NAMES, PlatformError } from '../src/platforms.js';
+import { publishName } from '../src/publish.js';
 import {
   ProjectError,
   STORYBOARD_FILE,
@@ -1234,6 +1235,7 @@ const COMMANDS = {
           `${exported.relative} - ${seconds(exported.record.duration_seconds)}, ${exported.aspect_ratio}`,
           `  ${EXPORTS_DIRECTORY}/${exported.name}.yaml`,
           `  ${EXPORTS_DIRECTORY}/${reportName(exported.name)} - ${exported.report.status}`,
+          `  ${EXPORTS_DIRECTORY}/${publishName(exported.name)}`,
           ...(exported.captions === null ? [] : [`  ${exported.captions}`]),
           ...(exported.platform === null ? [] : platformLines(exported)),
           '',

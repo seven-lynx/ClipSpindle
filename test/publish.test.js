@@ -28,6 +28,7 @@ import {
   platformFor,
 } from '../src/platforms.js';
 import { ASPECT_RATIOS } from '../src/project.js';
+import { PUBLISH_TAG_LIMIT, publishName, tagsOf, titlesOf } from '../src/publish.js';
 import { updateScene } from '../src/storyboard.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -231,5 +232,136 @@ test('a platform this build does not hold is refused before a render', async (t)
     },
   );
   assert.equal(existsSync(join(dir, EXPORTS_DIRECTORY)), false, 'nothing was written');
+});
+
+
+/** `project.yaml` with one line replaced, so a test reads as the setting it changed. */
+function setting(dir, name, value) {
+  const path = join(dir, 'project.yaml');
+  const text = readFileSync(path, 'utf8');
+  const next = text.replace(new RegExp(`^${name}: .*$`, 'm'), `${name}: ${value}`);
+  assert.notEqual(next, text, `project.yaml states ${name}`);
+  writeFileSync(path, next);
+}
+
+/** The copy an export wrote, read back as the text a person would see. */
+const copyOf = (dir, name) => readFileSync(join(dir, EXPORTS_DIRECTORY, publishName(name)), 'utf8');
+
+// The pack is the artefact a person holds, so the file has to be there beside the film and carry every
+// section the doc states - a file of five headings and nothing under them would pass a weaker test.
+test('a delivery writes the copy a person pastes, beside the film and its record', async (t) => {
+  const dir = cut(t);
+  const exported = await exportProject({ dir, renderer: program(dir) });
+
+  assert.ok(existsSync(exported.publishPath), 'the copy is written');
+  const text = copyOf(dir, exported.name);
+  for (const heading of ['Titles', 'Tags', 'AI-generated content', 'Credits', 'Quality']) {
+    assert.match(text, new RegExp(`^${heading}$`, 'm'), `the file holds ${heading}`);
+  }
+  assert.match(text, /^Spring launch$/m, 'the title is the first line and the first candidate');
+  assert.match(text, /2 of 3 scenes were drawn by a model/, 'the label counts what a model made');
+  assert.match(text, /assets\/generated\/scene-01\.mp4 - generated video, scene-01/, 'the credits name the file');
+  assert.match(text, /^warn - the film carries no audio track/m, 'and the report is the last block');
+  assert.match(text, /no platform named, so nothing was cut/, 'naming none cuts nothing');
+  assert.doesNotMatch(text, /^Platform: /m, 'and there is no platform block to be wrong about');
+});
+
+// A named platform is what a cap comes from: the long title is cut to its sentence, the tag list to
+// its count, and the file says both numbers rather than discarding words quietly.
+test('a named platform cuts the titles and the tags, and the file says how many were lost', async (t) => {
+  const dir = cut(t);
+  setting(dir, 'title', `"${'A title nobody would read to the end of, '}${'x'.repeat(80)}"`);
+
+  const exported = await exportProject({ dir, platform: 'shorts', renderer: program(dir) });
+  const text = copyOf(dir, exported.name);
+
+  assert.match(text, /titles cut to 100: 1/, 'the title was cut, and the cap is named');
+  assert.match(text, /tags kept: 3 of 8/, 'the tags were cut, and both counts are named');
+  const kept = text.split('\n').find((line) => line.startsWith('#'));
+  assert.equal(kept.split(' ').length, 3, 'the tag line holds the platform count and no more');
+
+  assert.match(text, /^Platform: shorts \(9:16, 100-character titles, 3 tags\)$/m);
+  assert.match(text, /a Short runs a minute or less/, "the platform's own note is in its own words");
+  assert.match(text, /the film is inside every rule this build checks/, 'and what it breaks is said');
+});
+
+// A delivery outside a rule is still packed: the sentences it breaks are in the file a person opens
+// before they upload, and the film is written anyway.
+test('a delivery outside a rule carries the sentences into the pack', async (t) => {
+  const dir = cut(t);
+  const exported = await exportProject({ dir, platform: 'wide', renderer: program(dir) });
+
+  const text = copyOf(dir, exported.name);
+  assert.match(text, /what this film breaks here/);
+  assert.match(text, /- the film is 9:16 and YouTube shows 16:9/, 'the sentence, printed verbatim');
+});
+
+
+// The words in the file are the film's: a project that states Turkish gets Turkish headings, and the
+// platform's own note stays in the platform's words, because that is the page it came from.
+test("the copy follows the film's language, and the platform rules do not", async (t) => {
+  const dir = cut(t);
+  setting(dir, 'language', 'tr');
+
+  const exported = await exportProject({ dir, platform: 'shorts', renderer: program(dir) });
+  const text = copyOf(dir, exported.name);
+
+  assert.match(text, /^Başlıklar$/m, 'the headings are the film language');
+  assert.match(text, /^Etiketler$/m);
+  assert.match(text, /a Short runs a minute or less/, "the platform's note is not translated");
+  assert.match(text, /film bu derlemenin denetlediği her kuralın içinde/, 'and the block around it is');
+});
+
+// A language this build has no headings for gets English rather than a file with the words missing,
+// which is what the doc promises and what `wordsFor` does.
+test('a language this build does not write falls back to English', async (t) => {
+  const dir = cut(t);
+  setting(dir, 'language', 'fr');
+
+  const exported = await exportProject({ dir, renderer: program(dir) });
+  assert.match(copyOf(dir, exported.name), /^Titles$/m);
+});
+
+// The titles and the tags are derived from what the project already holds, which is the whole reason a
+// person does not retype them: the title, the line each scene shows, and the words it says.
+test('the titles and the tags come from the project, not from a caller', () => {
+  const loaded = {
+    project: { title: 'Spring launch', language: 'en' },
+    storyboard: {
+      scenes: [
+        { id: 'scene-01', on_screen_text: 'Meet a clearer way', narration: 'Meet a clearer way to organize your work.' },
+        { id: 'scene-02', on_screen_text: 'Find the details', narration: 'Find the details you need.' },
+        { id: 'scene-03', on_screen_text: 'Meet a clearer way', narration: 'Meet a clearer way again.' },
+      ],
+    },
+  };
+
+  assert.deepEqual(titlesOf({ loaded }), ['Spring launch', 'Meet a clearer way', 'Find the details']);
+
+  const tags = tagsOf({ loaded });
+  assert.ok(tags.length <= PUBLISH_TAG_LIMIT, 'the list stops at the limit');
+  assert.equal(tags.filter((tag) => tag === 'meet').length, 1, 'a word is taken once');
+  assert.equal(tags.includes('the'), false, 'a stop word is not a tag');
+  assert.ok(tags.includes('spring'), 'and the title is part of what it draws on');
+});
+
+// The doc is the surface a person reads before pasting, so every section the file holds is stated
+// there, with the two things a person could be surprised by: the tag limit and the missing licence.
+test('the doc states the pack, its sections and what is cut', () => {
+  const doc = read('docs/formats.md');
+  const start = doc.indexOf('### The pack');
+  assert.ok(start >= 0, '`## Exports` holds a `### The pack`');
+
+  const rest = doc.slice(start + '### The pack'.length);
+  const end = rest.search(/^#{2,3} /m);
+  const text = (end < 0 ? rest : rest.slice(0, end)).replace(/\s+/g, ' ');
+
+  assert.ok(text.includes(publishName('<format>')), 'the file is named');
+  for (const heading of ['titles', 'tags', 'credits', 'quality']) {
+    assert.ok(text.includes(`**${heading}`), `the doc names the ${heading} section`);
+  }
+  assert.ok(text.includes(`at most ${PUBLISH_TAG_LIMIT}`), 'the tag limit is stated');
+  assert.match(text, /records no licence and no author/, 'and the one thing the pack cannot state');
+  assert.match(text, /nothing in this tree uploads it/, 'and that nothing leaves the machine');
 });
 

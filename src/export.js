@@ -2,7 +2,7 @@
 //
 // `preview` renders the cut at a size a screen can hold and writes it beside the cut - a rough cut to
 // look at, not a deliverable - and `export` renders a delivery version into `exports/` and writes the
-// record of what it made. Seven decisions hold the module together:
+// record of what it made. Eight decisions hold the module together:
 //
 //   the format is a frame   `EXPORT_FORMATS` maps `landscape`, `vertical`, `square`, `portrait`,
 //                           `classic` and `tall` onto the six ratios `src/project.js` holds as
@@ -52,6 +52,11 @@
 //                           sentences, and refuses only a name the list does not hold: a film that
 //                           breaks a rule is still a film, and this build may never have heard of
 //                           where it is going.
+//   the pack is a file        `exports/<name>-publish.txt` is the copy a person pastes: the titles and
+//                           the tags cut to the platform's caps, the model label, the platform's own
+//                           note and what the delivery breaks there, where each asset came from, and
+//                           the report's lines. `src/publish.js` writes it and nothing uploads it -
+//                           this build opens no connection and holds no key.
 //
 // `exports/` is created here, by the step that writes into it, for the reason `src/init.js` gives for
 // leaving it out: an empty directory nothing reads yet is a promise the tool cannot keep.
@@ -80,6 +85,7 @@ import {
   writeText,
 } from './project.js';
 import { qualityReport, reportName } from './quality.js';
+import { packFor, publishName, publishText } from './publish.js';
 import {
   DEFAULT_RENDERER,
   DELIVERY_QUALITY,
@@ -582,12 +588,13 @@ export async function previewProject({ dir, renderer = DEFAULT_RENDERER } = {}) 
  * the two commands describe one film rather than two shapes of it.
  *
  * Returns `{ dir, name, format, aspect_ratio, path, relative, record, recordPath, report, reportPath,
- * platform, platformFindings, captions, plan }`:
+ * platform, platformFindings, publishPath, captions, plan }`:
  * the name the delivery is filed under (`exports/<name>.mp4`, and the record beside it), the format
  * as it was asked for or `null` when the project supplied the shape, the ratio the film is drawn in,
  * the film, the record as it was written to `exports/<name>.yaml`, the verdict `src/quality.js` folded
  * as `exports/<name>.report.yaml`, the platform as it was asked for or `null` and what the delivery
- * breaks there as sentences, the caption file beside it or `null`, and the plan the render drew
+ * breaks there as sentences, the copy `src/publish.js` wrote to `exports/<name>-publish.txt`, the
+ * caption file beside it or `null`, and the plan the render drew
  * from. A second export of the same cut writes the same record
  * over the first: the record is the run's, not a history of runs - a job record keeps its steps
  * because a resume needs them, and a delivery has nothing to resume.
@@ -673,21 +680,33 @@ export async function exportProject({
   const reportPath = join(rendered.dir, EXPORTS_DIRECTORY, reportName(name));
   writeText(reportPath, stringify(fromValue(report)));
 
-  // What the delivery breaks where it is going, in the platform's own numbers. Facts rather than a
-  // refusal, for the reason `src/platforms.js` states: the pack is what carries a film this build was
-  // never going to upload, and the person holding it decides.
+  // What the delivery breaks where it is going, in the platform's own numbers - asked of the titles
+  // and tags the pack actually holds, so the check and the file cannot disagree about what a person
+  // is about to paste. Facts rather than a refusal, for the reason `src/platforms.js` states: the pack
+  // is what carries a film this build was never going to upload, and the person holding it decides.
+  const rules = target === null ? null : platformFor(target);
+  const pack = packFor({ loaded, platform: rules });
   const platformFindings =
-    target === null
+    rules === null
       ? []
       : platformCheck({
           platform: target,
           delivery: {
             aspect_ratio,
             duration_seconds: rendered.duration_seconds,
-            titles: typeof loaded?.project?.title === 'string' ? [loaded.project.title] : [],
-            tags: [],
+            titles: pack.titles,
+            tags: pack.tags,
           },
         });
+
+  // The copy a person pastes, written last because it is the only file that carries all the others:
+  // the titles and the tags from the project, the platform's own note, what the delivery breaks
+  // there, where each asset came from, and the verdict the report folded above.
+  const publishPath = join(rendered.dir, EXPORTS_DIRECTORY, publishName(name));
+  writeText(
+    publishPath,
+    publishText({ loaded, delivery: { report, platformFindings }, platform: rules }),
+  );
 
   return {
     dir: rendered.dir,
@@ -702,6 +721,7 @@ export async function exportProject({
     reportPath,
     platform: target,
     platformFindings,
+    publishPath,
     captions,
     plan: rendered,
   };

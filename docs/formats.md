@@ -1416,6 +1416,36 @@ whose film disagreed with its arithmetic, writes neither the record nor the repo
 what the file is; the film is the file. `preview` writes neither, for the reason it writes no record:
 nothing in the project claims a preview is a delivery.
 
+### The pack
+
+`exports/<format>-publish.txt` is the copy a person pastes into an upload form, and it is one text
+file rather than a prompt: a script reading it gets the same fields a person copies, and nothing in
+this tree uploads it or opens a connection to do so.
+
+It holds, in this order:
+
+- the film's title as the first line, then the headings below;
+- **titles** - the project's `title`, then the line each scene shows on screen, duplicates dropped.
+  Each one is cut to the named platform's title cap, and the file says how many were cut;
+- **tags** - derived from the words the film says and the title it was planned under, stop words and
+  scraps dropped, taken once each in the order they are said, at most 8. The list is cut to the
+  named platform's tag count, and the file says how many were kept of how many;
+- **the model label** - whether anything in the picture came from a model, read off the storyboard's
+  own types and paths rather than off the backend the run used, with how many scenes it was;
+- **the platform**, when one was named - its shape, its caps, its own note in the platform's words,
+  and either that the film is inside every rule or the sentences it breaks. A translated rule is a
+  rule that no longer matches the page it came from, so that note is never translated;
+- **credits** - one line per asset the film uses: the file, what type it is, and the scene that names
+  it. This tree records no licence and no author on an asset, so the pack says where each file came
+  from rather than inventing a name; a person adds the attribution their terms ask for;
+- **quality** - the report's items, each as its status and the sentence it carries, so the verdict
+  that is machine-readable beside the film is also the line a person reads before posting.
+
+The headings follow `project.language`: this build writes them in English and Turkish, and a project
+in any other language gets English, because a heading nobody checked is worse than a borrowed one.
+Naming no platform cuts nothing - the file says so - because a pack going somewhere this build has
+never heard of has no cap to be held to.
+
 ### The caption file
 
 `exports/<format>.srt` is written beside the film, and it is owed only when the project says

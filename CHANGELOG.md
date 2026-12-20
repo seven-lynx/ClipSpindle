@@ -16,7 +16,22 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Fold the cli badge from the state the file states — the second recorded
+- **pending** · 2026-12-20 · Write the copy a person pastes — `export` now leaves a second text file
+  beside the film: `exports/<format>-publish.txt`, written by `src/publish.js`, holding the title
+  candidates, the tags, the model label, the platform named and what the delivery breaks there,
+  where each asset came from, and the report's lines. The titles are the project's `title` and the
+  line each scene shows, deduplicated; the tags are derived from the words the film says, stop
+  words and scraps dropped, at most `PUBLISH_TAG_LIMIT`. Both are cut to the named platform's caps
+  and the file says how many were lost - and the check beside it is asked of the cut lists, so the
+  file and its sentences cannot disagree about what a person is about to paste. The headings
+  follow `project.language` (English and Turkish, English otherwise) and the platform's own note is
+  never translated. Credits name each asset and the scene that uses it rather than an author,
+  because this tree records no licence - filed as #24 rather than settled in a
+  pack. Naming no platform cuts nothing, and the file says so. `README.md` states what a pack is
+  and that nothing is uploaded. Proved by `test/publish.test.js`, with `test/render.test.js`
+  holding the copy to the same no-clock rule as the record.
+
+- **a1144d5** · 2026-12-20 · Fold the cli badge from the state the file states — the second recorded
   step of this segment put `states: {cli: building}` back into `docs/platforms.json` while the
   `platforms` entry beside it says `live`, and committed `docs/badges/cli.svg` as the image of
   `building`. The key is gone and the image is the renderer's own bytes again. The recurrence is the
