@@ -1,7 +1,7 @@
 // A project is a directory: `project.yaml`, an optional `storyboard.yaml`, an optional
 // `edit/rough-cut.yaml`, and the media those files name by project-relative path.
 //
-// Two halves, and the difference between them is the whole point of this module:
+// Three parts, and the difference between them is the whole point of this module:
 //
 //   readProject     the files a person wrote, as the plain data they hold, plus every media
 //                   reference resolved against the project directory. A file that cannot be read,
@@ -11,6 +11,9 @@
 //   validateProject what is wrong with what was read: findings returned as data, in file order,
 //                   never a throw. `validate` has to report three faults at once, and "the
 //                   duration is zero" is not an exceptional condition - it is the answer.
+//   writeText       the one way a file this module has named reaches the disk: written beside it, then
+//                   moved onto it, so a reader gets the file before the write or the file after it and
+//                   never the half between. The log is the one exception, and it says so where it is.
 //
 // Media is never copied into a structured file, so every path here is project-relative and the
 // project survives being moved. A reference that is absolute, or that climbs out with `..`, is
@@ -20,7 +23,17 @@
 // caller of it, and a future GUI is a second caller rather than a second pipeline.
 
 import { createHash } from 'node:crypto';
-import { closeSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import {
+  closeSync,
+  fsyncSync,
+  openSync,
+  readFileSync,
+  readSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeSync,
+} from 'node:fs';
 import { isAbsolute, join, relative as relativeTo, resolve } from 'node:path';
 
 import {
@@ -61,6 +74,55 @@ export class ProjectError extends Error {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ProjectError';
     if (cause && typeof cause.line === 'number') this.line = cause.line;
+  }
+}
+
+/**
+ * The one way text this module named reaches the disk: written beside the file, then moved onto it.
+ *
+ * A caller that opens `edit/rough-cut.yaml` and writes into it has made a promise it cannot keep: a
+ * process killed between the open and the flush leaves half a cut, and the half that survives is the
+ * half the next command tries to parse - a YAML error where a film used to be. So the whole text goes
+ * to a temporary in the target's own directory, which keeps the two on one filesystem and makes the
+ * move a rename rather than a copy, and the rename is what publishes it. A reader sees the file
+ * before the write or the file after it, and no third state in between.
+ *
+ * The file is flushed before the move: a rename can land a name ahead of the bytes it is meant to
+ * name, which is the same torn document arriving a moment later. The temporary is `${path}.tmp`, so
+ * a caller can look for it and find it gone - it is removed on every path that does not publish, and
+ * the removal is best effort because a directory wearing that name is not this writer's to delete.
+ *
+ * No directory is made. A path whose parent is not there fails with the `ENOENT` a plain write fails
+ * with, because a writer that invents the tree around a file hides the typo that put the file there.
+ */
+export function writeText(path, text) {
+  if (typeof text !== 'string') {
+    throw new TypeError(`a project file is text, and a ${typeof text} is not`);
+  }
+
+  const temporary = `${path}.tmp`;
+  let published = false;
+
+  try {
+    const handle = openSync(temporary, 'w', 0o600);
+
+    try {
+      writeSync(handle, text);
+      fsyncSync(handle);
+    } finally {
+      closeSync(handle);
+    }
+
+    renameSync(temporary, path);
+    published = true;
+  } finally {
+    if (!published) {
+      try {
+        rmSync(temporary, { force: true });
+      } catch {
+        // A path wearing the temporary's name that is not a file was never this writer's to remove.
+      }
+    }
   }
 }
 
