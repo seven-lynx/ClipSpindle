@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Say whether a run shipped — `export` now answers with a verdict
+- **pending** · 2026-12-20 · Fold the cli badge from the platform entry — recording a step wrote
+  `docs/platforms.json` with a `states` key saying `building` while the `platforms` entry beside it
+  says `live`, and the renderer folds the entry, so `docs/badges/cli.svg` was committed as the image
+  of a state the file contradicts. The key is gone again and the image is the renderer's own bytes.
+  Nothing tracked here writes that key back - the record does, on every step it ends - so #22 is
+  still the ruling this waits on for the recurrence to stop. Proved by `test/package.test.js`.
+
+- **7223b60** · 2026-12-20 · Say whether a run shipped — `export` now answers with a verdict
   beside its record. `exports/<format>.report.yaml` holds a `status`, the counts of the items that
   warned and failed, and `items[]`, each an `id`, a `status` and a sentence of its own;
   `src/quality.js` reads the status off the items - `fail` if any failed, `warn` if none did and
