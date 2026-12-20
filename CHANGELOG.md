@@ -16,6 +16,89 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
+- **pending** · 2026-12-20 · What the writer opens — `writeText` opens `${path}.tmp` `0o666` rather
+  than `0o600`, so a file this tree publishes lands with the mode a plain write would have left:
+  the segment's promise is about when the bytes arrive, not about who may read them, and the `.srt`
+  beside a film is read by a player, an upload form and a translator, none of which is the process
+  that wrote it. The docblock (`src/project.js:98`) states the mode and says a rewrite lands with
+  that one rather than the mode the earlier file carried, because the rename publishes the
+  temporary; `docs/formats.md` states the same under `## The write`, so the doc and the writer
+  cannot drift. `test/project.test.js` asserts the number on POSIX and, on Windows, the writable
+  bit, with its own comment saying why there is no mode there to compare rather than skipping
+  quietly. Proved by `test/project.test.js`.
+
+- **20657f0** · 2026-12-20 · A fresh project through the writer — `src/init.js` stops opening the
+  files it writes and hands each one's text to `writeText`, so a run killed between two of
+  them leaves whole files rather than half a project; `refuseOccupied` stays the reason the
+  ordering is safe, and the comment beside the write says so. The two writes that stay plain say
+  why in a sentence each: the task file `src/backends/local.js:509` puts in the `mkdtemp`
+  directory it deletes with it, and the placeholder media `src/backends/mock.js:236` writes for a
+  step to record. `test/init.test.js` asks what a fresh tree can prove - a target holding
+  `storyboard.yaml.tmp` is refused before the first byte, and a published project carries no
+  temporary beside its files - because nothing can be planted in a tree `init` has not made yet.
+  Proved by `test/init.test.js`.
+
+- **c30bfaf** · 2026-12-20 · What a write promises — `docs/formats.md` gains `## The write`, the
+  promise the commits before this one kept in code and left unsaid in the contract: a project file
+  is never written in place, its text goes whole to `${name}.tmp` beside the target, is flushed, and
+  is renamed onto the name, so an interrupted write leaves the previous file byte for byte and no
+  temporary beside it, and a path whose directory is missing fails with the `ENOENT` a plain write
+  fails with rather than inventing the tree. `logs/<job>.log` is stated as the one exception,
+  because a log is a sequence of entries and a torn last line is a line that did not finish. The
+  section is the format's promise rather than the code's: it names the temporary and the rename and
+  leaves the implementation to `writeText` (`src/project.js:98`), so the doc and the module state
+  one rule instead of two. Proved by `test/formats.test.js`.
+
+- **f38ffcf** · 2026-12-20 · The record a run leaves — the job record (`src/jobs.js:209`), the
+  cancel marker (`src/jobs/cancel.js:99`), the `.srt` (`src/export.js:528`) and the delivery
+  record (`src/export.js:642`) stop opening the file they publish, and `jobs/gpu.lock`
+  (`src/profiles.js:260`, `:287`) stops being the one write that could name half a job: each
+  hands its text to `writeText`. A run killed between the temporary and the rename now leaves
+  the record the last step wrote, a lock that is either the jobs it names or no lock at all,
+  and a marker a run either honours or never sees. The lock's docblock argued a half-written
+  lock was still names or nothing; it now says why that is true. `src/logs.js` keeps
+  `appendFileSync` and says beside it what makes a log the exception - a log is a sequence of
+  entries rather than a document, so a torn last line is a line that did not finish.
+  `test/jobs.test.js` asks all three the way `test/project.test.js` asks the writer: a
+  directory wearing the temporary's name, the earlier record byte for byte beside it, the same
+  names in the lock, and no marker for a run to honour. The 87 tests the two files carried
+  pass as they were. Proved by `test/jobs.test.js`.
+
+- **82a6fbd** · 2026-12-20 · Put every project write through it — the storyboard
+  (`src/storyboard.js:107`, `:219`), the rough cut (`src/assemble.js:250`, `src/timeline.js:422`),
+  the alternates (`src/variants.js:276`) and a kit (`src/brand.js:319`) stop opening the file they
+  publish and hand its text to `writeText` instead, so the five documents a person edits by hand
+  and a run rewrites under them are each the file before the write or the file after it, never the
+  half between. None of the five imports `writeFileSync` any more, and nothing else about them
+  moved: the same bytes reach the same names, which is why the tests they carry pass as they were.
+  `test/templates.test.js` asks both storyboard sites the way `test/project.test.js` asks the
+  writer - a directory wearing the temporary's name, the earlier storyboard byte for byte beside
+  it - and fails against the code that wrote in place. Proved by `test/templates.test.js`.
+
+- **d072c3e** · 2026-12-20 · Record the writer and the merge it joined, and close the case the
+  guard found — the changelog catches up with the two commits that landed without an entry: the
+  step that gave `src/project.js` its writer, and the merge of pull request #15. The hash
+  `09020d8` was waiting on is stamped in the same commit. The six tests that step added are moved
+  out of the case they were registered inside, which `guard`'s `nested` check refused even though
+  Node 22 ran them: a case inside a case is not a case Node 24 will run. Proved by
+  `test/changelog.test.js`.
+
+- **59280c3** · 2026-12-20 · Write beside the file, then move it — `src/project.js` gains
+  `writeText`, the one way text reaches a project file: the document goes whole to `${path}.tmp`
+  in the target's own directory, is flushed, and is renamed onto the name, so a reader finds the
+  file before the write or the file after it and never the half between. An error removes the
+  temporary and leaves the previous file byte for byte, and a path whose directory is missing
+  still fails rather than inventing the tree. `test/project.test.js` gains six tests that force
+  those failures - no text, a rename onto a directory, a temporary that cannot be opened, a
+  missing directory - rather than reading the code for them. Proved by `test/project.test.js`.
+
+- **b4d7350** · 2026-12-20 · Merge pull request #15 from seven-lynx/feat/22-the-page-answers-
+  only-its-own-host — the merge that put the page's host and origin refusals on `main`. It is a
+  merge commit rather than a squash because a squash rewrites the hashes `94557a5` and `09020d8`
+  claim in this file, and its own entry is written after it rather than in it. Proved by
+  `test/changelog.test.js`.
+
+
 - **f14ba6a** · 2026-12-19 · Update the published progress badge — the badge script folds segment
   41's five landed steps into 24 of 41, and `docs/platforms.json` plus the two rendered SVGs under
   `docs/badges/` are brought back in line with the plan. No source change. Proved by
@@ -769,7 +852,7 @@ promotes the heading below to a version and a date.
 
 ### 5. GUI
 
-- **pending** · 2026-12-20 · Refuse a foreign origin — `gui/server.js` reads a request's `Origin`
+- **09020d8** · 2026-12-20 · Refuse a foreign origin — `gui/server.js` reads a request's `Origin`
   beside its `Host` and answers `403` to a page that is not this one, before the body is read, so a
   page at a domain that resolves to the loopback can no longer start a run, rewrite the cut or give
   up work from its own address. The hostname is compared and not the port, because the operating

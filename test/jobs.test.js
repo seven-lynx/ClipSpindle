@@ -28,7 +28,9 @@ import {
   runJob,
   seedFor,
 } from '../src/jobs.js';
+import { cancelRequested, requestCancel } from '../src/jobs/cancel.js';
 import { planProject } from '../src/planner.js';
+import { acquireSlot, readSlot } from '../src/profiles.js';
 import { readProject } from '../src/project.js';
 import { updateScene } from '../src/storyboard.js';
 
@@ -423,4 +425,51 @@ test('a job with nothing to fill writes no record', async (t) => {
   assert.equal(run.path, null);
   assert.equal(run.state, null, 'a record of nothing is not a record');
   assert.equal(existsSync(join(dir, 'jobs')), false, 'and the directory waits for the run that needs it');
+});
+
+// The record, the lock and the cancel marker are the three files a run leaves that nobody can type
+// again from memory: a record a person half-wrote is a resume that starts in the wrong place, a lock
+// half-written blocks the machine under a name nobody typed, and a marker half-written is a stop
+// nobody asked for. Each is asked here the way `test/project.test.js` asks the writer - by making the
+// write fail rather than by reading the code for it - with a directory wearing the temporary's name.
+
+test('a record that cannot be written leaves the one the last step wrote', async (t) => {
+  const dir = planned(t);
+  await runJob({ dir, backend: createMockBackend({ dir }) });
+
+  const path = join(dir, 'jobs', 'generate.yaml');
+  const before = readFileSync(path);
+  mkdirSync(`${path}.tmp`);
+
+  assert.throws(() => openJob({ dir }), 'a directory is not a file to write through');
+
+  assert.deepEqual(readFileSync(path), before, 'the record `job` reads is the one the run left');
+  assert.deepEqual(
+    readJob({ dir, job: 'generate' }).steps.map((step) => step.state),
+    ['done', 'done'],
+    'so a resume opens a record with the finished work still finished',
+  );
+});
+
+test('a lock that cannot be written leaves the names the machine is holding', (t) => {
+  const dir = workspace(t);
+  const profile = { name: 'room-for-two', max_parallel_jobs: 2 };
+
+  mkdirSync(join(dir, 'jobs'), { recursive: true });
+  writeFileSync(join(dir, 'jobs', 'gpu.lock'), 'generate\n');
+  mkdirSync(join(dir, 'jobs', 'gpu.lock.tmp'));
+
+  assert.throws(() => acquireSlot({ dir, job: 'take-2', profile }), 'a directory is not a file to write through');
+
+  assert.deepEqual(readSlot({ dir }).jobs, ['generate'], 'the machine is still held by the job that took it');
+  assert.equal(readFileSync(join(dir, 'jobs', 'gpu.lock'), 'utf8'), 'generate\n', 'and not by a name cut in half');
+});
+
+test('a cancel request that cannot be written leaves no marker to honour', (t) => {
+  const dir = workspace(t);
+  mkdirSync(join(dir, 'jobs', 'generate.cancel.tmp'), { recursive: true });
+
+  assert.throws(() => requestCancel({ dir, job: 'generate' }), 'a directory is not a file to write through');
+
+  assert.equal(cancelRequested({ dir, job: 'generate' }), false, 'a run that looks for a stop finds none');
 });

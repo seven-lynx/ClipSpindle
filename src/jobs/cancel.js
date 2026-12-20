@@ -26,10 +26,11 @@
 // This module reads no flag and no `process.argv`. The caller names the directory and the job; a
 // `cancel` verb and a GUI button are callers of this, not second mechanisms.
 
-import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { CancelledError } from '../backends/index.js';
+import { writeText } from '../project.js';
 
 /** The directory a cancel marker lives in, at the path `docs/formats.md` gives `jobs/`. */
 export const CANCEL_DIRECTORY = 'jobs';
@@ -95,7 +96,7 @@ export function requestCancel({ dir, job, note = null } = {}) {
   }
 
   mkdirSync(join(root, CANCEL_DIRECTORY), { recursive: true });
-  writeFileSync(path, note === null ? `cancel ${job}\n` : `cancel ${job}\n${note}\n`);
+  writeText(path, note === null ? `cancel ${job}\n` : `cancel ${job}\n${note}\n`);
 
   return { dir: root, job, path, relative: cancelFile(job) };
 }

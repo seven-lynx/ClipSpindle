@@ -48,6 +48,43 @@ to frames on the way in, and the section on `edit/rough-cut.yaml` states that in
 no `schema_version` at all is a file a person typed, and it is read as version `2`: every writer stamps
 one, so absence means hand-written rather than newer.
 
+## The write
+
+The tool never writes a project file in place. A write leaves the file before it or the file after
+it and never the half between, because the process writing one can be killed in the middle of it -
+by a full disk, a closed lid, or a job that had to be stopped - and a half-written
+`edit/rough-cut.yaml` is a YAML error where a film used to be. A command that meets one cannot tell
+a broken tool from a project that is gone.
+
+The text goes whole to `${name}.tmp`, in the target's own directory, so the two sit on one
+filesystem and the move that publishes it is a rename rather than a copy. It is flushed before that
+rename, because a rename can land a name ahead of the bytes it is meant to name - the same torn
+document arriving a moment later. The rename is the publishing step, and every path that does not
+reach it removes the temporary it made.
+
+The file lands with the mode a plain write leaves - `0o666`, less the umask of the machine that
+writes it - because this promise is about when the bytes arrive rather than about who may read them:
+`exports/<format>.srt` is written this way too, and a player, an upload form and a translator read
+it, none of which is the process that wrote it. A rewrite lands with that mode rather than the one
+the earlier file carried, because the rename publishes the temporary and not the name it replaced.
+
+Two consequences are the format's rather than one module's:
+
+- An interrupted write leaves the previous file byte for byte, and no `${name}.tmp` beside it.
+- A path whose directory is not there fails with the `ENOENT` a plain write fails with. No directory
+  is made, because a writer that invents the tree around a file hides the typo that put the file
+  there.
+
+`logs/<job>.log` is the one file this does not describe, and the difference belongs to the format
+rather than to the writer: a log is a sequence of entries rather than a document, so a torn last
+line is a line that did not finish, and a run that resumes writes after the run before it. The
+section on logs states what a reader does with that.
+
+The temporary and the rename are the promise; `writeText` in `src/project.js` is what keeps it, and
+this section leaves the implementation to that module. It holds for every file here - the three a
+person writes, the alternates and the kit beside them, the record and the lock a run leaves, and the
+record and the `.srt` a delivery writes - because each is a document its reader takes whole.
+
 ## The brief
 
 `brief.md` is the first file a person writes and the only one a later command drafts from: `plan`

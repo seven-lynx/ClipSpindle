@@ -43,7 +43,7 @@
 // This module reads no flag and no `process.argv`, for the reason `src/assemble.js` gives: the
 // command line is one caller of the engine and the interface is another, not a second pipeline.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { CUT_TRANSITION, OPENING_TRANSITION, TRANSITIONS } from './assemble.js';
@@ -60,7 +60,7 @@ import {
   shownSeconds,
   startFrames,
 } from './formats.js';
-import { ROUGH_CUT_FILE, STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
+import { ROUGH_CUT_FILE, STORYBOARD_FILE, readProject, sceneLabel, writeText } from './project.js';
 import { DEFAULT_RENDERER } from './render.js';
 import { stringify } from './yaml.js';
 
@@ -419,7 +419,7 @@ export function writeTimeline({ dir, scenes, revision } = {}) {
 
   const path = join(loaded.dir, ROUGH_CUT_FILE);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(
+  writeText(
     path,
     stringify({
       schema_version: SCHEMA_VERSION,

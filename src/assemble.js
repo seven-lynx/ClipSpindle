@@ -45,7 +45,7 @@
 // one caller of it, and a future GUI is a second caller rather than a second pipeline.
 
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { REVISION_KEY, SCHEMA_VERSION, framesOf, rateOf, shownSeconds, startFrames } from './formats.js';
@@ -56,6 +56,7 @@ import {
   readProject,
   sceneLabel,
   validateProject,
+  writeText,
 } from './project.js';
 import { stringify } from './yaml.js';
 
@@ -246,7 +247,7 @@ function cutData(placed, roughCut, fps) {
 function writeCut(dir, cut) {
   const path = join(dir, ROUGH_CUT_FILE);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, stringify(cut));
+  writeText(path, stringify(cut));
   return path;
 }
 

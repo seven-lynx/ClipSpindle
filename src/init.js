@@ -18,15 +18,18 @@
 //
 // `project.yaml` is written from data through `src/yaml.js`, so what this module writes is the
 // layout `docs/formats.md` demonstrates, and reading it back gives the data it was built from.
+// Every file is published through `src/project.js`'s `writeText`, so a run killed between two of
+// them leaves files that are whole rather than a project half written; `refuseOccupied` is what
+// keeps the tree this module fills one it just made.
 //
 // This module reads no flag and no working directory of its own. The CLI names the directory the
 // name is relative to, a future GUI names its own, and `src/` stays the product both of them call.
 
-import { mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { isAbsolute, join, relative as relativeTo, resolve } from 'node:path';
 
 import { SCHEMA_VERSION } from './formats.js';
-import { PROJECT_FILE, STORYBOARD_FILE } from './project.js';
+import { PROJECT_FILE, STORYBOARD_FILE, writeText } from './project.js';
 import { TEMPLATES, storyboardFor } from './templates/index.js';
 import { stringify } from './yaml.js';
 
@@ -241,15 +244,20 @@ export function initProject({ name, cwd, template = null } = {}) {
   const title = titleFromName(name);
 
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, PROJECT_FILE), stringify(projectData({ title, template })));
-  writeFileSync(join(dir, BRIEF_FILE), briefText({ title, template }));
+
+  // Each file is published through `writeText`, so an interrupted run leaves the file before the
+  // write or the file after it. The ordering is still the safe one for the reason it always was:
+  // `refuseOccupied` has already refused a target holding anything, so this tree is one `init` just
+  // made, and a half-made project can never be mistaken for a made one.
+  writeText(join(dir, PROJECT_FILE), stringify(projectData({ title, template })));
+  writeText(join(dir, BRIEF_FILE), briefText({ title, template }));
 
   // The storyboard goes last, so a written file is never half a project: the settings and the brief
   // it answers to are already on disk by the time the scenes arrive.
   const files = [PROJECT_FILE, BRIEF_FILE];
   const storyboard = storyboardFor({ title, template });
   if (storyboard !== null) {
-    writeFileSync(join(dir, STORYBOARD_FILE), stringify(storyboard));
+    writeText(join(dir, STORYBOARD_FILE), stringify(storyboard));
     files.push(STORYBOARD_FILE);
   }
 

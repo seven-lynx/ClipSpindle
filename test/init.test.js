@@ -135,6 +135,42 @@ test('a target that already holds anything is refused, and nothing is written', 
   assert.equal(existsSync(join(target, PROJECT_FILE)), false);
 });
 
+// `init` publishes its three files through the writer the rest of the tree uses, and what a fresh
+// tree can prove about that is the ordering: `refuseOccupied` refuses a target holding anything
+// before the first byte, so the tree this module fills is always one it just made. A directory
+// wearing the writer's own temporary is the shape that makes a write fail; here it is refused a
+// step earlier, and nothing is published around it. The interrupted write itself is proved where a
+// file already exists to leave - `test/project.test.js` and `test/templates.test.js`.
+test("a target holding the writer's temporary is refused before a byte is written", (t) => {
+  const cwd = workspace(t);
+  const target = join(cwd, 'spring-launch');
+  mkdirSync(target);
+  mkdirSync(join(target, `${STORYBOARD_FILE}.tmp`));
+
+  assert.throws(
+    () => initProject({ name: 'spring-launch', cwd, template: 'product-ad' }),
+    (error) => error instanceof InitError && /already holds 1 entry/.test(error.message),
+  );
+
+  assert.deepEqual(
+    readdirSync(target),
+    [`${STORYBOARD_FILE}.tmp`],
+    'the file that could not be published is the file that was never started',
+  );
+  assert.equal(existsSync(join(target, STORYBOARD_FILE)), false, 'no half storyboard, and none at all');
+  assert.equal(existsSync(join(target, `${STORYBOARD_FILE}.tmp`)), true, 'the entry that was in the way is untouched');
+});
+
+test('a project init published carries no temporary beside the files it wrote', (t) => {
+  const cwd = workspace(t);
+  const made = initProject({ name: 'spring-launch', cwd, template: 'product-ad' });
+
+  for (const file of made.files) {
+    assert.equal(existsSync(join(made.dir, file)), true, `${file} is there`);
+    assert.equal(existsSync(join(made.dir, `${file}.tmp`)), false, `${file} left no ${file}.tmp beside it`);
+  }
+});
+
 test('an empty directory is a usable target', (t) => {
   const cwd = workspace(t);
   mkdirSync(join(cwd, 'spring-launch'));

@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -18,6 +18,7 @@ import {
   ProjectError,
   readProject,
   validateProject,
+  writeText,
 } from '../src/project.js';
 import { status } from '../src/status.js';
 import { updateScene } from '../src/storyboard.js';
@@ -521,4 +522,104 @@ test('a scene with no file to approve records nothing, and reads as unapproved',
 
   assert.equal(approved.approval, null, 'an approval invented for a missing file would be a claim nobody made');
   assert.equal(sceneOf(dir, 'scene-02').visual.status, 'needs_review');
+});
+
+// A write is a promise a disk keeps: the file before it or the file after it, never half of one. These
+// tests force the failure rather than read the code for it - a text that is not text, a target a rename
+// cannot land on, a temporary that cannot be opened - and check the three things the promise is made
+// of: the old bytes, no temporary beside them, and the new bytes once the write succeeds.
+
+/** The name `writeText` writes through, so a test can look for what it must not leave behind. */
+const temporaryOf = (path) => `${path}.tmp`;
+
+/** What a directory still holds under a temporary's name: empty when the promise held. */
+const leftovers = (dir) => readdirSync(dir).filter((name) => name.endsWith('.tmp'));
+
+test('a write leaves the text it was given, and no temporary beside it', (t) => {
+  const dir = fixture(t);
+  const path = join(dir, 'notes.yaml');
+
+  writeText(path, 'a: 1\n');
+
+  assert.equal(readFileSync(path, 'utf8'), 'a: 1\n', 'the file holds what the write was handed');
+  assert.deepEqual(leftovers(dir), [], 'and the temporary it wrote through is gone');
+});
+
+test('a published file lands with the mode a plain write leaves', (t) => {
+  const dir = fixture(t);
+  const path = join(dir, 'notes.yaml');
+
+  writeText(path, 'a: 1\n');
+
+  const mode = statSync(path).mode & 0o777;
+
+  // Windows synthesizes a file's mode: `0o666` for anything writable, and no umask to take it down.
+  // There is no number here to hold the writer to, so the bit that carries the promise - the owner
+  // can open the file and write it again - is the one asserted. The `.srt` beside a film is why the
+  // mode matters at all: a player, an upload form and a translator read it, and none of them is the
+  // process that wrote it.
+  if (process.platform === 'win32') {
+    assert.equal(mode & 0o200, 0o200, 'the owner can write what the run published');
+  } else {
+    assert.equal(mode, 0o666 & ~process.umask(), 'the published file is what a plain write would have left');
+  }
+});
+
+test('a write over a file that is there replaces it whole', (t) => {
+  const dir = fixture(t);
+  const path = join(dir, 'notes.yaml');
+  put(dir, 'notes.yaml', 'a: 1\n');
+
+  writeText(path, 'a: 2\n');
+
+  assert.equal(readFileSync(path, 'utf8'), 'a: 2\n', 'the read-back is the later document');
+  assert.deepEqual(leftovers(dir), [], 'and nothing is left of the one it replaced');
+});
+
+test('a write handed no text leaves the file that was there byte for byte', (t) => {
+  const dir = fixture(t);
+  const path = join(dir, 'notes.yaml');
+  put(dir, 'notes.yaml', 'a: 1\n');
+
+  assert.throws(() => writeText(path, null), TypeError, 'a document is text');
+
+  assert.deepEqual(readFileSync(path), Buffer.from('a: 1\n'), 'the bytes are the ones that were there');
+  assert.deepEqual(leftovers(dir), [], 'and nothing was left beside them');
+});
+
+test('a write whose move cannot land leaves what was there, and no temporary', (t) => {
+  const dir = fixture(t);
+  const path = join(dir, 'blocked.yaml');
+  put(dir, 'blocked.yaml/inner.yaml', 'kept');
+
+  assert.throws(() => writeText(path, 'a: 1\n'), 'a rename onto a directory is not a rename');
+
+  assert.equal(readFileSync(join(path, 'inner.yaml'), 'utf8'), 'kept', 'what was there is untouched');
+  assert.deepEqual(leftovers(dir), [], 'and the temporary was not left beside it');
+});
+
+test('a write whose temporary cannot be opened leaves the file, and what blocked it', (t) => {
+  const dir = fixture(t);
+  const path = join(dir, 'notes.yaml');
+  put(dir, 'notes.yaml', 'a: 1\n');
+  mkdirSync(temporaryOf(path));
+
+  assert.throws(() => writeText(path, 'a: 2\n'), 'a directory is not a file to write through');
+
+  assert.deepEqual(readFileSync(path), Buffer.from('a: 1\n'), 'the write never reached the file');
+  assert.equal(
+    existsSync(temporaryOf(path)),
+    true,
+    'and the writer did not delete a path it did not make',
+  );
+});
+
+test('a write into a directory that is not there fails, and does not make it', (t) => {
+  const dir = fixture(t);
+  const missing = join(dir, 'nowhere');
+
+  assert.throws(() => writeText(join(missing, 'notes.yaml'), 'a: 1\n'), /ENOENT/);
+
+  assert.equal(existsSync(missing), false, 'the tree around a file is not this writer to invent');
+  assert.deepEqual(leftovers(dir), [], 'and no temporary was written anywhere it could be read');
 });

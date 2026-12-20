@@ -44,7 +44,7 @@
 //
 // This module reads no flag and no `process.argv`. The caller names the project directory; the CLI is
 
-import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative as relativeTo, resolve } from 'node:path';
 
 import {
@@ -57,7 +57,7 @@ import {
   overlayTextWidth,
   wrapOverlayText,
 } from './overlays.js';
-import { readProject } from './project.js';
+import { readProject, writeText } from './project.js';
 import { YamlError, parse, stringify, toValue } from './yaml.js';
 
 /** Where a project's kits live: one `<name>.yaml` per kit, beside the files the project states. */
@@ -316,7 +316,7 @@ export function writeBrandKit({ dir, name = DEFAULT_KIT, kit } = {}) {
 
   const path = join(loaded.dir, relative);
   mkdirSync(join(loaded.dir, BRAND_DIRECTORY), { recursive: true });
-  writeFileSync(path, stringify(ordered));
+  writeText(path, stringify(ordered));
 
   return { dir: loaded.dir, name, path, relative };
 }
