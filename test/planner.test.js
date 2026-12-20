@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { VISUAL_TYPES } from '../src/formats.js';
 import { initProject } from '../src/init.js';
-import { PlanError, SCREEN_TEXT_LIMIT, SCRIPT_DEFAULT_SECONDS, planProject } from '../src/planner.js';
+import { PlanError, SCREEN_TEXT_LIMIT, SCRIPT_DEFAULT_SECONDS, SCRIPT_MAX_SECONDS, planProject } from '../src/planner.js';
 import { readProject, validateProject } from '../src/project.js';
 import { StoryboardError, updateScene } from '../src/storyboard.js';
 
@@ -460,6 +460,118 @@ test('a script this reader cannot take is refused, naming the scene, the line an
   assert.equal(existsSync(join(dir, 'storyboard.yaml')), false, 'a refused plan writes nothing');
 });
 
+test('a script with no heading is refused with the lines it read, rather than planned as a film of none', (t) => {
+  const dir = project(t);
+
+  assert.throws(
+    () => planProject({ dir, script: '# A film with no scenes\n', scriptPath: 'film.md' }),
+    (error) => {
+      assert.ok(error instanceof PlanError, 'a refusal, so the command line answers 1 rather than crashing');
+      assert.match(error.message, /no "## " heading in the 1 line it read/, 'the count, and the heading it wanted');
+      assert.match(error.message, /"# " title/, 'the title a script is allowed is named beside it');
+      return true;
+    },
+  );
+
+  const paragraphs = ['# A film', '', 'A paragraph that opens no scene.', '', 'And another.', ''].join('\n');
+  assert.throws(
+    () => planProject({ dir, script: paragraphs, scriptPath: 'film.md' }),
+    /no "## " heading in the 5 lines it read/,
+    'a file of prose is told apart from an empty one by the count',
+  );
+  assert.equal(existsSync(join(dir, 'storyboard.yaml')), false, 'a refused plan writes nothing');
+});
+
+test('a scene with neither words nor a picture is refused, naming the heading and its line', (t) => {
+  const dir = project(t);
+  const empty = [
+    '# A film',
+    '',
+    '## The hook',
+    '',
+    '- duration: 4',
+    '',
+    '## The point',
+    '',
+    '- narration: Say it once.',
+    '',
+  ].join('\n');
+
+  assert.throws(
+    () => planProject({ dir, script: empty, scriptPath: 'film.md' }),
+    (error) => {
+      assert.ok(error instanceof PlanError, 'a refusal, so the command line answers 1 rather than crashing');
+      assert.match(error.message, /"## The hook"/, 'the scene it was written under');
+      assert.match(error.message, /line 3/, 'and the line the heading began on');
+      assert.match(error.message, /neither narration nor visual/, 'and what the scene lacks');
+      return true;
+    },
+  );
+  assert.equal(existsSync(join(dir, 'storyboard.yaml')), false, 'a refused plan writes nothing');
+
+  // One of the two is a scene: words alone become a card, a picture alone asks a backend for one.
+  const half = [
+    '# A film',
+    '',
+    '## The hook',
+    '',
+    '- visual: A slow push in.',
+    '',
+    '## Try it',
+    '',
+    '- narration: Try it today.',
+    '',
+  ].join('\n');
+  const made = planProject({ dir, script: half, scriptPath: 'film.md' });
+
+  assert.deepEqual(
+    made.scenes.map((scene) => scene.visual.type),
+    ['generated_video', 'placeholder'],
+    'a picture with no words, and words with no picture, are both a scene',
+  );
+});
+
+test('a duration is a positive number of seconds, and the bound is the longest scene a film holds', (t) => {
+  const dir = project(t);
+  const timed = (duration) =>
+    ['# A film', '', '## The hook', '', `- duration: ${duration}`, '- narration: Say it once.', ''].join('\n');
+
+  for (const stated of ['0', '-2', 'a word']) {
+    assert.throws(
+      () => planProject({ dir, script: timed(stated) }),
+      (error) => {
+        assert.ok(error instanceof PlanError, 'a refusal, so the command line answers 1 rather than crashing');
+        assert.match(error.message, /"## The hook"/, 'the scene it was written under');
+        assert.ok(error.message.includes(JSON.stringify(stated)), `the value it read, ${stated}`);
+        assert.match(error.message, new RegExp(`at most ${SCRIPT_MAX_SECONDS}`), 'and the bound it broke');
+        return true;
+      },
+    );
+  }
+
+  assert.throws(
+    () => planProject({ dir, script: timed(SCRIPT_MAX_SECONDS + 1) }),
+    new RegExp(`at most ${SCRIPT_MAX_SECONDS}`),
+    'one second past the bound is not a scene',
+  );
+  assert.equal(existsSync(join(dir, 'storyboard.yaml')), false, 'a refused plan writes nothing');
+
+  const last = planProject({ dir, script: timed(SCRIPT_MAX_SECONDS) });
+  assert.equal(last.scenes[0].duration_seconds, SCRIPT_MAX_SECONDS, 'the bound itself is a scene a film holds');
+});
+
+test('the doc states the longest scene a script may state, beside the key that states one', () => {
+  const doc = readFileSync(new URL('../docs/formats.md', import.meta.url), 'utf8');
+  const row = doc.split('\n').find((line) => line.startsWith('| `duration` |'));
+
+  assert.ok(row, 'the script section states the duration key in a row of its own');
+  assert.match(
+    row,
+    new RegExp(`at most \`${SCRIPT_MAX_SECONDS}\``),
+    'and the bound this module holds, so the sentence and the refusal cannot drift',
+  );
+});
+
 test('the same script read twice writes the same scenes, and nothing but the revision can move', (t) => {
   const dir = project(t);
   const path = scriptFile(t);
@@ -556,6 +668,28 @@ test('plan names both inputs when neither is filled, and refuses a script that i
   const missing = clipspindle(['plan', dir, '--script', join(dir, 'nowhere.md')]);
   assert.equal(missing.status, 2, "a path typed at a prompt is the command line's mistake");
   assert.match(missing.stderr, /--script names the file a plan is read from/);
+});
+
+test('plan answers 1 for a script that cannot be a film, and leaves no storyboard behind', (t) => {
+  const dir = project(t);
+  const cases = [
+    ['# A film with no scenes\n', /no "## " heading in the 1 line it read/],
+    ['# A film\n\n## The hook\n\n- duration: 4\n', /"## The hook".*neither narration nor visual/],
+    [
+      '# A film\n\n## The hook\n\n- duration: a word\n- narration: Say it once.\n',
+      /states duration "a word".*at most 300/,
+    ],
+  ];
+
+  for (const [text, said] of cases) {
+    const run = clipspindle(['plan', dir, '--script', scriptFile(t, text)]);
+
+    assert.equal(run.status, 1, `a refusal a person can fix is exit 1, not 2: ${text.split('\n')[0]}`);
+    assert.equal(run.stdout, '');
+    assert.match(run.stderr, /^clipspindle: /, "the sentence is the project's, not the command line's");
+    assert.match(run.stderr, said);
+    assert.equal(existsSync(join(dir, 'storyboard.yaml')), false, 'no file is written when one is raised');
+  }
 });
 
 

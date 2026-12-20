@@ -16,7 +16,23 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Say where the words came from — a storyboard now records what planned
+- **pending** · 2026-12-20 · Refuse a script that cannot be a film — the reader now decides what a
+  script cannot be before anything is written. A file with no `##` heading at all is refused in a
+  sentence carrying the lines it read, so an empty file and one whose headings are a level short are
+  told apart rather than both arriving as a film of no scenes: `splitScript` returns those lines
+  beside its scenes, and `linesOf` is the one reading of a line ending. A scene that states neither
+  `narration` nor `visual` is refused naming its heading and the line it began on, because a scene
+  with nothing to say and nothing to show is a gap the cut would fill with silence. A `duration` is
+  held to one rule from both ends - `SCRIPT_MAX_SECONDS`, `300` seconds, five minutes - and a value
+  that is zero, negative, a word, or past that bound is refused naming the scene, the line and the
+  value it read. `docs/formats.md` states the bound in the `duration` row beside the format, and the
+  three script refusals beside the worked example. Each is a `PlanError`, which `REFUSALS`
+  already answers with exit `1` and no file on disk. Proved by `test/planner.test.js`, which holds
+  both sides of the bound - `300` is a scene a film holds, `301` is not - and runs each refusal
+  through `plan --script` to read its exit code and the empty tree it left.
+
+
+- **fa9b518** · 2026-12-20 · Say where the words came from — a storyboard now records what planned
   it. `plan` writes `source` with the file it read and the kind of input it was - `brief.md` and
   `brief`, or the `--script` path as it was typed and `script` - through the `draftStoryboard` the
   scenes already go through, so the key has a place in the layout and an edit prints it back with

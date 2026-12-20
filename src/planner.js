@@ -27,9 +27,10 @@
 //                             are the `- key: value` lines under it. It is written through the same
 //                             `draftStoryboard` the brief is, so a project planned either way is the
 //                             same project afterwards. A scene is where its heading is, a key outside
-//                             that set is refused rather than dropped, and no clock, hash or model is
-//                             in the path - so the same file read twice is the same storyboard, which
-//                             is what a run nobody is watching needs.
+//                             that set is refused rather than dropped, and a scene with nothing to say
+//                             and nothing to show is refused rather than drawn empty. No clock, hash
+//                             or model is in the path - so the same file read twice is the same
+//                             storyboard, which is what a run nobody is watching needs.
 //   one project, one master  the storyboard records the file that planned it, under `source`, so a
 //                             plan can tell a re-read of its own master from a different one. Only
 //                             the second is refused in a sentence of its own, naming both files and
@@ -77,6 +78,16 @@ export const SCRIPT_KEYS = Object.freeze(['duration', 'visual', 'narration']);
  * writes, so a default can never make a scripted film outlast a template of the same shape.
  */
 export const SCRIPT_DEFAULT_SECONDS = 4;
+
+/**
+ * The longest a scene may state, in seconds: five minutes.
+ *
+ * A film is a sequence of clips, and a scene that runs longer than this is not one - it is a stream,
+ * and a stream is a different thing to schedule, to caption and to watch. The bound is stated once,
+ * in `docs/formats.md` beside the `duration` key, so the sentence a person reads and the refusal this
+ * module gives cannot say two different numbers.
+ */
+export const SCRIPT_MAX_SECONDS = 300;
 
 /** What a scene is for, by where it sits: the first promises, the last asks, the rest show. */
 const PURPOSES = Object.freeze({
@@ -299,6 +310,19 @@ export function planBrief({ brief, project = null } = {}) {
 }
 
 /**
+ * A script as the lines it is made of: one line ending, and no empty tail from a final newline.
+ *
+ * The count matters in exactly one place - a file with no `##` heading at all - where it is the fact
+ * that tells an empty file from a file whose headings are one level short. An empty text read zero
+ * lines, and a file of one heading read one, which is what a person sees in their editor.
+ */
+function linesOf(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  return lines;
+}
+
+/**
  * A script split into its title and its scenes: `#` names the film, `##` opens a scene, and the
  * `- key: value` lines under a heading are that scene's fields.
  *
@@ -309,14 +333,15 @@ export function planBrief({ brief, project = null } = {}) {
  * dropped here: refusing it is the reader's decision, and this function holds no sentence of its own.
  *
  * @param {string} text the whole of the script
- * @returns {{title: string | null, scenes: {heading: string, line: number, fields: {key: string, value: string, line: number}[]}[], loose: {key: string, value: string, line: number}[]}}
+ * @returns {{title: string | null, scenes: {heading: string, line: number, fields: {key: string, value: string, line: number}[]}[], loose: {key: string, value: string, line: number}[], lines: string[]}}
  */
 export function splitScript(text) {
-  const script = { title: null, scenes: [], loose: [] };
+  const lines = linesOf(text);
+  const script = { title: null, scenes: [], loose: [], lines };
   let scene = null;
   let entry = null;
 
-  for (const [index, raw] of String(text).replace(/\r\n?/g, '\n').split('\n').entries()) {
+  for (const [index, raw] of lines.entries()) {
     const line = raw.trim();
     if (line === '') continue;
 
@@ -404,9 +429,10 @@ function scriptScene({ heading, fields, index, seconds, direction }) {
  * writes them.
  *
  * Throws `PlanError` for a script this reader will not read: a key before the first heading, no
- * heading at all, a key outside `SCRIPT_KEYS`, a key a scene says twice, a duration that is not a
- * positive number. `TypeError` when it is handed something that is not the text of a script. Nothing
- * is read from disk and nothing is written: `planProject` decides where the storyboard lands.
+ * heading at all, a key outside `SCRIPT_KEYS`, a key a scene says twice, a scene that states neither
+ * words nor a picture, a duration that is not a positive number of seconds or is longer than
+ * `SCRIPT_MAX_SECONDS`. `TypeError` when it is handed something that is not the text of a script.
+ * Nothing is read from disk and nothing is written: `planProject` decides where the storyboard lands.
  */
 export function planScript({ script, project = null, file = null } = {}) {
   if (typeof script !== 'string') throw new TypeError('planScript needs script: the text of a script');
@@ -422,8 +448,10 @@ export function planScript({ script, project = null, file = null } = {}) {
     );
   }
   if (parsed.scenes.length === 0) {
+    const read = parsed.lines.length === 1 ? '1 line' : `${parsed.lines.length} lines`;
     throw new PlanError(
-      `${label}: no "## " heading - a script is a title, and a scene per heading with the lines under it`,
+      `${label}: no "## " heading in the ${read} it read - a script is a "# " title, and a scene ` +
+        'per "## " heading with the lines under it',
     );
   }
 
@@ -442,6 +470,15 @@ export function planScript({ script, project = null, file = null } = {}) {
       );
     }
 
+    const words = fields.get('narration')?.value ?? '';
+    const picture = fields.get('visual')?.value ?? '';
+    if (words === '' && picture === '') {
+      throw new PlanError(
+        `${label}: "## ${scene.heading}" (line ${scene.line}) states neither narration nor visual - ` +
+          'a scene is words, a picture, or both',
+      );
+    }
+
     const stated = fields.get('duration');
     let seconds = SCRIPT_DEFAULT_SECONDS;
 
@@ -449,10 +486,11 @@ export function planScript({ script, project = null, file = null } = {}) {
       filled.push(sceneId(index));
     } else {
       seconds = Number(stated.value);
-      if (!Number.isFinite(seconds) || seconds <= 0) {
+      if (!Number.isFinite(seconds) || seconds <= 0 || seconds > SCRIPT_MAX_SECONDS) {
         throw new PlanError(
           `${label}: "## ${scene.heading}" (line ${stated.line}) states duration ` +
-            `${JSON.stringify(stated.value)} - a scene lasts a positive number of seconds`,
+            `${JSON.stringify(stated.value)} - a scene lasts a positive number of seconds, at most ` +
+            `${SCRIPT_MAX_SECONDS}`,
         );
       }
     }
