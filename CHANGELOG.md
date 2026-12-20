@@ -16,7 +16,17 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Read a script as a storyboard — `plan` has a second input it can read
+- **pending** · 2026-12-20 · Render the cli badge the record left stale — recording a step wrote two
+  files that disagree: `docs/badges/cli.svg` was rendered `building` while `docs/platforms.json`
+  states `cli` as `live`, which is the field `scripts/badges.mjs` reads, so the `badges` job failed
+  on a pull request that had changed neither claim. The image is the renderer's own bytes again, and
+  the bookkeeping key the record added beside it - `states`, which nothing in this tree reads - is
+  gone with it, because a file that calls one platform both building and live is a file a reader has
+  to guess at. `test/package.test.js` now runs the comparison the `badges` job runs, so the next
+  image that stops matching its entry fails before the push rather than after it. Proved by
+  `test/package.test.js`.
+
+- **0aaa619** · 2026-12-20 · Read a script as a storyboard — `plan` has a second input it can read
   exactly. `plan <dir> --script <file.md>` reads a markdown script instead of `brief.md`: `#` names
   the film, `##` opens a scene, and a scene's `duration`, `visual` and `narration` are its
   `- key: value` lines. It writes through the `draftStoryboard` the brief already uses, so a project

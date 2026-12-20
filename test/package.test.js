@@ -8,6 +8,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { badgesOf } from '../scripts/badges.mjs';
+
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const exists = (rel) => existsSync(new URL(`../${rel}`, import.meta.url));
 
@@ -449,5 +451,24 @@ test('the README says what a green run does not prove', () => {
   // And the list cannot drift behind the suite: a file that can skip a case is a file it names.
   for (const file of skipping()) {
     assert.ok(section.includes(file), `${file} can skip a case, so the list of unproven things names it`);
+  }
+});
+
+// The badges are committed images beside the count and the state they show, so a stale one is a
+// claim nobody re-read. The `badges` job runs `scripts/badges.mjs --check`; this is the same
+// comparison in the suite every build turn runs, written over normalized line endings so a Windows
+// checkout - CRLF in the working copy, LF in the file the renderer writes - fails only when the
+// image itself stopped matching its entry.
+test('the committed badges are the ones docs/platforms.json asks for', () => {
+  const wanted = badgesOf(JSON.parse(read('docs/platforms.json')));
+  assert.ok(wanted.length > 0, 'the entry asks for at least one image');
+
+  for (const { file, text } of wanted) {
+    assert.ok(exists(file), `${file} is committed beside the entry that asks for it`);
+    assert.equal(
+      read(file).replace(/\r\n/g, '\n'),
+      text,
+      `${file} is the image its entry asks for`,
+    );
   }
 });
