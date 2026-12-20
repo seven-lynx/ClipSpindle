@@ -16,7 +16,25 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Restore the six commits the changelog names — pull request #16 was
+- **pending** · 2026-12-20 · A held machine has its own exit code — `src/profiles.js` gains
+  `SlotHeldError`, raised by the one refusal `acquireSlot` makes when `jobs/gpu.lock` names another
+  live job, and it keeps the sentence that refusal has always printed. It is a `ProfileError`
+  subclass, so the page's `400` (`gui/server.js:288`) and the two `instanceof` questions in
+  `test/reliability.test.js` answer exactly as they did, and no other throw in the module changed
+  class: a profile a project misspelled and a lock that will not read stay `ProfileError`.
+  `bin/clipspindle.js` asks for the busy class before its list of refusals and answers `3`, which
+  the usage block now prints beside `0`, `1` and `2`, so a batch that meets a busy machine waits
+  instead of retrying a project that never had a fault. `test/cli.test.js` asks all four codes of
+  invocations in subprocesses - the lock is held by the record `openJob` writes, because a bare
+  lock names a job that is not running and is dropped as stale - and fails with `actual: 1,
+  expected: 3` against the code before it. Proved by `test/cli.test.js`.
+
+- **41a3f7d** · 2026-12-20 · Merge pull request #17 from seven-lynx/fix/restore-the-squashed-
+  hashes — the merge that put the six commits a squash had detached back on `main`. Its tree is
+  the tree `main` already had: the delivery added parents rather than files, and the entries for
+  the squash and for the repair were written before it. Proved by `test/changelog.test.js`.
+
+- **a1e3079** · 2026-12-20 · Restore the six commits the changelog names — pull request #16 was
   merged as a squash, which replaced the seven commits it carried with one and left the six hashes
   their entries name unreachable; `changelog.mjs` refused the tree rather than tidying it.
   `25ccf45` merges PR #16's head again, with `-s ours` over a tree byte for byte the squash's, so

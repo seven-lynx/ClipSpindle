@@ -19,8 +19,10 @@
 // Exit codes: 0 the verb did its work, 1 it refused for a reason a person can fix (a target that
 // already holds files, a template that is not there, a directory that is not a project, a project
 // with faults in it, a job that cannot run, an edit the cut cannot honour, a render that failed), 2
-// the command line itself did not make sense. The three are kept apart because a script has to tell
-// "it did it" from "the project says no" from "you typed it wrong".
+// the command line itself did not make sense, 3 the machine is held by another job. The four are
+// kept apart because a script has to tell "it did it" from "the project says no" from "you typed it
+// wrong" from "wait": a batch that cannot tell a refused project from a busy machine either gives
+// up work it could have done or retries a project that will never pass.
 //
 // `main` is async because three verbs are: `generate` awaits a job, and `preview` and `export` await
 // a render. Nothing else about the adapter changes - the engine still reads no `process.argv`.
@@ -52,7 +54,7 @@ import { requestCancel } from '../src/jobs/cancel.js';
 import { LogError, readLog, renderLog } from '../src/logs.js';
 import { OverlayError } from '../src/overlays.js';
 import { PlanError, planProject } from '../src/planner.js';
-import { ProfileError } from '../src/profiles.js';
+import { ProfileError, SlotHeldError } from '../src/profiles.js';
 import {
   ProjectError,
   STORYBOARD_FILE,
@@ -123,7 +125,7 @@ Options:
                       brand, preview, export: print the report as data rather than as text.
   -h, --help          Print this and stop.
 
-Exit codes: 0 done, 1 refused, 2 usage.`;
+Exit codes: 0 done, 1 refused, 2 usage, 3 the machine is held by another job.`;
 
 /**
  * Split arguments into flags and positional values.
@@ -1199,7 +1201,9 @@ const COMMANDS = {
 /**
  * The engine's own refusals: each carries a sentence the person who owns the project can act on, so
  * the exit code says "the project says no" and stderr says which one. Anything else is a bug in this
- * file and is left to throw - the split `gui/server.js` draws between a 400 and a 500.
+ * file and is left to throw - the split `gui/server.js` draws between a 400 and a 500. The held
+ * machine is the one refusal in here with a code of its own: it is the subclass `SlotHeldError`, and
+ * the catch below asks for it before it reaches this list.
  */
 const REFUSALS = [
   AssembleError,
@@ -1242,6 +1246,12 @@ async function main(argv) {
     if (error instanceof UsageError) {
       process.stderr.write(`clipspindle: ${error.message}\n\n${USAGE}\n`);
       return 2;
+    }
+    // The machine is held: the one refusal a script meets with "wait" rather than "fix", and the
+    // reason this file tells it from the rest. Asked before `REFUSALS`, which holds its parent.
+    if (error instanceof SlotHeldError) {
+      process.stderr.write(`clipspindle: ${error.message}\n`);
+      return 3;
     }
     if (REFUSALS.some((Kind) => error instanceof Kind)) {
       process.stderr.write(`clipspindle: ${error.message}\n`);

@@ -82,12 +82,30 @@ export const SLOT_FILE = 'jobs/gpu.lock';
  *
  * A refusal rather than a `TypeError`, for the split `src/backends/index.js` draws: a profile name a
  * project misspelled and a machine already busy are things the person who owns the project can see
- * and act on.
+ * and act on. The busy half is a class of its own below, so a caller that answers a script can tell
+ * the two apart without reading the sentence - and every catch that names this class still catches
+ * both.
  */
 export class ProfileError extends Error {
   constructor(message, cause) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ProfileError';
+  }
+}
+
+/**
+ * The machine is held by another run, so this one cannot start: `jobs/gpu.lock` names a job whose
+ * record says `running`.
+ *
+ * A `ProfileError` because it is the same sentence, the same page and the same person - and its own
+ * class because it is the one refusal a script answers by waiting rather than by fixing the project.
+ * `acquireSlot` is the only throw in this module that raises it: a profile a project misspelled and
+ * a lock that will not read stay `ProfileError`, because those are the project's to change.
+ */
+export class SlotHeldError extends ProfileError {
+  constructor(message, cause) {
+    super(message, cause);
+    this.name = 'SlotHeldError';
   }
 }
 
@@ -248,7 +266,7 @@ export function acquireSlot({ dir, job, profile = null, stale = [] } = {}) {
   const kept = (held?.jobs ?? []).filter((name) => name !== job && !gone.has(name));
 
   if (kept.length >= limit) {
-    throw new ProfileError(
+    throw new SlotHeldError(
       `${SLOT_FILE} names ${kept.map((name) => show(name)).join(', ')} - ${profile?.name ?? DEFAULT_PROFILE} ` +
         `runs ${limit} job${limit === 1 ? '' : 's'} at a time; cancel that job or wait for it to finish`,
     );

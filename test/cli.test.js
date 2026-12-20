@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { assembleProject } from '../src/assemble.js';
 import { backendFor } from '../src/backends/select.js';
 import { BRAND_DIRECTORY, applyBrand, listBrandKits, readBrandKit, writeBrandKit } from '../src/brand.js';
-import { DEFAULT_JOB, readJob, runJob } from '../src/jobs.js';
+import { DEFAULT_JOB, openJob, readJob, runJob } from '../src/jobs.js';
 import { readLog } from '../src/logs.js';
 import { readProject } from '../src/project.js';
 import { status } from '../src/status.js';
@@ -1107,6 +1107,52 @@ test('the usage text names every verb, so the table is the surface a script read
   for (const verb of VERBS) {
     assert.match(out.stdout, new RegExp(`^  ${verb} `, 'm'), `${verb} is in the table`);
   }
+});
+
+
+test('a held machine has its own exit code, because a script waits rather than fixes', (t) => {
+  // The lock is only held while the job it names is `running`, which is the record `openJob` writes:
+  // a bare `jobs/gpu.lock` is what a killed process leaves behind, and `staleSlot` drops it. The
+  // sentence is the one a person has read since the lock landed; the number is what a script reads.
+  const dir = planned(t);
+  assert.equal(openJob({ dir, job: 'take-2' }).record.state, 'running', 'the job the lock names is live');
+  writeFileSync(join(dir, 'jobs', 'gpu.lock'), 'take-2\n');
+
+  const held = clipspindle(['generate'], dir);
+
+  assert.equal(held.status, 3, 'a busy machine is waited for, not fixed');
+  assert.equal(held.stdout, '', 'a run that never started prints no report');
+  assert.match(held.stderr, /^clipspindle: jobs\/gpu\.lock names "take-2"/m);
+  assert.match(held.stderr, /cancel that job or wait for it to finish/);
+  assert.equal(
+    existsSync(join(dir, 'jobs', 'generate.yaml')),
+    false,
+    'a refused run leaves no record to resume',
+  );
+
+  // A profile a project misspelled is the project saying no, and that stays the one code.
+  const typo = planned(t);
+  const file = join(typo, 'project.yaml');
+  const stated = toValue(parse(readFileSync(file, 'utf8')));
+  writeFileSync(file, stringify({ ...stated, generation: { ...stated.generation, profile: 'nope' } }));
+
+  const refused = clipspindle(['generate'], typo);
+  assert.equal(refused.status, 1, 'a typo in the project is not a machine to wait for');
+  assert.match(refused.stderr, /"nope" is not a resource profile/);
+
+  const usage = clipspindle(['generate', '--nope'], typo);
+  assert.equal(usage.status, 2, 'a flag the verb does not take is the command line, not the project');
+  assert.match(usage.stderr, /no --nope here; generate takes --job, --max-seconds, --json/);
+
+  // The machine is free here, so the run takes it and the code says it did the work.
+  assert.equal(clipspindle(['generate'], planned(t)).status, 0);
+
+  // The surface a person reads names all four numbers on one line, beside each other.
+  const help = clipspindle(['--help'], workspace(t));
+  assert.match(
+    help.stdout,
+    /^Exit codes: 0 done, 1 refused, 2 usage, 3 the machine is held by another job\.$/m,
+  );
 });
 
 
