@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { VISUAL_TYPES } from '../src/formats.js';
 import { initProject } from '../src/init.js';
-import { PlanError, SCREEN_TEXT_LIMIT, planProject } from '../src/planner.js';
+import { PlanError, SCREEN_TEXT_LIMIT, SCRIPT_DEFAULT_SECONDS, planProject } from '../src/planner.js';
 import { readProject, validateProject } from '../src/project.js';
 import { StoryboardError, updateScene } from '../src/storyboard.js';
 
@@ -309,6 +309,132 @@ test('the on-screen text is the beat, at a length a person reads at a glance', (
   assert.equal(made.scenes[2].on_screen_text, 'Try it today');
 });
 
+/**
+ * A script a person wrote: two scenes that state their own length, and one that leaves it out.
+ *
+ * The middle scene states words and no picture, which is the case a script has and a brief does not -
+ * the format draws a card there rather than asking a model for something nobody described.
+ */
+const SCRIPT = [
+  '# Spring feature launch',
+  '',
+  '## The hook',
+  '',
+  '- duration: 4',
+  '- narration: Meet a clearer way to organize your work.',
+  '- visual: A bright, uncluttered workspace, slow push in.',
+  '',
+  '## The point',
+  '',
+  '- duration: 12',
+  '- narration: Find the details you need, right when you need them.',
+  '',
+  '## Try it today',
+  '',
+  '- narration: Try it today.',
+  '',
+].join('\n');
+
+/** That script written beside a project rather than inside it, the way a changelog is. */
+function scriptFile(t, text = SCRIPT) {
+  const path = join(workspace(t), 'spring-launch.md');
+  writeFileSync(path, text);
+  return path;
+}
+
+test('a script becomes one scene per heading, in the order the file writes them', (t) => {
+  const dir = project(t, 'product-ad');
+  const made = planProject({ dir, overwrite: true, script: SCRIPT, scriptPath: scriptFile(t) });
+
+  assert.deepEqual(made.scenes.map((scene) => scene.id), ['scene-01', 'scene-02', 'scene-03']);
+  assert.deepEqual(
+    made.scenes.map((scene) => scene.narration),
+    [
+      'Meet a clearer way to organize your work.',
+      'Find the details you need, right when you need them.',
+      'Try it today.',
+    ],
+    "the words are the script's, in its order",
+  );
+  assert.deepEqual(
+    made.scenes.map((scene) => scene.purpose),
+    ['The hook', 'The point', 'Try it today'],
+    'a scene is named by the heading it was written under',
+  );
+  assert.deepEqual(
+    made.scenes.map((scene) => scene.duration_seconds),
+    [4, 12, SCRIPT_DEFAULT_SECONDS],
+    'a stated length is kept, and a scene without one takes the default',
+  );
+  assert.deepEqual(
+    made.scenes.map((scene) => scene.visual.type),
+    ['generated_video', 'placeholder', 'placeholder'],
+    'only a scene that describes a picture asks for one',
+  );
+  assert.equal(
+    made.scenes[0].visual.prompt,
+    'A bright, uncluttered workspace, slow push in. bright, clear, product-focused',
+    "the project's visual direction follows the line the script states",
+  );
+  assert.equal(made.scenes[0].on_screen_text, 'Meet a clearer way to organize your work');
+  assert.equal(made.title, 'Spring launch', 'the project names the film, as it does for a brief');
+  assert.deepEqual(validateProject(readProject(dir)), [], 'a scripted storyboard is one a project can run');
+});
+
+test('a scene that states no duration takes the default, and the plan names the scenes it filled', (t) => {
+  const dir = project(t);
+  const made = planProject({ dir, script: SCRIPT, scriptPath: scriptFile(t) });
+
+  assert.deepEqual(made.defaulted, ['scene-03'], 'the one scene the file left untimed');
+  assert.equal(readProject(dir).storyboard.scenes[2].duration_seconds, SCRIPT_DEFAULT_SECONDS);
+});
+
+test('a script this reader cannot take is refused, naming the scene, the line and the key', (t) => {
+  const dir = project(t);
+
+  assert.throws(
+    () => planProject({ dir, script: '# A film\n\n## The hook\n\n- naration: Meet a clearer way.\n', scriptPath: 'film.md' }),
+    (error) => {
+      assert.ok(error instanceof PlanError, 'a refusal, so the command line answers 1 rather than crashing');
+      assert.match(error.message, /"## The hook"/, 'the scene it was written under');
+      assert.match(error.message, /"naration"/, 'the key it spelled');
+      assert.match(error.message, /duration, visual, narration/, 'and the keys a scene may state');
+      return true;
+    },
+  );
+
+  const twice = '# A film\n\n## The hook\n\n- narration: One.\n- narration: Two.\n';
+  assert.throws(() => planProject({ dir, script: twice }), /states narration twice/);
+
+  const early = '- narration: Before any scene.\n\n## The hook\n\n- narration: After.\n';
+  assert.throws(() => planProject({ dir, script: early }), /before the first "## " heading/);
+
+  assert.throws(() => planProject({ dir, script: '# A film with no scenes\n' }), /no "## " heading/);
+
+  assert.equal(existsSync(join(dir, 'storyboard.yaml')), false, 'a refused plan writes nothing');
+});
+
+test('the same script read twice writes the same scenes, and nothing but the revision can move', (t) => {
+  const dir = project(t);
+  const path = scriptFile(t);
+
+  const first = planProject({ dir, script: SCRIPT, scriptPath: path });
+  const was = read(first.path);
+  const second = planProject({ dir, overwrite: true, script: SCRIPT, scriptPath: path });
+  const now = read(second.path);
+
+  const wasLines = was.split('\n');
+  const moved = now.split('\n').filter((line, index) => line !== wasLines[index]);
+
+  assert.deepEqual(second.scenes, first.scenes, 'a scheduled run replans the same film');
+  assert.deepEqual(
+    moved.filter((line) => !/^revision: \d+$/.test(line)),
+    [],
+    'the scenes are the file, byte for byte, and the revision is the writing of it',
+  );
+  assert.equal(now.split('\n').length, wasLines.length, 'no line was added or lost');
+});
+
 /** Run the command line the way a script would: a separate process, and no shell in between. */
 function clipspindle(args) {
   return spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8' });
@@ -354,7 +480,36 @@ test('plan takes at most one directory and no flag it does not have', (t) => {
 
   const wrong = clipspindle(['plan', dir, '--scene', 'scene-01']);
   assert.equal(wrong.status, 2);
-  assert.match(wrong.stderr, /no --scene here; plan takes --json, --overwrite/);
+  assert.match(wrong.stderr, /no --scene here; plan takes --script, --json, --overwrite/);
+});
+
+test('plan reads the script a caller names, and says which scene took the default', (t) => {
+  const dir = project(t);
+
+  const run = clipspindle(['plan', dir, '--script', scriptFile(t)]);
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /^Planned 3 scenes in .*storyboard\.yaml$/m);
+  assert.match(run.stdout, /^ {2}scene-01\s+4s\s+generated_video\s+planned$/m);
+  assert.match(run.stdout, /^ {2}scene-03\s+4s\s+placeholder\s+planned$/m);
+  assert.match(
+    run.stdout,
+    new RegExp(`^scene-03 took the default ${SCRIPT_DEFAULT_SECONDS}s`, 'm'),
+    'the scene it filled is named, rather than a length nobody chose',
+  );
+  assert.match(run.stdout, /edit it before anything is generated/);
+});
+
+test('plan names both inputs when neither is filled, and refuses a script that is not there', (t) => {
+  const dir = project(t);
+
+  const blank = clipspindle(['plan', dir]);
+  assert.equal(blank.status, 1, 'a refusal a person can fix');
+  assert.match(blank.stderr, /brief\.md is still what init wrote/);
+  assert.match(blank.stderr, /--script/, 'and the other input is named beside it');
+
+  const missing = clipspindle(['plan', dir, '--script', join(dir, 'nowhere.md')]);
+  assert.equal(missing.status, 2, "a path typed at a prompt is the command line's mistake");
+  assert.match(missing.stderr, /--script names the file a plan is read from/);
 });
 
 

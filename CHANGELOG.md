@@ -16,7 +16,32 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Say so where the list is written — the fourth exit code existed in the
+- **pending** · 2026-12-20 · Read a script as a storyboard — `plan` has a second input it can read
+  exactly. `plan <dir> --script <file.md>` reads a markdown script instead of `brief.md`: `#` names
+  the film, `##` opens a scene, and a scene's `duration`, `visual` and `narration` are its
+  `- key: value` lines. It writes through the `draftStoryboard` the brief already uses, so a project
+  planned either way is the same project afterwards, and a scene is where its heading is - the
+  file's order is the cut's order and nothing sorts by title. `src/planner.js` gains `SCRIPT_KEYS`,
+  the closed set a scene may state, with a key outside it refused rather than dropped: the sentence
+  names the scene, the line and the key. A key a scene says twice, and one written before the first
+  heading, are refused the same way. It also gains `SCRIPT_DEFAULT_SECONDS`, the four seconds a
+  scene that states no duration takes, which `planProject` returns as `defaulted` so `plan` can
+  name the scenes it filled. `bin/clipspindle.js` reads the file a caller names and refuses a path
+  that is not there as a usage error - the split `--patch` and `--file` already draw - and prints
+  the defaulted scenes under the rows. `docs/formats.md` states the format under `## The script`,
+  with the key table and an example, and `README.md` names the second input beside the brief.
+  `test/planner.test.js` plans a script, holds the default and the sentence that reports it, refuses
+  four scripts, and reads one file twice to prove the scenes are the same bytes;
+  `test/formats.test.js` holds the doc's key table to `SCRIPT_KEYS` and plans the example the doc
+  prints. Proved by `test/planner.test.js`.
+
+- **c624e43** · 2026-12-20 · Merge pull request #19 from seven-lynx/feat/24-a-refusal-a-script-can-
+  tell-apart — the merge that put the held machine's exit code and the sentence about the list on
+  `main`. Its tree is the tree the branch already had: the delivery added a parent rather than a
+  file. The entry for the step it carried was left waiting, so this is the commit that fills in
+  `e7cb486` below. Proved by `test/changelog.test.js`.
+
+- **e7cb486** · 2026-12-20 · Say so where the list is written — the fourth exit code existed in the
   usage block and nowhere a person reads. `README.md` now names all four codes in the paragraph that
   promises a script never has to read a sentence, and says the held machine is the one refusal there
   is nothing to fix: the run exits `3`, and what a script does is wait. `docs/formats.md` states the

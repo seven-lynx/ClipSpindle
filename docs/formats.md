@@ -115,6 +115,48 @@ holding the skeleton `init` wrote, a brief with no `## What this is` section, an
 are more than the target can hold at a second each. Each refusal names the change that would fix it,
 and `plan --overwrite` is the route back to a brief and a fresh draft.
 
+## The script
+
+A film whose words already exist as text - a changelog, a release note, a README section - does not
+need a brief that says the same thing a second time. `plan <dir> --script <file.md>` reads a markdown
+script instead of the brief, and writes the same `storyboard.yaml` through the same writer, so a
+project planned either way is the same project afterwards.
+
+A script states its own structure: `#` names the film, `##` opens a scene, and the lines under that
+heading are its fields, written `- key: value`. A scene is where its heading is, so the file's order
+is the cut's order and nothing sorts by title; the heading is the scene's `purpose`, the author's own
+word for what it is there to do. A line that runs on under a value belongs to it, so a sentence a
+person wrapped in the editor is one narration rather than the first half of one.
+
+| Key | What it becomes |
+|---|---|
+| `duration` | `duration_seconds`, a positive number of seconds. A scene that states none takes `4` - the shortest scene either template writes - and `plan` names every scene it filled that way. |
+| `visual` | `visual.prompt` on a `generated_video` in `planned`, with the project's `style.visual_direction` after it: the sentence a backend is asked for. A scene that states none is a `placeholder`, which draws its on-screen text and asks for no picture. |
+| `narration` | `narration`, and the `on_screen_text` cut from it the way a brief's beats are. |
+
+```markdown
+# Spring feature launch
+
+## The hook
+
+- duration: 4
+- narration: Meet a clearer way to organize your work.
+- visual: A bright, uncluttered workspace, slow push in.
+
+## Try it today
+
+- narration: Try it today.
+```
+
+`Try it today` states neither a duration nor a picture, so it takes the default length and becomes a
+scene the tool draws rather than asks a backend for. A key outside the three is refused rather than
+dropped - a dropped `naration` is a film with a silent scene and nothing to point at - and the
+refusal names the scene, the line and the key, before a file is written.
+
+Nothing is generated on the way in: no clock, no hash and no model is in the path, so the same script
+read twice is the same storyboard. The one line a write moves is `revision`, which counts the writings
+of the file rather than the scenes in it.
+
 ## project.yaml
 
 Project-wide settings: what the project is, how it should look, and what a job may spend. Every

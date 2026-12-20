@@ -97,6 +97,11 @@ One sentence of the brief becomes one scene and the target length is shared out 
 each file, so `status` can say later what is ready and what has moved on. `job` reads the record the
 run left: one line per step, and every step it did not reach.
 
+A film whose words are already written as markdown - a changelog, a release note, a section of this
+file - is planned from that file instead of from a brief: `--script notes.md`, where `#` names the
+film, `##` opens a scene, and `duration`, `visual` and `narration` are the scene's `- key: value`
+lines. `docs/formats.md` states the format, and what a scene without a duration takes.
+
 ## Commands
 
 Every action has a command, and each one is a thin verb over the engine in `src/`:
@@ -104,7 +109,7 @@ Every action has a command, and each one is a thin verb over the engine in `src/
 | Command | What it does |
 |---|---|
 | `init <name>` | Create a project: `project.yaml`, `brief.md`, the media directories, a template's storyboard. |
-| `plan [dir]` | Draft `storyboard.yaml` from the brief in `brief.md`. |
+| `plan [dir]` | Draft `storyboard.yaml` from the brief in `brief.md`, or from a markdown script with `--script`. |
 | `validate [dir]` | Report what stands between a project and a run. |
 | `status [dir]` | Name the project, the setting that won in each layer, and each scene's asset. |
 | `generate [dir]` | Fill the scenes a job still owes, recording what produced each asset. |

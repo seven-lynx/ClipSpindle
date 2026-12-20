@@ -53,7 +53,12 @@ import {
   CAPTION_POSITIONS,
   CARD_BANDS,
 } from '../src/overlays.js';
-import { BRIEF_SECTION } from '../src/planner.js';
+import {
+  BRIEF_SECTION,
+  SCRIPT_DEFAULT_SECONDS,
+  SCRIPT_KEYS,
+  planScript,
+} from '../src/planner.js';
 import { PROFILE_NAMES, RESOURCE_PROFILES, SLOT_FILE } from '../src/profiles.js';
 import {
   DEFAULT_RENDERER,
@@ -231,6 +236,38 @@ test('the doc states the brief the planner reads', () => {
   assert.ok(text.includes(`## ${BRIEF_SECTION}`), 'the section names the heading the planner reads');
   assert.match(text, /one sentence of it is one scene/, 'a beat is a scene');
   assert.match(text, /refuses three briefs/, 'the three refusals are stated');
+});
+
+// The script is the second input `plan` reads, so its section carries the same two claims the
+// brief's does - the closed set of keys, and a worked example - and the example is read by the
+// reader itself, the way the variants file and the kit are, so the script a person copies is one the
+// engine takes rather than a shape that only reads well.
+test('the doc and the module name the same script keys', () => {
+  assert.deepEqual(tableNames(section('The script')), [...SCRIPT_KEYS]);
+});
+
+test('the script the doc prints is one the planner reads', () => {
+  const text = section('The script');
+
+  // Read out of the whole doc rather than the section: `section` ends at the next `## `, and a
+  // script's own scene headings are `## ` lines - the example would be cut at its first scene.
+  const [block] = [...doc.matchAll(/^```markdown\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
+
+  assert.ok(block, 'the doc prints a script a person copies');
+  assert.ok(doc.indexOf(block) > doc.indexOf('## The script'), 'and prints it in that section');
+  assert.match(
+    text,
+    new RegExp(`takes \`${SCRIPT_DEFAULT_SECONDS}\``),
+    'the section states the length a scene without one takes',
+  );
+
+  const { storyboard, defaulted } = planScript({ script: block, file: 'notes.md' });
+
+  assert.equal(storyboard.scenes.length, 2, 'one scene per heading');
+  assert.equal(storyboard.scenes[0].narration, 'Meet a clearer way to organize your work.');
+  assert.equal(storyboard.scenes[0].visual.type, 'generated_video', 'a stated picture asks for one');
+  assert.equal(storyboard.scenes[1].visual.type, 'placeholder', 'a scene without one is drawn, not asked for');
+  assert.deepEqual(defaulted, ['scene-02'], 'the example is the scene the section says takes the default');
 });
 
 test('the doc and the module name the same visual types', () => {
