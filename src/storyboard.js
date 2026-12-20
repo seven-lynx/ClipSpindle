@@ -40,6 +40,16 @@ export const EDITABLE_SCENE_FIELDS = Object.freeze([
   'visual.status',
 ]);
 
+/**
+ * The scene fields the engine records rather than a person editing them.
+ *
+ * A measurement is not an edit: how long a spoken scene really runs is what a probe read out of the
+ * file the walk wrote, and no variant may claim to know it. Kept in a list apart from
+ * `EDITABLE_SCENE_FIELDS` for exactly that reason - `updateScene` accepts both, and only the first is
+ * a field a person or a variant may state.
+ */
+export const RECORDED_SCENE_FIELDS = Object.freeze(['visual.measured_seconds', 'visual.measured']);
+
 /** The columns a scene is numbered to: `scene-01`, and `scene-100` when a brief outgrows it. */
 const ID_DIGITS = 2;
 
@@ -355,7 +365,7 @@ function checkField(field) {
   if (!field.split('.').every((key) => WORD.test(key))) {
     throw new TypeError(`"${field}" is not a field name`);
   }
-  if (!EDITABLE_SCENE_FIELDS.includes(field)) {
+  if (!EDITABLE_SCENE_FIELDS.includes(field) && !RECORDED_SCENE_FIELDS.includes(field)) {
     throw new TypeError(`"${field}" is not a field an edit may change; ${EDITABLE_SCENE_FIELDS.join(', ')} are`);
   }
 }

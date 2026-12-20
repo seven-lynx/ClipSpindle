@@ -48,7 +48,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { REVISION_KEY, SCHEMA_VERSION, framesOf, rateOf, shownSeconds, startFrames } from './formats.js';
+import { MEASURED_SECONDS_KEY, REVISION_KEY, SCHEMA_VERSION, framesOf, rateOf, shownSeconds, startFrames } from './formats.js';
 import {
   PROJECT_FILE,
   ROUGH_CUT_FILE,
@@ -122,6 +122,18 @@ function statedSeconds(value) {
 /** A scene length: a positive number of seconds, or `null` when the scene states none. */
 function durationOf(scene) {
   const value = statedSeconds(scene?.duration_seconds);
+  return value !== null && value > 0 ? value : null;
+}
+
+/**
+ * The length a scene's own audio really is, or `null` where nobody has spoken it.
+ *
+ * Written by the walk that speaks a scene (`src/voice.js`) from the file a probe read, so it is a
+ * measurement rather than a plan. `null` is the ordinary case: a scene of footage, a card, or a
+ * project with no voice at all keeps the length its storyboard states.
+ */
+function measuredOf(scene) {
+  const value = statedSeconds(scene?.visual?.[MEASURED_SECONDS_KEY]);
   return value !== null && value > 0 ? value : null;
 }
 
@@ -234,10 +246,13 @@ function carried(roughCut) {
 
 /** The cut as data, in the order `docs/formats.md` prints it: the rate, the schedule, then the author's blocks. */
 function cutData(placed, roughCut, fps) {
-  const scenes = placed.map(({ id, start_frame, frames, transition_in }) => ({
+  const scenes = placed.map(({ id, start_frame, frames, written_frames, transition_in }) => ({
     id,
     start_frame,
     frames,
+    // Only when the two disagree: a scene placed at the length it states would otherwise carry the
+    // same number twice, and a cut of a project with no voice stays the file it always was.
+    ...(written_frames === null || written_frames === frames ? {} : { written_frames }),
     transition_in,
   }));
   return { schema_version: SCHEMA_VERSION, fps, storyboard: STORYBOARD_FILE, scenes, ...carried(roughCut) };
@@ -262,8 +277,10 @@ function writeCut(dir, cut) {
  *
  * The cut is the scenes that have an asset, in storyboard order, each starting at the sum of the frames
  * before it - or at the `start_frame` the file already says, since a start a person set is a decision,
- * not a measurement. A scene's `frames` is its storyboard length at the project's rate, rounded once
- * here. The first scene opens with `fade` and the rest join with `cut`, unless the file names a
+ * not a measurement. A scene's `frames` is its length at the project's rate, rounded once here: what
+ * its own audio measured when it has been spoken, and the storyboard's `duration_seconds` otherwise -
+ * kept beside it as `written_frames` in the cut when the two disagree. The first scene opens with
+ * `fade` and the rest join with `cut`, unless the file names a
  * transition of its own, which has to be one of `TRANSITIONS`.
  *
  * Throws `AssembleError` for a project with no storyboard, no usable `output.fps` and for a transition
@@ -301,14 +318,20 @@ export function assembleProject({ dir } = {}) {
       return;
     }
 
-    const duration = durationOf(scene);
-    if (duration === null) {
+    const written = durationOf(scene);
+    if (written === null) {
       skipped.push({ id, reason: durationReason(id, scene?.duration_seconds) });
       return;
     }
 
     const decided = authored.get(id) ?? {};
-    const frames = Math.max(1, framesOf(duration, fps));
+    // A scene that has been spoken is placed at what its words came out to, and the length the
+    // storyboard states is kept beside it: the first is what the film is, the second is what was
+    // planned, and a film that runs long can name the scene and the difference. One rounding, in
+    // `framesOf`, on whichever of the two the scene is placed at.
+    const measured = measuredOf(scene);
+    const frames = Math.max(1, framesOf(measured ?? written, fps));
+    const writtenFrames = measured === null ? null : Math.max(1, framesOf(written, fps));
     const start = startFrames(decided.start_frame) ?? clock;
     const transition = typeof decided.transition_in === 'string' && decided.transition_in !== ''
       ? decided.transition_in
@@ -327,6 +350,7 @@ export function assembleProject({ dir } = {}) {
       id,
       start_frame: start,
       frames,
+      written_frames: writtenFrames,
       start_seconds: shownSeconds(start, fps),
       duration_seconds: shownSeconds(frames, fps),
       transition_in: transition,

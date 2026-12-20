@@ -423,6 +423,48 @@ function written(record) {
 }
 
 /**
+ * What the probe printed, as data.
+ *
+ * One parse and one refusal for the two questions asked of a file - how long the film is and how long
+ * a spoken scene is - so a probe that answers badly is described the same way whichever number was
+ * wanted. A number filled in here would be the record lying in a smaller way than the one this
+ * measurement exists to catch.
+ */
+function probeData({ out, program, relative, wanted }) {
+  try {
+    return JSON.parse(out);
+  } catch {
+    throw new ExportError(
+      `${relative}: ${show(program.command)} did not answer with ${wanted} - it said ${show(out.trim())}`,
+    );
+  }
+}
+
+/**
+ * How many seconds a media file really runs, read by the probe a delivery is measured with.
+ *
+ * The one length in this engine that is measured rather than declared, exported because
+ * `src/voice.js` asks the same question of a scene it has just spoken: a film is timed to what it
+ * hears, and the scene's own audio is the only place that number can come from.
+ *
+ * `program` is the probe `findProbe` answered with, and `relative` is how the file is named in a
+ * refusal - the same pair a delivery is read back with, so one install measures both.
+ */
+export async function measureSeconds({ file, program, relative }) {
+  const out = await readFilm({ file, program, relative });
+  const said = probeData({ out, program, relative, wanted: 'the length it runs' });
+  const seconds = Number(said?.format?.duration);
+
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new ExportError(
+      `${relative}: ${show(program.command)} read no length out of the file - it said ${show(out.trim())}`,
+    );
+  }
+
+  return seconds;
+}
+
+/**
  * What a probe said about one film: the frame it really fills and how long it really runs.
  *
  * A probe whose output is not the JSON it was asked for is a refusal rather than a measurement of
@@ -431,16 +473,12 @@ function written(record) {
  */
 async function measureFilm({ rendered, probe }) {
   const out = await readFilm({ file: rendered.path, program: probe, relative: rendered.relative });
-
-  let said;
-  try {
-    said = JSON.parse(out);
-  } catch {
-    throw new ExportError(
-      `${rendered.relative}: ${show(probe.command)} did not answer with the film's frame and length - ` +
-        `it said ${show(out.trim())}`,
-    );
-  }
+  const said = probeData({
+    out,
+    program: probe,
+    relative: rendered.relative,
+    wanted: "the film's frame and length",
+  });
 
   const [stream] = Array.isArray(said?.streams) ? said.streams : [];
   const width = Number(stream?.width);

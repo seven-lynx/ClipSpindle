@@ -41,7 +41,10 @@ import { dirname, join } from 'node:path';
 
 import { CancelledError, SCENE_ID } from './backends/index.js';
 import { DEFAULT_CALL_LIMIT_MS, findCommand } from './backends/local.js';
+import { ExportError, findProbe, measureSeconds } from './export.js';
+import { MEASURED_FLAG_KEY, MEASURED_SECONDS_KEY } from './formats.js';
 import { VOICE_PLACEHOLDERS, sceneLabel } from './project.js';
+import { updateScene } from './storyboard.js';
 
 /** Where a spoken scene is written, as `docs/formats.md` spells it. */
 export const AUDIO_DIRECTORY = 'assets/audio';
@@ -325,13 +328,21 @@ function speakOnce({ dir, voice, scene, output, cancel, limitMs }) {
  * A project that names no voice returns immediately with `voice: null`, which is every project
  * written before the block existed: the words are recorded by a person and the cut plays their file.
  */
-export async function speakScenes({ dir, project, storyboard, ids = null, onEvent = null, cancel = null } = {}) {
+export async function speakScenes({
+  dir,
+  project,
+  storyboard,
+  ids = null,
+  onEvent = null,
+  cancel = null,
+  probe = undefined,
+} = {}) {
   if (typeof dir !== 'string' || dir === '') {
     throw new TypeError('speakScenes needs dir: the project directory its audio is written into');
   }
 
   const voice = voiceFor(project);
-  const report = { dir, voice, spoken: [], skipped: [], attempts: 0, cancelled: false };
+  const report = { dir, voice, spoken: [], skipped: [], attempts: 0, cancelled: false, measured: false };
 
   if (voice === null) return report;
 
@@ -348,6 +359,13 @@ export async function speakScenes({ dir, project, storyboard, ids = null, onEven
         'so install it or name another',
     );
   }
+
+  // The probe is the one an export measures a delivery with, and it is looked up once for the run.
+  // `null` means this machine has none: the audio is still written and the cut keeps the length the
+  // storyboard states, which is the tree a project without ffmpeg already lives in, and `validate`
+  // has already named the absence rather than leaving it to a scene.
+  const found = probe === undefined ? findProbe({ dir }) : probe;
+  report.measured = found !== null;
 
   const marker = typeof cancel?.requested === 'function' ? cancel : null;
   const tell = (event, subject, detail) => {
@@ -396,7 +414,27 @@ export async function speakScenes({ dir, project, storyboard, ids = null, onEven
     if (report.cancelled) break;
     if (refused !== null) throw refused;
 
-    report.spoken.push({ id: scene.id, path: relative });
+    // What the words came out as, measured rather than declared: the file is probed with the same
+    // program a delivery is read back with, and the number lands on the scene so `assemble` can place
+    // it without a second probe. A machine without the probe records nothing and the scene keeps the
+    // length its storyboard states - the tree a project has always been in.
+    let measured = null;
+
+    if (found !== null) {
+      try {
+        measured = await measureSeconds({ file: output, program: found, relative });
+      } catch (error) {
+        if (error instanceof ExportError) throw new VoiceError(error.message, error);
+        throw error;
+      }
+
+      updateScene(dir, scene.id, {
+        [`visual.${MEASURED_SECONDS_KEY}`]: measured,
+        [`visual.${MEASURED_FLAG_KEY}`]: true,
+      });
+    }
+
+    report.spoken.push({ id: scene.id, path: relative, measured_seconds: measured });
     tell('done', scene.id, relative);
   }
 

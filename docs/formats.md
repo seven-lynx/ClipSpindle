@@ -918,6 +918,14 @@ exits `0` without writing its file is refused the same way, because a run that c
 a scene to audio nobody wrote. A stop a person asked for is not retried: the program is killed, no
 partial file is kept, and the run says it was cancelled.
 
+A scene that has been spoken carries the length its audio really is - `visual.measured_seconds`, the
+number a probe read out of the file, with `visual.measured: true` beside it. `assemble` places that
+scene at the measured length rather than at the `duration_seconds` a person typed, and keeps the
+typed length beside it in the cut as `written_frames` when the two disagree, so a film that runs long
+because a sentence took longer than planned can name the scene and the difference. A scene nobody has
+spoken carries neither key and keeps the length its storyboard states, exactly as it did before there
+was a voice.
+
 The program is the project's choice and never this tree's. A system voice, an offline engine and a
 script that calls one are the same block, and `src/` names no speaker: the engine fills two words and
 starts a program, the way it does for a model it never names either. A command this machine does not

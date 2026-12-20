@@ -333,9 +333,9 @@ export async function priceRun({ backend, project = null, scenes = [], max_secon
  * to handle. The sentence is the voice's own, unedited: it names the scene, the program and the last
  * lines it printed, and a re-wrap is the place that would lose one of the three.
  */
-async function spoken({ dir, project, storyboard, onVoice, cancel }) {
+async function spoken({ dir, project, storyboard, onVoice, cancel, probe }) {
   try {
-    return await speakScenes({ dir, project, storyboard, onEvent: onVoice, cancel });
+    return await speakScenes({ dir, project, storyboard, onEvent: onVoice, cancel, probe });
   } catch (error) {
     if (error instanceof VoiceError) throw new GenerationError(error.message, error);
     throw error;
@@ -385,6 +385,7 @@ export async function generateProject({
   max_seconds = null,
   cancel = null,
   onVoice = null,
+  probe = undefined,
 } = {}) {
   const made = assertBackend(backend);
   const loaded = readProject(dir);
@@ -419,6 +420,7 @@ export async function generateProject({
     storyboard: loaded.storyboard,
     onVoice,
     cancel,
+    probe,
   });
   report.cancelled = report.voice.cancelled;
 

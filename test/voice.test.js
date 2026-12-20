@@ -99,13 +99,40 @@ const PREAMBLE = [
 ].join('\n');
 
 /**
- * A voice that works: it writes the file it was told to, and what it writes is the words it was told
- * - so a test can prove both words arrived in one argument each.
+ * A file a probe can really read: half a second of silence, 8-bit mono at 8 kHz.
+ *
+ * Junk with a `.wav` name is enough for the walk, which only checks that its program wrote something -
+ * but a machine with `ffprobe` on it measures the file next, and a test that wrote four letters would
+ * be refused there and pass where the probe is missing. So the fixture writes a file both machines
+ * agree about, and the words it was handed go beside it for the test to read.
  */
-const SPEAKS = `${PREAMBLE}
+const WRITE_WAV = `
+const samples = 4000;
+const data = Buffer.alloc(samples, 128);
+const header = Buffer.alloc(44);
+header.write("RIFF", 0);
+header.writeUInt32LE(36 + samples, 4);
+header.write("WAVE", 8);
+header.write("fmt ", 12);
+header.writeUInt32LE(16, 16);
+header.writeUInt16LE(1, 20);
+header.writeUInt16LE(1, 22);
+header.writeUInt32LE(8000, 24);
+header.writeUInt32LE(8000, 28);
+header.writeUInt16LE(1, 32);
+header.writeUInt16LE(8, 34);
+header.write("data", 36);
+header.writeUInt32LE(samples, 40);
 mkdirSync(dirname(output), { recursive: true });
-writeFileSync(output, \`RIFF\${text}\`);
+writeFileSync(output, Buffer.concat([header, data]));
+writeFileSync(\`\${output}.words\`, text);
 `;
+
+/**
+ * A voice that works: it writes the file it was told to, and the words it was handed beside it - so a
+ * test can prove both words arrived in one argument each.
+ */
+const SPEAKS = `${PREAMBLE}${WRITE_WAV}`;
 
 /** A voice that refuses: a sentence of its own, and an exit code. */
 const REFUSES = `${PREAMBLE}
@@ -125,16 +152,14 @@ if (existsSync(${JSON.stringify(flag)})) {
   process.stderr.write("the engine was not ready\\n");
   process.exit(4);
 }
-mkdirSync(dirname(output), { recursive: true });
-writeFileSync(output, \`RIFF\${text}\`);
-`;
+${WRITE_WAV}`;
 
 /** A voice that never answers while the flag is there: a program a stop has to reach. */
 const HANGS = (flag) => `${PREAMBLE}
 if (existsSync(${JSON.stringify(flag)})) {
   setInterval(() => {}, 1000);
 } else {
-  writeFileSync(output, \`RIFF\${text}\`);
+${WRITE_WAV}
 }
 `;
 
@@ -172,6 +197,60 @@ function voiced(t, { body = SPEAKS, extra = [], narration = 'Meet a clearer way 
   return { dir, made };
 }
 
+/**
+ * A probe this machine has: a script that answers the length the test wants, printed where
+ * `measureSeconds` reads it.
+ *
+ * A stub rather than the real `ffprobe`, for the reason every program in this suite is one: the place
+ * an audio file lands is the project's, and a suite that needed a full ffmpeg install to say how long
+ * a fixture is would not run on the machines CI is.
+ */
+function probeOf(dir, seconds = 3.25) {
+  const script = join(dir, 'probe.mjs');
+  writeFileSync(script, `process.stdout.write(JSON.stringify({ format: { duration: "${seconds}" } }));\n`);
+  return { command: process.execPath, args: [script] };
+}
+
+test('a spoken scene records the length its file really is', async (t) => {
+  const { dir } = voiced(t);
+  const loaded = readProject(dir);
+
+  const report = await speakScenes({
+    dir,
+    project: loaded.project,
+    storyboard: loaded.storyboard,
+    probe: probeOf(dir),
+  });
+
+  assert.equal(report.measured, true);
+  assert.deepEqual(report.spoken.map((scene) => scene.measured_seconds), [3.25, 3.25]);
+
+  const [first, second, third] = readProject(dir).storyboard.scenes;
+  assert.equal(first.visual.measured_seconds, 3.25, 'the number the probe read, on the scene that said it');
+  assert.equal(first.visual.measured, true, 'and the flag that says it was heard rather than planned');
+  assert.equal(third.visual.measured_seconds, 3.25, 'every scene that was spoken, not only the first');
+  assert.equal(
+    second.visual.measured_seconds,
+    undefined,
+    'a scene with nothing to say is not given a length it never had',
+  );
+});
+
+test('a machine with no probe speaks the scene and records no length', async (t) => {
+  const { dir } = voiced(t);
+  const loaded = readProject(dir);
+
+  const report = await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard, probe: null });
+
+  assert.equal(report.measured, false);
+  assert.deepEqual(report.spoken.map((scene) => scene.measured_seconds), [null, null]);
+  assert.equal(
+    readProject(dir).storyboard.scenes[0].visual.measured_seconds,
+    undefined,
+    'the cut keeps the length the storyboard states, which is the tree a project without a probe lives in',
+  );
+});
+
 test('a narrated scene is spoken and a scene with nothing to say is not', async (t) => {
   const { dir } = voiced(t);
   const loaded = readProject(dir);
@@ -195,12 +274,12 @@ test('each scene is handed its own words and its own file, in one argument each'
   const { dir } = voiced(t, { narration: words });
   const loaded = readProject(dir);
 
-  await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard });
+  await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard, probe: null });
 
-  const written = readFileSync(join(dir, AUDIO_DIRECTORY, `scene-01.${VOICE_EXTENSION}`), 'utf8');
+  const written = readFileSync(join(dir, AUDIO_DIRECTORY, `scene-01.${VOICE_EXTENSION}.words`), 'utf8');
   assert.equal(
     written,
-    `RIFF${words}`,
+    words,
     'the quotes and the semicolon are the words rather than a second command, because no shell is started',
   );
 });

@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Render the cli badge the record left stale, once more — the write that
+- **pending** · 2026-12-20 · Measure what was said — a scene that has been spoken carries the length
+  its own audio came out to. The walk probes the file with the `ffprobe` a delivery is read back
+  with: `measureSeconds` in `src/export.js`, the parse the film's own measurement already made. It
+  records `visual.measured_seconds` with `visual.measured: true` beside it, through a list of scene
+  fields the engine records rather than a person edits (`RECORDED_SCENE_FIELDS` in
+  `src/storyboard.js`), so no variant can claim to know how long a recording is. `assemble` places
+  that scene at the measured length, rounded once in `framesOf`, and keeps the typed length beside
+  it in the cut as `written_frames` when the two disagree - so the film's `-t`, the cut's duration
+  and the record all follow the sum of what was heard. A scene nobody has spoken carries neither
+  key and keeps the length its storyboard states, and a machine with no probe still speaks the
+  words and records no length. `docs/formats.md` says which number the film is and which the record
+  keeps. Proved by `test/assemble.test.js` and `test/voice.test.js`.
+
+- **108e426** · 2026-12-20 · Render the cli badge the record left stale, once more — the write that
   records a step put `building` back into `docs/badges/cli.svg` from the `states` key while
   `docs/platforms.json` calls `cli` `live`, the field `scripts/badges.mjs` folds, so
   `test/package.test.js` was red on a tree that had changed no claim of its own. The key and the
