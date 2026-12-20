@@ -48,7 +48,11 @@ export const EDITABLE_SCENE_FIELDS = Object.freeze([
  * `EDITABLE_SCENE_FIELDS` for exactly that reason - `updateScene` accepts both, and only the first is
  * a field a person or a variant may state.
  */
-export const RECORDED_SCENE_FIELDS = Object.freeze(['visual.measured_seconds', 'visual.measured']);
+export const RECORDED_SCENE_FIELDS = Object.freeze([
+  'visual.audio',
+  'visual.measured_seconds',
+  'visual.measured',
+]);
 
 /** The columns a scene is numbered to: `scene-01`, and `scene-100` when a brief outgrows it. */
 const ID_DIGITS = 2;

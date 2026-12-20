@@ -36,7 +36,8 @@
 // one caller of the engine, a job is another, and a GUI is a third.
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { CancelledError, SCENE_ID } from './backends/index.js';
@@ -147,14 +148,43 @@ export function voiceFor(project) {
   return { command, args, timeout_ms, retries };
 }
 
-/** The file a scene's voice lands in, as the project spells it: `assets/audio/scene-01.wav`. */
-export function audioFile(id) {
-  return `${AUDIO_DIRECTORY}/${id}.${VOICE_EXTENSION}`;
+/** The file a scene's voice lands in, as the project spells it: `assets/audio/<key>.wav`. */
+export function audioFile(key) {
+  return `${AUDIO_DIRECTORY}/${key}.${VOICE_EXTENSION}`;
 }
 
 /** The same file as a path on this machine, for a program to write and a probe to read. */
-export function audioPath(dir, id) {
-  return join(dir, AUDIO_DIRECTORY, `${id}.${VOICE_EXTENSION}`);
+export function audioPath(dir, key) {
+  return join(dir, AUDIO_DIRECTORY, `${key}.${VOICE_EXTENSION}`);
+}
+
+/** The record beside it, holding what made the speech: `assets/audio/<key>.json`. */
+export function voiceFile(key) {
+  return `${AUDIO_DIRECTORY}/${key}.json`;
+}
+
+/** The same record as a path on this machine. */
+export function voicePath(dir, key) {
+  return join(dir, AUDIO_DIRECTORY, `${key}.json`);
+}
+
+/**
+ * The key a scene's audio is named by: what made it, as one hash.
+ *
+ * Three facts and nothing else - the words, the program, and the words it is handed, which is where
+ * a rate lives (`-s 175` is in `args`). Two scenes that state the same three start one program
+ * because they resolve to one key, and a caption edited by one letter resolves to another, so it is
+ * spoken again even when its length would not have changed. A scene's id is deliberately not in it:
+ * reordering a film renames nothing on disk, and the key stays a fact about the speech rather than
+ * about where it sits.
+ *
+ * The fields are joined with a character no narrator types and hashed with sha256, cut to twelve
+ * hex characters - a name short enough for a Windows path and long enough that two lines of a film
+ * do not collide.
+ */
+export function voiceKey({ text, voice }) {
+  const material = [text, voice.command, ...voice.args].join('\u0000');
+  return createHash('sha256').update(material, 'utf8').digest('hex').slice(0, 12);
 }
 
 /**
@@ -198,6 +228,38 @@ export function narratedScenes({ storyboard, ids = null } = {}) {
 /** Replace the two words a command line states, once each, in one argument or in the command. */
 function filled(word, { text, output }) {
   return word.split('{text}').join(text).split('{output}').join(output);
+}
+
+/** A record read back as data, or `null` when it is not one: a record that will not read is no record. */
+function heldRecord(path) {
+  try {
+    const held = JSON.parse(readFileSync(path, 'utf8'));
+    return held !== null && typeof held === 'object' && !Array.isArray(held) ? held : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The length a record holds, or `null` where it holds none. */
+function measuredOf(record) {
+  const value = record?.measured_seconds;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * What a scene records about its audio, whether this run spoke it or found it already spoken.
+ *
+ * The file, always - so `assemble`, a page and a person can find the speech from the storyboard
+ * alone - and the measured length when one is known, which is what a reuse copies out of the record
+ * rather than probing the file a second time.
+ */
+function recordSpeech(dir, id, path, measured) {
+  updateScene(dir, id, {
+    'visual.audio': path,
+    ...(measured === null
+      ? {}
+      : { [`visual.${MEASURED_SECONDS_KEY}`]: measured, [`visual.${MEASURED_FLAG_KEY}`]: true }),
+  });
 }
 
 /**
@@ -342,7 +404,7 @@ export async function speakScenes({
   }
 
   const voice = voiceFor(project);
-  const report = { dir, voice, spoken: [], skipped: [], attempts: 0, cancelled: false, measured: false };
+  const report = { dir, voice, spoken: [], reused: [], skipped: [], attempts: 0, cancelled: false, measured: false };
 
   if (voice === null) return report;
 
@@ -379,8 +441,25 @@ export async function speakScenes({
       break;
     }
 
-    const relative = audioFile(scene.id);
-    const output = audioPath(dir, scene.id);
+    const key = voiceKey({ text: scene.text, voice });
+    const relative = audioFile(key);
+    const output = audioPath(dir, key);
+    const record = voicePath(dir, key);
+
+    // A key with its record beside it on disk is speech this project already has: no program is
+    // started, and the measurement the record carries is what the scene is told. Deleting the record
+    // - and nothing else - is how a person says "say that again": the audio is not removed first,
+    // because a file that is about to be replaced is the one thing a cancelled run should find.
+    if (existsSync(output) && existsSync(record)) {
+      const held = heldRecord(record);
+      const measured = measuredOf(held);
+
+      recordSpeech(dir, scene.id, relative, measured);
+      report.reused.push({ id: scene.id, path: relative, measured_seconds: measured });
+      tell('done', scene.id, `${relative} reused`);
+      continue;
+    }
+
     mkdirSync(dirname(output), { recursive: true });
 
     let refused = null;
@@ -427,13 +506,21 @@ export async function speakScenes({
         if (error instanceof ExportError) throw new VoiceError(error.message, error);
         throw error;
       }
-
-      updateScene(dir, scene.id, {
-        [`visual.${MEASURED_SECONDS_KEY}`]: measured,
-        [`visual.${MEASURED_FLAG_KEY}`]: true,
-      });
     }
 
+    // The record is what makes the key true: written after the audio, so a program killed between the
+    // two leaves a file with no record - which the next run speaks again rather than trusting.
+    writeFileSync(
+      record,
+      `${JSON.stringify(
+        { key, text: scene.text, command: voice.command, args: voice.args, measured_seconds: measured },
+        null,
+        2,
+      )}\n`,
+      'utf8',
+    );
+
+    recordSpeech(dir, scene.id, relative, measured);
     report.spoken.push({ id: scene.id, path: relative, measured_seconds: measured });
     tell('done', scene.id, relative);
   }

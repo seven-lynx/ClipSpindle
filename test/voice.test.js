@@ -11,7 +11,7 @@
 // narrated scene, a bound and a retry count taken from the block, and a stop that reaches the child.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -30,7 +30,9 @@ import {
   audioFile,
   narratedScenes,
   speakScenes,
+  voiceFile,
   voiceFor,
+  voiceKey,
 } from '../src/voice.js';
 
 /** A temporary directory, removed when the test ends. */
@@ -197,6 +199,11 @@ function voiced(t, { body = SPEAKS, extra = [], narration = 'Meet a clearer way 
   return { dir, made };
 }
 
+/** The key a line of `text` is filed under in `loaded`, read the way the walk reads it. */
+function keyOf(loaded, text) {
+  return voiceKey({ text, voice: voiceFor(loaded.project) });
+}
+
 /**
  * A probe this machine has: a script that answers the length the test wants, printed where
  * `measureSeconds` reads it.
@@ -254,15 +261,17 @@ test('a machine with no probe speaks the scene and records no length', async (t)
 test('a narrated scene is spoken and a scene with nothing to say is not', async (t) => {
   const { dir } = voiced(t);
   const loaded = readProject(dir);
+  const first = keyOf(loaded, 'Meet a clearer way to organize your work.');
+  const third = keyOf(loaded, 'Try it today.');
 
   const report = await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard });
 
   assert.deepEqual(report.spoken.map((scene) => scene.id), ['scene-01', 'scene-03'], 'the scenes that state words');
-  assert.deepEqual(report.spoken.map((scene) => scene.path), [audioFile('scene-01'), audioFile('scene-03')]);
-  assert.ok(existsSync(join(dir, AUDIO_DIRECTORY, `scene-01.${VOICE_EXTENSION}`)));
+  assert.deepEqual(report.spoken.map((scene) => scene.path), [audioFile(first), audioFile(third)]);
+  assert.ok(existsSync(join(dir, audioFile(first))), 'the speech is filed under the key that made it');
   assert.equal(
-    existsSync(join(dir, AUDIO_DIRECTORY, `scene-02.${VOICE_EXTENSION}`)),
-    false,
+    (readdirSync(join(dir, AUDIO_DIRECTORY)).filter((name) => name.endsWith('.wav'))).length,
+    2,
     'a silent file and no file are the same to a renderer, and only one of them is honest',
   );
   assert.equal(report.attempts, 2, 'one program per scene, and no second try');
@@ -276,7 +285,7 @@ test('each scene is handed its own words and its own file, in one argument each'
 
   await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard, probe: null });
 
-  const written = readFileSync(join(dir, AUDIO_DIRECTORY, `scene-01.${VOICE_EXTENSION}.words`), 'utf8');
+  const written = readFileSync(join(dir, `${audioFile(keyOf(loaded, words))}.words`), 'utf8');
   assert.equal(
     written,
     words,
@@ -368,7 +377,7 @@ test('a project that states no voice starts no program', async (t) => {
 
   assert.equal(report.voice, null, 'a project written before the block existed has no voice to run');
   assert.deepEqual(report.spoken, []);
-  assert.equal(existsSync(join(dir, AUDIO_DIRECTORY, `scene-01.${VOICE_EXTENSION}`)), false);
+  assert.deepEqual(readdirSync(join(dir, AUDIO_DIRECTORY)), [], 'no program was started, so nothing was written');
 });
 
 test('a stop reaches a program that is already speaking, and no partial audio is kept', async (t) => {
@@ -394,9 +403,9 @@ test('a stop reaches a program that is already speaking, and no partial audio is
 
     assert.equal(report.cancelled, true, 'the walk comes back stopped rather than failed');
     assert.match(report.skipped.find((scene) => scene.id === 'scene-01').reason, /^cancelled: scene-01/);
-    assert.equal(
-      existsSync(join(dir, AUDIO_DIRECTORY, `scene-01.${VOICE_EXTENSION}`)),
-      false,
+    assert.deepEqual(
+      readdirSync(join(dir, AUDIO_DIRECTORY)).filter((name) => name.endsWith('.wav')),
+      [],
       'the program was killed before it wrote, so there is no half a sentence on disk',
     );
     assert.deepEqual(report.spoken, [], 'and nothing after it was started');
@@ -497,4 +506,75 @@ test('the walk takes the scenes that state words, and the block is read with its
     () => voiceFor({ generation: { voice: { runtime: { command: 'say' } } } }),
     (error) => error instanceof VoiceError && /names neither \{text\} nor \{output\}/.test(error.message),
   );
+});
+
+// The key is the whole rule: what made the speech names the file, so the second run of an unchanged
+// project starts no program at all, and a caption edited by one letter is the only thing spoken.
+test('a second run of an unchanged project starts no program, and says what it reused', async (t) => {
+  const { dir } = voiced(t);
+  const loaded = readProject(dir);
+  const probe = probeOf(dir);
+
+  const first = await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard, probe });
+  const after = readProject(dir);
+  const again = await speakScenes({ dir, project: after.project, storyboard: after.storyboard, probe });
+
+  assert.equal(first.spoken.length, 2);
+  assert.deepEqual(again.spoken, [], 'nothing was spoken the second time');
+  assert.deepEqual(again.reused.map((scene) => scene.id), ['scene-01', 'scene-03']);
+  assert.equal(again.attempts, 0, 'no program was started at all');
+  assert.deepEqual(
+    again.reused.map((scene) => scene.measured_seconds),
+    [3.25, 3.25],
+    'the length the record holds is what the scene is told, without a second probe',
+  );
+});
+
+test('two scenes that state one line share one recording, and one program', async (t) => {
+  const dir = project(t);
+  const made = program(dir, SPEAKS);
+  withVoice(dir, voiceOf(made));
+  // The storyboard's two spoken scenes say the same sentence, so they resolve to one key.
+  put(dir, 'storyboard.yaml', STORYBOARD('Try it today.'));
+
+  const loaded = readProject(dir);
+  const report = await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard, probe: null });
+
+  assert.deepEqual(report.spoken.map((scene) => scene.id), ['scene-01']);
+  assert.deepEqual(report.reused.map((scene) => scene.id), ['scene-03'], 'the same speech is the same speech');
+  assert.equal(report.attempts, 1, 'the program ran once for two scenes');
+  assert.equal(
+    readdirSync(join(dir, AUDIO_DIRECTORY)).filter((name) => name.endsWith('.wav')).length,
+    1,
+    'and one file holds it',
+  );
+});
+
+test('removing the record speaks the scene again without deleting the audio first', async (t) => {
+  const { dir } = voiced(t);
+  const loaded = readProject(dir);
+  const key = keyOf(loaded, 'Meet a clearer way to organize your work.');
+  const audio = join(dir, audioFile(key));
+
+  await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard, probe: null });
+  assert.ok(existsSync(audio), 'the audio is there before the record is taken away');
+  rmSync(join(dir, voiceFile(key)));
+
+  const again = await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard, probe: null });
+
+  assert.deepEqual(again.spoken.map((scene) => scene.id), ['scene-01'], 'the scene with no record is spoken again');
+  assert.deepEqual(again.reused.map((scene) => scene.id), ['scene-03']);
+  assert.ok(existsSync(audio), 'and the file about to be replaced was never deleted to make room');
+});
+
+test('a spoken scene records the file it was filed under', async (t) => {
+  const { dir } = voiced(t);
+  const loaded = readProject(dir);
+
+  const report = await speakScenes({ dir, project: loaded.project, storyboard: loaded.storyboard, probe: null });
+
+  const scenes = readProject(dir).storyboard.scenes;
+  assert.equal(scenes[0].visual.audio, report.spoken[0].path, 'the storyboard alone finds the speech');
+  assert.equal(scenes[2].visual.audio, report.spoken[1].path);
+  assert.equal(scenes[1].visual.audio, undefined, 'a scene with nothing to say names no audio');
 });

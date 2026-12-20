@@ -905,11 +905,10 @@ bound that is not a whole number above zero - is reported key by key, in the reg
 pair already uses.
 
 A run speaks every scene that states `narration` and says nothing about a scene that does not: a
-silent file and no file are the same to a renderer, and only one of them is honest about it. Each
-scene is written to `assets/audio/<scene>.wav` - the directory `init` makes, the scene's own id as
-the name, so a line of the report and a file on disk are the same word. The program is started in the
-project directory, so a path in the block resolves against the project rather than against whatever
-directory the command was run from.
+silent file and no file are the same to a renderer, and only one of them is honest about it. The
+speech lands in `assets/audio/`, the directory `init` makes, named by the key below rather than by the
+scene, and the program is started in the project directory, so a path in the block resolves against
+the project rather than against whatever directory the command was run from.
 
 A program that exits non-zero is tried again as many times as `retries` states, each try a line in
 the log, and the last one is the run's answer: the sentence names the scene, the program and the last
@@ -925,6 +924,23 @@ typed length beside it in the cut as `written_frames` when the two disagree, so 
 because a sentence took longer than planned can name the scene and the difference. A scene nobody has
 spoken carries neither key and keeps the length its storyboard states, exactly as it did before there
 was a voice.
+
+### The key
+
+The words, the program, and the arguments it is handed - where a rate lives, `-s 175` in `args` - are
+hashed into twelve hex characters, and that key names the speech: `assets/audio/<key>.wav`, with
+`assets/audio/<key>.json` beside it recording the three facts and the length the file measured.
+
+The key is the rule. Two scenes that state the same words and the same voice resolve to one key, so
+they share one recording and the program is started once, which is right - the same speech is the
+same speech. A caption edited by one letter resolves to another key and is spoken again even when its
+length would not have changed. A scene's id is not in the key, so reordering a film renames nothing
+on disk.
+
+A key whose record is not there is spoken again, and nothing deletes the audio first: a file that is
+about to be replaced is the one thing a cancelled run should find. A run counts both sides - it says
+how many scenes it spoke and how many it found already spoken - rather than leaving a person to infer
+it from a fast run.
 
 The program is the project's choice and never this tree's. A system voice, an offline engine and a
 script that calls one are the same block, and `src/` names no speaker: the engine fills two words and

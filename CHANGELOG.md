@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Measure what was said — a scene that has been spoken carries the length
+- **pending** · 2026-12-20 · Speak again only when the words change — the speech is now named by
+  what made it. The words, the program and its arguments - where a rate lives - are hashed into
+  twelve hex characters, and that key names the file: `assets/audio/<key>.wav`, with a record
+  beside it holding the three facts and the length the file measured. A run compares keys before
+  it starts anything, so two scenes that state one line share one recording and one program, an
+  edited caption resolves to a new key and is spoken again, and an unchanged project starts no
+  program at all - the second run says how many it spoke and how many it reused rather than
+  leaving that to be inferred from a fast one. Deleting the record, and nothing else, speaks a
+  scene again: the audio is never removed first. Each scene records the file it was filed under as
+  `visual.audio`, so the storyboard alone finds the speech. `docs/formats.md` states the key and
+  what it is made of. Proved by `test/voice.test.js`. The cli badge the record left stale is
+  repaired in this commit too, and #22 is the ruling it waits on.
+
+- **f36c0a6** · 2026-12-20 · Measure what was said — a scene that has been spoken carries the length
   its own audio came out to. The walk probes the file with the `ffprobe` a delivery is read back
   with: `measureSeconds` in `src/export.js`, the parse the film's own measurement already made. It
   records `visual.measured_seconds` with `visual.measured: true` beside it, through a list of scene
