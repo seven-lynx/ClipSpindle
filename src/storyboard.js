@@ -21,11 +21,11 @@
 // directory; `src/planner.js` writes the first storyboard, and a later step flips one scene's state
 // through the same edit the CLI makes.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { APPROVAL_KEY, REVISION_KEY, SCHEMA_VERSION, bumpedRevision, revisionOf, revisionValue } from './formats.js';
-import { STORYBOARD_FILE, approvalFor, versionRefusal } from './project.js';
+import { STORYBOARD_FILE, approvalFor, versionRefusal, writeText } from './project.js';
 import { YamlError, fromValue, parse, stringify, toValue } from './yaml.js';
 
 /** The scene fields an edit may name, dotted where the file nests them. `id` is deliberately out. */
@@ -104,7 +104,7 @@ export function writeStoryboard(dir, data) {
     ...rest,
   };
 
-  writeFileSync(path, stringify(ordered));
+  writeText(path, stringify(ordered));
   return { dir: root, path, relative: STORYBOARD_FILE };
 }
 
@@ -216,7 +216,7 @@ export function updateScene(dir, id, patch, { revision } = {}) {
   setRevision(opened.tree.body, stamped);
   const approval = recordApproval(opened.dir, scene);
 
-  writeFileSync(opened.path, stringify(opened.tree));
+  writeText(opened.path, stringify(opened.tree));
   return {
     dir: opened.dir,
     path: opened.path,

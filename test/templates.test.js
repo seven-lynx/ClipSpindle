@@ -14,7 +14,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { VISUAL_TYPES } from '../src/formats.js';
 import { BRIEF_FILE, initProject } from '../src/init.js';
 import { PROJECT_FILE, STORYBOARD_FILE, readProject, validateProject } from '../src/project.js';
+import { updateScene, writeStoryboard } from '../src/storyboard.js';
 import { PLACEHOLDER_MARK, TEMPLATES, storyboardFor } from '../src/templates/index.js';
 
 const CLI = fileURLToPath(new URL('../bin/clipspindle.js', import.meta.url));
@@ -192,6 +193,38 @@ test('a plan does not quietly replace the scenes a template handed over', (t) =>
   assert.equal(forced.status, 1, 'a brief nobody filled in is still not a plan');
   assert.match(forced.stderr, /still what init wrote/);
   assert.equal(read(dir, STORYBOARD_FILE), before, 'a refused plan writes nothing');
+});
+
+// The storyboard is the document a person edits by hand and a plan rewrites under them, so its write is
+// the one that has to leave either file. Both of its sites are asked here the way `test/project.test.js`
+// asks the writer - by making the write fail rather than by reading the code for it. A directory wearing
+// the temporary's name is the failure that leaves the earlier document readable: a plain
+// `writeFileSync` has truncated the file by the time it throws, and this write must not touch it at all.
+
+/** The name the writer goes through, beside the file it is publishing. */
+const temporaryOf = (dir) => join(dir, `${STORYBOARD_FILE}.tmp`);
+
+test('a storyboard that cannot be written leaves the one a person may be editing', (t) => {
+  const { dir } = fromTemplate(t, 'feature-guide');
+  const before = read(dir, STORYBOARD_FILE);
+  mkdirSync(temporaryOf(dir));
+
+  assert.throws(
+    () => writeStoryboard(dir, storyboardFor({ title: 'Second thought', template: 'product-ad' })),
+    'a directory is not a file to write through',
+  );
+
+  assert.equal(read(dir, STORYBOARD_FILE), before, 'the file a plan would replace is the one that was there');
+});
+
+test('an edit that cannot be written leaves the storyboard as its reader found it', (t) => {
+  const { dir } = fromTemplate(t, 'feature-guide');
+  const before = read(dir, STORYBOARD_FILE);
+  mkdirSync(temporaryOf(dir));
+
+  assert.throws(() => updateScene(dir, 'scene-01', { narration: 'the later words' }));
+
+  assert.equal(read(dir, STORYBOARD_FILE), before, 'neither the new narration nor half of it reached the file');
 });
 
 test('the doc names the templates the catalog holds', () => {

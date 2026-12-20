@@ -16,7 +16,18 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Record the writer and the merge it joined, and close the case the
+- **pending** · 2026-12-20 · Put every project write through the writer — the storyboard
+  (`src/storyboard.js:107`, `:219`), the rough cut (`src/assemble.js:250`, `src/timeline.js:422`),
+  the alternates (`src/variants.js:276`) and a kit (`src/brand.js:319`) stop opening the file they
+  publish and hand its text to `writeText` instead, so the five documents a person edits by hand
+  and a run rewrites under them are each the file before the write or the file after it, never the
+  half between. None of the five imports `writeFileSync` any more, and nothing else about them
+  moved: the same bytes reach the same names, which is why the tests they carry pass as they were.
+  `test/templates.test.js` asks both storyboard sites the way `test/project.test.js` asks the
+  writer - a directory wearing the temporary's name, the earlier storyboard byte for byte beside
+  it - and fails against the code that wrote in place. Proved by `test/templates.test.js`.
+
+- **d072c3e** · 2026-12-20 · Record the writer and the merge it joined, and close the case the
   guard found — the changelog catches up with the two commits that landed without an entry: the
   step that gave `src/project.js` its writer, and the merge of pull request #15. The hash
   `09020d8` was waiting on is stamped in the same commit. The six tests that step added are moved

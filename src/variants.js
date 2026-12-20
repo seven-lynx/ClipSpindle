@@ -31,10 +31,10 @@
 // This module reads no flag and no `process.argv`. The caller names the project directory; the CLI is
 // one caller of it, and a future GUI is a second caller rather than a second pipeline.
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
+import { STORYBOARD_FILE, readProject, sceneLabel, writeText } from './project.js';
 import { EDITABLE_SCENE_FIELDS } from './storyboard.js';
 import { YamlError, parse, stringify, toValue } from './yaml.js';
 
@@ -273,7 +273,7 @@ export function recordVariant({ dir, name, patch } = {}) {
 
   const path = join(loaded.dir, VARIANTS_FILE);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, stringify({ variants: { ...held.variants, [variant]: merged } }));
+  writeText(path, stringify({ variants: { ...held.variants, [variant]: merged } }));
 
   return { dir: loaded.dir, name: variant, path, relative: VARIANTS_FILE, targets: Object.keys(merged) };
 }
