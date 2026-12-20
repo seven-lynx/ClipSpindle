@@ -16,6 +16,30 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
+- **pending** · 2026-12-20 · Record the writer and the merge it joined, and close the case the
+  guard found — the changelog catches up with the two commits that landed without an entry: the
+  step that gave `src/project.js` its writer, and the merge of pull request #15. The hash
+  `09020d8` was waiting on is stamped in the same commit. The six tests that step added are moved
+  out of the case they were registered inside, which `guard`'s `nested` check refused even though
+  Node 22 ran them: a case inside a case is not a case Node 24 will run. Proved by
+  `test/changelog.test.js`.
+
+- **59280c3** · 2026-12-20 · Write beside the file, then move it — `src/project.js` gains
+  `writeText`, the one way text reaches a project file: the document goes whole to `${path}.tmp`
+  in the target's own directory, is flushed, and is renamed onto the name, so a reader finds the
+  file before the write or the file after it and never the half between. An error removes the
+  temporary and leaves the previous file byte for byte, and a path whose directory is missing
+  still fails rather than inventing the tree. `test/project.test.js` gains six tests that force
+  those failures - no text, a rename onto a directory, a temporary that cannot be opened, a
+  missing directory - rather than reading the code for them. Proved by `test/project.test.js`.
+
+- **b4d7350** · 2026-12-20 · Merge pull request #15 from seven-lynx/feat/22-the-page-answers-
+  only-its-own-host — the merge that put the page's host and origin refusals on `main`. It is a
+  merge commit rather than a squash because a squash rewrites the hashes `94557a5` and `09020d8`
+  claim in this file, and its own entry is written after it rather than in it. Proved by
+  `test/changelog.test.js`.
+
+
 - **f14ba6a** · 2026-12-19 · Update the published progress badge — the badge script folds segment
   41's five landed steps into 24 of 41, and `docs/platforms.json` plus the two rendered SVGs under
   `docs/badges/` are brought back in line with the plan. No source change. Proved by
@@ -769,7 +793,7 @@ promotes the heading below to a version and a date.
 
 ### 5. GUI
 
-- **pending** · 2026-12-20 · Refuse a foreign origin — `gui/server.js` reads a request's `Origin`
+- **09020d8** · 2026-12-20 · Refuse a foreign origin — `gui/server.js` reads a request's `Origin`
   beside its `Host` and answers `403` to a page that is not this one, before the body is read, so a
   page at a domain that resolves to the loopback can no longer start a run, rewrite the cut or give
   up work from its own address. The hostname is compared and not the port, because the operating

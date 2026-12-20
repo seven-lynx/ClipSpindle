@@ -522,6 +522,7 @@ test('a scene with no file to approve records nothing, and reads as unapproved',
 
   assert.equal(approved.approval, null, 'an approval invented for a missing file would be a claim nobody made');
   assert.equal(sceneOf(dir, 'scene-02').visual.status, 'needs_review');
+});
 
 // A write is a promise a disk keeps: the file before it or the file after it, never half of one. These
 // tests force the failure rather than read the code for it - a text that is not text, a target a rename
@@ -601,6 +602,4 @@ test('a write into a directory that is not there fails, and does not make it', (
 
   assert.equal(existsSync(missing), false, 'the tree around a file is not this writer to invent');
   assert.deepEqual(leftovers(dir), [], 'and no temporary was written anywhere it could be read');
-});
-
 });
