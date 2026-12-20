@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Refuse a script that cannot be a film — the reader now decides what a
+- **pending** · 2026-12-20 · Record the merge of #21 — the merge that put the script input on `main`
+  added a parent rather than a file, and a merge claims an entry the same as any commit, so this is
+  the commit that writes it. `1b716c9`, the segment's last step, is stamped where it waited, and
+  `cdde2ec` is recorded with the tree the branch already had. No source, doc or test moved beyond
+  this file. Proved by `test/changelog.test.js`.
+
+- **cdde2ec** · 2026-12-20 · Merge pull request #21 from seven-lynx/feat/25-read-a-script — the
+  merge that put the script reader on `main`: one scene per `##` heading in the file's order,
+  `source` recording which file planned the storyboard, and the refusals a file that cannot be a
+  film meets before anything is written. Its tree is the tree the branch already had; the delivery
+  added a parent rather than a file. Proved by `test/changelog.test.js`.
+
+
+- **1b716c9** · 2026-12-20 · Refuse a script that cannot be a film — the reader now decides what a
   script cannot be before anything is written. A file with no `##` heading at all is refused in a
   sentence carrying the lines it read, so an empty file and one whose headings are a level short are
   told apart rather than both arriving as a film of no scenes: `splitScript` returns those lines
