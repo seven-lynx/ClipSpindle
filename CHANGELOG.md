@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Speak again only when the words change — the speech is now named by
+- **pending** · 2026-12-20 · Render the cli badge the record left stale, a third time — the write
+  that did it for `ada7c1a` and `108e426`, cleared by the same two commands: the key says
+  `building`, the entry says `live`, and `scripts/badges.mjs` folds the entry. Filed under #22,
+  which is where the ruling on the two fields lives; until it lands, recording a step costs this
+  repair, and nothing in this tree can prevent it. Proved by `test/package.test.js`.
+
+- **fd8e960** · 2026-12-20 · Speak again only when the words change — the speech is now named by
   what made it. The words, the program and its arguments - where a rate lives - are hashed into
   twelve hex characters, and that key names the file: `assets/audio/<key>.wav`, with a record
   beside it holding the three facts and the length the file measured. A run compares keys before
