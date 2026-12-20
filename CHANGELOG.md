@@ -769,7 +769,19 @@ promotes the heading below to a version and a date.
 
 ### 5. GUI
 
-- **pending** · 2026-12-20 · Refuse a foreign host — `gui/server.js` reads a request's
+- **pending** · 2026-12-20 · Refuse a foreign origin — `gui/server.js` reads a request's `Origin`
+  beside its `Host` and answers `403` to a page that is not this one, before the body is read, so a
+  page at a domain that resolves to the loopback can no longer start a run, rewrite the cut or give
+  up work from its own address. The hostname is compared and not the port, because the operating
+  system picks it, so `http://localhost:5173` is this page; a request that states no `Origin` is
+  served as it was, because the suite and a person's `curl` are callers too. `Origin: null` and
+  anything else that is not an absolute URL is refused rather than read as a name. The refusal is
+  the `Host` one's class, so both arrive as the same `403`. `test/gui.test.js` asserts it on every
+  route with the project directory unchanged, that a refused `POST /api/timeline` leaves
+  `edit/rough-cut.yaml` byte-identical, and that a refused `POST /api/job` opens no record.
+  `README.md` names the rule beside the host's. Proved by `test/gui.test.js`.
+
+- **94557a5** · 2026-12-20 · Refuse a foreign host — `gui/server.js` reads a request's
   `Host` before its route table and answers `403` to a name other than `127.0.0.1`, `localhost`
   or `[::1]`, so a page at a domain that resolves to the loopback cannot start a job or rewrite the
   cut. The hostname is compared rather than the whole header, so the port the operating system picks

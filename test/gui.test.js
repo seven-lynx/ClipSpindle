@@ -9,8 +9,8 @@
 //
 // Every request goes to the loopback, on a port the operating system picks, and the server is closed
 // by the test that opened it - so the suite needs no fixture server and no fixed port. The client is
-// `node:http`'s rather than `fetch`, because `Host` is a forbidden header in that API: the
-// browser owns it, so a test that tried to forge one would be answered as if it had not.
+// `node:http`'s rather than `fetch`, because `Host` and `Origin` are forbidden headers in that API:
+// the browser owns them, so a test that tried to forge one would be answered as if it had not.
 
 import assert from 'node:assert/strict';
 import {
@@ -35,7 +35,7 @@ import { framesOf, secondsOf as engineSeconds } from '../src/formats.js';
 import { initProject } from '../src/init.js';
 import { runJob } from '../src/jobs.js';
 import { planProject } from '../src/planner.js';
-import { readProject } from '../src/project.js';
+import { readProject, ROUGH_CUT_FILE } from '../src/project.js';
 import { status } from '../src/status.js';
 
 /** A temporary directory, removed when the test ends. */
@@ -102,15 +102,16 @@ async function listening(t, dir) {
  * One request through `node:http`'s client: the status, the type, the text, and the body as data
  * when the answer is JSON and `null` when it is the page itself.
  *
- * `fetch` is the shorter way to ask, and the wrong one for the header this file is about: `Host`
- * is forbidden there, so a request that named itself something else would be sent as `127.0.0.1`
- * and the refusal would never be exercised. This client sends what it is told.
+ * `fetch` is the shorter way to ask, and the wrong one for the headers this file is about: `Host`
+ * and `Origin` are both forbidden there, so a request that named itself something else would be
+ * sent as this page and the refusals would never be exercised. This client sends what it is told.
  */
-function raw(base, path, { method = 'GET', body, host } = {}) {
+function raw(base, path, { method = 'GET', body, host, origin } = {}) {
   const url = new URL(`${base}${path}`);
   const headers = {};
 
   if (host !== undefined) headers.host = host;
+  if (origin !== undefined) headers.origin = origin;
   if (body !== undefined) {
     headers['content-type'] = 'application/json';
     headers['content-length'] = Buffer.byteLength(body);
@@ -566,5 +567,101 @@ test('the names the loopback answers to are served as they always were, on any p
     assert.equal(answer.code, 200, `${host} is this server`);
     assert.deepEqual(answer.body, { status: status(dir) }, 'and the answer is the object status makes');
   }
+});
+
+/**
+ * The origins a page that is not this one states: a domain of its own, a name that ends where the
+ * loopback begins, and the literal a sandboxed frame gets.
+ */
+const FOREIGN_ORIGINS = ['https://evil.example', 'http://127.0.0.1.evil.example', 'null'];
+
+test('a request made by a page that is not this one is refused before its body is read', async (t) => {
+  const dir = served(t);
+  const base = await listening(t, dir);
+  const before = tree(dir);
+
+  for (const origin of FOREIGN_ORIGINS) {
+    for (const [method, path] of ROUTES) {
+      const refused = await raw(base, path, {
+        method,
+        origin,
+        body: method === 'POST' ? '{}' : undefined,
+      });
+
+      assert.equal(refused.code, 403, `${origin} on ${method} ${path} answered ${refused.code}`);
+      assert.match(
+        refused.body.error,
+        /answers only a request made by a page at 127\.0\.0\.1, localhost or \[::1\]/,
+        'and states the rule rather than nothing',
+      );
+    }
+  }
+
+  // "Before its body is read" has one cheap proof: a body that would be a 400 on its own.
+  const unread = await raw(base, '/api/job', {
+    method: 'POST',
+    origin: 'https://evil.example',
+    body: 'not json',
+  });
+
+  assert.equal(unread.code, 403, 'the origin is answered before the body is parsed');
+  assert.match(unread.body.error, /"https:\/\/evil\.example"/, 'and names the origin it refused');
+
+  assert.deepEqual(tree(dir), before, 'a refused request wrote nothing: no scene, no cut, no job, no log');
+  assert.equal(existsSync(join(dir, 'jobs', 'generate.json')), false, 'no run was opened by a foreign page');
+  assert.equal(existsSync(join(dir, 'jobs', 'generate.cancel')), false, 'and no stop was asked for');
+});
+
+test('a refused write from a foreign page leaves the cut byte-identical', async (t) => {
+  const dir = served(t);
+  const base = await listening(t, dir);
+
+  await ask(base, '/api/job', {}); // the run that fills the two generated scenes
+  assembleProject({ dir });
+
+  const file = join(dir, ROUGH_CUT_FILE);
+  const before = readFileSync(file);
+
+  const held = await ask(base, '/api/timeline');
+  const order = held.body.timeline.scenes.map((scene) => scene.id);
+  const reordered = [...order].reverse();
+  assert.notDeepEqual(reordered, order, 'the page sends an order the cut does not hold');
+
+  const refused = await raw(base, '/api/timeline', {
+    method: 'POST',
+    origin: 'http://127.0.0.1.evil.example',
+    body: JSON.stringify({
+      scenes: reordered.map((id, at) => ({ id, start_seconds: at * 4 })),
+      revision: held.body.timeline.revision,
+    }),
+  });
+
+  assert.equal(refused.code, 403);
+  assert.deepEqual(readFileSync(file), before, 'the cut is the bytes it was, so nothing was rewritten');
+  assert.deepEqual(
+    readProject(dir).roughCut.scenes.map((scene) => scene.id),
+    order,
+    'and the order it holds is the order it held',
+  );
+});
+
+test('a page at the loopback is served, and so is a caller that states no origin', async (t) => {
+  const dir = served(t);
+  const base = await listening(t, dir);
+  const port = new URL(base).port;
+
+  for (const origin of [`http://127.0.0.1:${port}`, `http://localhost:${port}`, `http://[::1]:${port}`]) {
+    const answer = await raw(base, '/api/project', { origin });
+
+    assert.equal(answer.code, 200, `${origin} is this page`);
+    assert.deepEqual(answer.body, { status: status(dir) }, 'and the answer is the object status makes');
+  }
+
+  const other = await raw(base, '/api/project', { origin: 'http://127.0.0.1' });
+  assert.equal(other.code, 200, "the port is the operating system's, so it is not part of the name");
+
+  const anonymous = await raw(base, '/api/job', { method: 'POST', body: '{}' });
+  assert.equal(anonymous.code, 200, 'a caller that states no origin is a caller as much as the page');
+  assert.equal(anonymous.body.run.state, 'complete', 'and the run it starts is the one the CLI closes');
 });
 

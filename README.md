@@ -134,9 +134,12 @@ number - and a preview - over the same functions the command line calls, so the 
 caller of the engine rather than a second pipeline. It is a page for one machine: a request has to
 be addressed to `127.0.0.1`, `localhost` or `[::1]` - the name in its `Host` header - and
 anything else is answered `403` before a route is read, so a page at a domain that resolves here
-cannot use it. The file it writes is the film the CLI previews and exports, with the kit's colours,
-type, caption theme and end card drawn into it. `--port <n>` picks a port; without one it asks for
-a free one and prints the URL.
+cannot use it. A request that carries an `Origin` has to name one of those three as well, and one
+made by a page at any other address is answered `403` before its body is read; a request that
+states no `Origin` is served, because the suite and a person's `curl` are callers too. The file it
+writes is the film the CLI previews and exports, with the kit's colours, type, caption theme and
+end card drawn into it. `--port <n>` picks a port; without one it asks for a free one and prints
+the URL.
 
 ## Status
 
