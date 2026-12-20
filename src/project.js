@@ -64,6 +64,19 @@ export const ROUGH_CUT_FILE = 'edit/rough-cut.yaml';
 export const ASPECT_RATIOS = Object.freeze(['16:9', '9:16', '1:1', '4:5', '4:3', '3:4']);
 
 /**
+ * The two words a voice command is told by: the scene's own text and the file to write.
+ *
+ * They are the whole interface between a project and the program that speaks, so they are stated once
+ * here and read by both the report and the run - `validateProject` refuses a command naming neither,
+ * and `src/voice.js` fills them for each scene. A third would be a second contract.
+ *
+ * The words carry their braces because that is how they are written in `project.yaml`: a placeholder
+ * a person can see is one a program can be handed, and shell substitution is not involved - the
+ * engine replaces the two strings itself, once each, and starts no shell to do it.
+ */
+export const VOICE_PLACEHOLDERS = Object.freeze(['{text}', '{output}']);
+
+/**
  * A directory that is not a usable project, or a file the reader cannot hand back.
  *
  * A YAML refusal keeps its `line`, so a person is still told which line to fix, and carries the
@@ -499,14 +512,19 @@ export function validateProject(loaded) {
   // are on this machine is `validate`'s question - this one says what the project may state.
   const local = project?.generation?.local;
 
-  const wrong = (field, value, wanted) =>
+  const invalid = (code) => (field, value, wanted) =>
     findings.push({
-      code: 'generation-local-invalid',
+      code,
       file: PROJECT_FILE,
       field,
       value: value ?? null,
       message: `${PROJECT_FILE}: ${field} is ${show(value ?? null)}, not ${wanted}`,
     });
+
+  // Two programs a project may name, two registers: a field at fault says which of the two it belongs
+  // to, and the shape is one sentence rather than one per block.
+  const wrong = invalid('generation-local-invalid');
+  const wrongVoice = invalid('generation-voice-invalid');
 
   if (local !== undefined) {
     if (local === null || typeof local !== 'object' || Array.isArray(local)) {
@@ -527,6 +545,68 @@ export function validateProject(loaded) {
       const args = local.runtime?.args;
       if (args !== undefined && !(Array.isArray(args) && args.every((arg) => typeof arg === 'string'))) {
         wrong('generation.local.runtime.args', args, 'a list of words, one to a line');
+      }
+    }
+  }
+
+  // The voice is the second program a project may name, and it is checked here for the reason the pair
+  // above is: a block a person can repair is reported, and only an argument a developer got wrong is a
+  // bug. Its places are the same shape under `generation-voice-invalid`, so a reader can tell which of
+  // the two programs a field belongs to without reading the sentence.
+  const voice = project?.generation?.voice;
+
+  if (voice !== undefined) {
+    if (voice === null || typeof voice !== 'object' || Array.isArray(voice)) {
+      wrongVoice('generation.voice', voice, 'a block holding a runtime and the numbers that bound a run');
+    } else {
+      const speaks = (field, value, wanted) => {
+        if (typeof value !== 'string' || value === '') wrongVoice(field, value, wanted);
+      };
+
+      speaks(
+        'generation.voice.runtime.command',
+        voice.runtime?.command,
+        'the program that speaks, as a name on PATH or a path',
+      );
+
+      const voiceArgs = voice.runtime?.args;
+      if (
+        voiceArgs !== undefined &&
+        !(Array.isArray(voiceArgs) && voiceArgs.every((arg) => typeof arg === 'string'))
+      ) {
+        wrongVoice('generation.voice.runtime.args', voiceArgs, 'a list of words, one to a line');
+      }
+
+      const timeout = voice.timeout_ms;
+      if (timeout !== undefined && !(Number.isInteger(timeout) && timeout > 0)) {
+        wrongVoice('generation.voice.timeout_ms', timeout, 'a whole number of milliseconds above zero');
+      }
+
+      const retries = voice.retries;
+      if (retries !== undefined && !(Number.isInteger(retries) && retries >= 0)) {
+        wrongVoice('generation.voice.retries', retries, 'a whole number of further attempts, zero included');
+      }
+
+      // A command that names neither placeholder is refused here rather than at the first scene: a
+      // program that cannot be told what to say would be started once per scene to write nothing, and
+      // the block is read before any scene runs. A command that is not a word at all is the finding
+      // above, and a person told to fix one field does not need a second line about it.
+      if (typeof voice.runtime?.command === 'string' && voice.runtime.command !== '') {
+        const line = [voice.runtime.command, ...(Array.isArray(voiceArgs) ? voiceArgs : [])].join(' ');
+        const named = VOICE_PLACEHOLDERS.filter((placeholder) => line.includes(placeholder));
+
+        if (named.length === 0) {
+          findings.push({
+            code: 'generation-voice-invalid',
+            file: PROJECT_FILE,
+            field: 'generation.voice.runtime.command',
+            value: voice.runtime.command,
+            message:
+              `${PROJECT_FILE}: generation.voice.runtime.command names neither ` +
+              `${VOICE_PLACEHOLDERS.join(' nor ')} - a program that is not told what to say would be ` +
+              'started once per scene to write nothing',
+          });
+        }
       }
     }
   }

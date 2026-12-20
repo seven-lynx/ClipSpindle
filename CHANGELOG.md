@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
+- **pending** · 2026-12-20 · Name the program that speaks — a project names the program that says a
+  scene's words, in `generation.voice`, beside the one that draws them. `runtime.command` and
+  `runtime.args` are read, with `timeout_ms` and `retries` as the numbers that bound a run, and the
+  two placeholders are the whole interface: `{text}` is a scene's words and `{output}` the file to
+  write, both filled by the engine with no shell in the way. A block outside that shape is
+  reported key by key under a code of its own, `generation-voice-invalid`, so a reader knows which
+  of the two programs a field belongs to; a command naming neither placeholder is refused when the
+  block is read rather than at the first scene; and a command this machine does not have is
+  `validate`'s `generation-voice-unknown`, asked whatever the backend is, because a voice is not a
+  model. A project that states no block is every film so far - words a person recorded, played from
+  the file the cut names. `docs/formats.md` states the block, the two words and what absence
+  leaves, in `## Backends` beside the pair it mirrors. Proved by `test/validate.test.js`.
+
+- **7cf0105** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
   for the merge carried a title the check could not hold against the commit's subject, so `d9c4f3e`
   read as unrecorded with its entry sitting beside it. The agreement this file promises is between a
   hash and a sentence that repeats the subject's own words, and that sentence now says what the
