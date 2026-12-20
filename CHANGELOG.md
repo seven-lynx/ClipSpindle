@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Hold the platforms in one list — `src/platforms.js` names the five
+- **pending** · 2026-12-20 · Fold the cli badge from the state the file states — the second recorded
+  step of this segment put `states: {cli: building}` back into `docs/platforms.json` while the
+  `platforms` entry beside it says `live`, and committed `docs/badges/cli.svg` as the image of
+  `building`. The key is gone and the image is the renderer's own bytes again. The recurrence is the
+  record's rather than the tree's, #22 is the ruling on which of the two fields wins, and until it
+  lands every step this segment records writes the disagreement back. Proved by
+  `test/package.test.js`.
+
+- **fe4619d** · 2026-12-20 · Hold the platforms in one list — `src/platforms.js` names the five
   places this build packs for, each with the shape it shows, the title and tag counts it holds, and
   the length past which a film there is a different kind of post. Every shape is one `ASPECT_RATIOS`
   already names, and the suite holds the two lists together; the doc's table is held against the
