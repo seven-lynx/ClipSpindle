@@ -144,6 +144,25 @@ export const TEMPLATES = Object.freeze({
       }),
     ]),
   }),
+  'repo-short': Object.freeze({
+    summary: 'A short cut of a repository: what it is, and where to read more.',
+    style: Object.freeze({ visual_direction: 'plain, literal, terminal-and-browser' }),
+    target_duration_seconds: 18,
+    scenes: Object.freeze([
+      Object.freeze({
+        duration_seconds: 8,
+        purpose: 'What it is',
+        narration: `${PLACEHOLDER_MARK} what the repository is, in one sentence a feed can read.`,
+        on_screen_text: `${PLACEHOLDER_MARK} the repository`,
+      }),
+      Object.freeze({
+        duration_seconds: 10,
+        purpose: 'Where to read more',
+        narration: `${PLACEHOLDER_MARK} the link, said in full, and what waits there.`,
+        on_screen_text: `${PLACEHOLDER_MARK} read more`,
+      }),
+    ]),
+  }),
 });
 
 /**
