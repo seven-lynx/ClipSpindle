@@ -24,10 +24,17 @@
 //                            now stands in the same body: that caller has to look before it writes
 //                            again, and a second round trip would only tell it what the answer could.
 //                            Anything else is a bug in this file and stays a 500.
-//   the loopback is the host The server binds `127.0.0.1`, and it has no token and no `--host`:
-//                            exposing a project to a network is a decision with its own gate, and
-//                            one this file does not make. `docs/` says nothing about it either, so
-//                            the debt is named here rather than settled by accident.
+//   the loopback is the caller A request is answered only when its `Host` names `127.0.0.1`,
+//                            `localhost` or `[::1]`: the bind chooses the interface, and this
+//                            check chooses the name. `Host` is the one header a rebinding page
+//                            cannot forge - its own domain resolves to the loopback, so the request
+//                            arrives, but the browser still says whose name it asked for. A page
+//                            that states an `Origin` has to be at one of those three names as well,
+//                            because a `Host` check alone lets a page that resolves here post from
+//                            its own domain; a request that states no `Origin` is served, since the
+//                            suite and a person's `curl` are callers too. There is no token and no
+//                            `--host`: exposing a project to a network is a decision with its own
+//                            gate, and one this file does not make.
 //   no backend is named      `POST /api/job` reads the project and hands `backendFor` the settings
 //                            it states, so "the same engine functions the CLI calls" is a fact about
 //                            this file rather than a promise in a comment.
@@ -96,6 +103,100 @@ class MethodError extends Error {}
 /** A value as a message shows it: a string quoted, anything else as itself. */
 function show(value) {
   return typeof value === 'string' ? JSON.stringify(value) : String(value);
+}
+
+/**
+ * A request addressed to a name this server never answered to.
+ *
+ * Its own class so the answer is a 403 rather than a 404: the route may well exist, and this
+ * caller may simply not reach it from the address it used. A `Host` that is missing and one that
+ * will not parse are both this refusal, because a check that fails open is not a check.
+ */
+class HostError extends Error {}
+
+/**
+ * A request made on behalf of a page that is not this one.
+ *
+ * The same refusal and the same 403 as a foreign `Host`, so it is that class rather than a second
+ * one `failure` has to remember: the address was right and the caller was not.
+ */
+class OriginError extends HostError {}
+
+/**
+ * The names this server answers to.
+ *
+ * `Host` is the one header a rebinding page cannot forge: its own domain resolves to
+ * `127.0.0.1`, so the request lands here, but the browser still has to say what it thinks it is
+ * talking to, and it says the attacker's name. The hostname is compared rather than the whole
+ * header, so the port is not a fact this file has to know - with no `--port` the operating system
+ * picks one. `URL` keeps a bracketed IPv6 literal bracketed, which is why `[::1]` is spelled
+ * that way here. The same three names are what an `Origin` has to state, so both checks read this
+ * one set.
+ */
+const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/**
+ * Refuse a request addressed to a name other than one of the loopback's.
+ *
+ * Called before the route table, so the nine paths are covered by construction and no handler has
+ * to remember. The header is read and not the socket, because which interface a request arrived on
+ * is not the fact a rebinding page forges - the name it asked for is.
+ */
+function guardHost(request) {
+  const header = request.headers.host;
+  let hostname = null;
+
+  if (typeof header === 'string') {
+    try {
+      hostname = new URL(`http://${header}`).hostname;
+    } catch {
+      hostname = null; // a `Host` that is not a URL authority is not one of the names above
+    }
+  }
+
+  if (hostname !== null && LOOPBACK.has(hostname)) return;
+
+  const said = typeof header === 'string' ? show(header) : 'no Host at all';
+  throw new HostError(
+    `the page answers only a request addressed to 127.0.0.1, localhost or [::1], not ${said}`,
+  );
+}
+
+/**
+ * Refuse a request made on behalf of a page that is not this one.
+ *
+ * `Host` closes the address; this closes the caller that has the address right. A page at a domain
+ * whose DNS answer is `127.0.0.1` reaches this server with a `Host` that is its own name and an
+ * `Origin` that is its own name, and the `Origin` is the claim a rebinding page cannot avoid
+ * making. On this surface every `POST` is a request the server might not have asked for - a run
+ * started, a cut rewritten, work given up - so a foreign `Origin` is refused like a foreign `Host`.
+ *
+ * An absent `Origin` stays allowed: the page is not this server's only caller, since the suite
+ * drives it without a browser and a person's `curl` is a caller the command line already serves.
+ * A present one is compared by hostname for the reason `LOOPBACK` gives - the port is the operating
+ * system's - so `http://localhost:5173` is this page and `http://localhost.evil.example` is not.
+ * `Origin: null`, a bare `host:port` and anything else that is not an absolute URL is refused
+ * rather than read as a name, because a check that fails open is not a check.
+ */
+function guardOrigin(request) {
+  const header = request.headers.origin;
+  if (header === undefined) return;
+
+  let hostname = null;
+
+  if (typeof header === 'string') {
+    try {
+      hostname = new URL(header).hostname;
+    } catch {
+      hostname = null; // `null`, a bare authority, anything a browser would not have written
+    }
+  }
+
+  if (hostname !== null && LOOPBACK.has(hostname)) return;
+
+  throw new OriginError(
+    `the page answers only a request made by a page at 127.0.0.1, localhost or [::1], not ${show(header)}`,
+  );
 }
 
 /** Answer with JSON, and say how long it is so a caller need not read to the end to know. */
@@ -181,6 +282,7 @@ async function startJob({ dir, job }) {
 /** An error as the answer it becomes: the engine's own words, or this file's 500. */
 function failure(error) {
   if (error instanceof MethodError) return { code: 405, body: { error: error.message } };
+  if (error instanceof HostError) return { code: 403, body: { error: error.message } };
   if (error instanceof RevisionError) return { code: 409, body: { error: error.message } };
   if (error instanceof TypeError) return { code: 400, body: { error: error.message } };
   if (REFUSALS.some((Kind) => error instanceof Kind)) return { code: 400, body: { error: error.message } };
@@ -206,10 +308,16 @@ function writeCut({ dir, body }) {
 /**
  * One request, answered.
  *
- * The whole surface is the eight paths below. Anything else is a 404 that names them, so a caller
- * who guessed at a route is told the list rather than left to read this file.
+ * The host and the origin are checked first, so the table below is reached only by a request
+ * addressed to this server and made by this page - a refusal no route has to remember, and one
+ * that lands before a body is read. The whole surface is the eight paths below, and anything else
+ * is a 404 that names them, so a caller who guessed at a route is told the list rather than left to
+ * read this file.
  */
 async function answer(request, response, opened) {
+  guardHost(request);
+  guardOrigin(request);
+
   const path = new URL(request.url ?? '/', 'http://localhost').pathname;
   const method = request.method ?? 'GET';
 
