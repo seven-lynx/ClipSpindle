@@ -63,7 +63,7 @@
 // the job; the CLI is one caller of it, and a future GUI is a second caller rather than a second
 // pipeline.
 
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { BackendError, CancelledError, assertBackend } from './backends/index.js';
@@ -72,7 +72,7 @@ import { generateProject, priceRun, selectScenes } from './generate.js';
 import { cancelSignal } from './jobs/cancel.js';
 import { openLog } from './logs.js';
 import { acquireSlot, profileFor, readSlot, retrying } from './profiles.js';
-import { STORYBOARD_FILE, readProject } from './project.js';
+import { STORYBOARD_FILE, readProject, writeText } from './project.js';
 import { YamlError, fromValue, parse, stringify, toValue } from './yaml.js';
 
 /** Where a job's record lives, at the directory `docs/formats.md` gives it. */
@@ -198,14 +198,15 @@ function stepEntry(step) {
  *
  * Whole rather than in place: a job record is a few lines, and a reader that met half of one would
  * have to guess which half. Rewriting it after each step is what leaves the finished steps on disk
- * when the process does not survive the next scene.
+ * when the process does not survive the next scene, and `writeText` is what makes the rewrite a
+ * swap: a kill between the temporary and the rename leaves the record the last step wrote.
  */
 function writeJob(dir, job, record) {
   if (record.steps.length === 0) return null;
 
   const path = jobPath(dir, job);
   mkdirSync(join(dir, JOB_DIRECTORY), { recursive: true });
-  writeFileSync(
+  writeText(
     path,
     stringify(
       fromValue({

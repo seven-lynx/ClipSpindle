@@ -29,10 +29,11 @@
 // This module reads no flag and no `process.argv`. The caller names the directory, the job and the
 // profile; nothing here decides which of them it was given.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { BackendError, CancelledError, assertBackend } from './backends/index.js';
+import { writeText } from './project.js';
 
 /** The profile a project that states none is read as, at the value `src/init.js` writes. */
 export const DEFAULT_PROFILE = 'low-memory';
@@ -191,8 +192,10 @@ function slotPath(dir) {
  * The jobs `jobs/gpu.lock` names, or `null` when no run holds the machine.
  *
  * One bare job name per line rather than a YAML document: the lock is not project data - it is one
- * process telling the next which job is in flight - so it holds nothing a person edits, and a lock
- * read halfway through a write is still names or nothing.
+ * process telling the next which job is in flight - so it holds nothing a person edits. It reaches
+ * the disk through `writeText`, the way every other file the tree reads back does, so the lock a
+ * reader meets is the names the writer wrote or no lock at all: a name cut in half would block this
+ * machine under a job nobody typed.
  */
 export function readSlot({ dir } = {}) {
   if (typeof dir !== 'string' || dir === '') {
@@ -254,7 +257,7 @@ export function acquireSlot({ dir, job, profile = null, stale = [] } = {}) {
   const jobs = [...kept, job];
   const path = slotPath(root);
   mkdirSync(join(root, SLOT_DIRECTORY), { recursive: true });
-  writeFileSync(path, `${jobs.join('\n')}\n`);
+  writeText(path, `${jobs.join('\n')}\n`);
 
   return { dir: root, job, path, relative: SLOT_FILE, jobs, release: () => releaseSlot({ dir: root, job }) };
 }
@@ -281,6 +284,6 @@ export function releaseSlot({ dir, job } = {}) {
     return true;
   }
 
-  writeFileSync(held.path, `${kept.join('\n')}\n`);
+  writeText(held.path, `${kept.join('\n')}\n`);
   return true;
 }

@@ -16,7 +16,22 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Put every project write through the writer — the storyboard
+- **pending** · 2026-12-20 · The record a run leaves — the job record (`src/jobs.js:209`), the
+  cancel marker (`src/jobs/cancel.js:99`), the `.srt` (`src/export.js:528`) and the delivery
+  record (`src/export.js:642`) stop opening the file they publish, and `jobs/gpu.lock`
+  (`src/profiles.js:260`, `:287`) stops being the one write that could name half a job: each
+  hands its text to `writeText`. A run killed between the temporary and the rename now leaves
+  the record the last step wrote, a lock that is either the jobs it names or no lock at all,
+  and a marker a run either honours or never sees. The lock's docblock argued a half-written
+  lock was still names or nothing; it now says why that is true. `src/logs.js` keeps
+  `appendFileSync` and says beside it what makes a log the exception - a log is a sequence of
+  entries rather than a document, so a torn last line is a line that did not finish.
+  `test/jobs.test.js` asks all three the way `test/project.test.js` asks the writer: a
+  directory wearing the temporary's name, the earlier record byte for byte beside it, the same
+  names in the lock, and no marker for a run to honour. The 87 tests the two files carried
+  pass as they were. Proved by `test/jobs.test.js`.
+
+- **82a6fbd** · 2026-12-20 · Put every project write through it — the storyboard
   (`src/storyboard.js:107`, `:219`), the rough cut (`src/assemble.js:250`, `src/timeline.js:422`),
   the alternates (`src/variants.js:276`) and a kit (`src/brand.js:319`) stop opening the file they
   publish and hand its text to `writeText` instead, so the five documents a person edits by hand

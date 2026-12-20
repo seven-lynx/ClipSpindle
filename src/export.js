@@ -53,12 +53,18 @@
 // pipeline.
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 
 import { findCommand, isFile } from './backends/local.js';
 import { SCHEMA_VERSION } from './formats.js';
-import { PROJECT_FILE, STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
+import {
+  PROJECT_FILE,
+  STORYBOARD_FILE,
+  readProject,
+  sceneLabel,
+  writeText,
+} from './project.js';
 import {
   DEFAULT_RENDERER,
   DELIVERY_QUALITY,
@@ -519,7 +525,7 @@ function writeCaptions({ rendered, name }) {
 
   const path = join(rendered.dir, EXPORTS_DIRECTORY, `${name}${CAPTION_EXTENSION}`);
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, srtText(cues));
+  writeText(path, srtText(cues));
 
   return `${EXPORTS_DIRECTORY}/${name}${CAPTION_EXTENSION}`;
 }
@@ -633,7 +639,7 @@ export async function exportProject({
   });
   const recordPath = join(rendered.dir, EXPORTS_DIRECTORY, `${name}.yaml`);
 
-  writeFileSync(recordPath, stringify(fromValue(written(record))));
+  writeText(recordPath, stringify(fromValue(written(record))));
 
   return {
     dir: rendered.dir,

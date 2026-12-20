@@ -227,6 +227,11 @@ export function openLog({ dir, job } = {}) {
 
       try {
         mkdirSync(join(root, LOG_DIRECTORY), { recursive: true });
+        // Appended rather than published, and this is the tree's one exception to the writer in
+        // `src/project.js`: a log is a sequence of entries, not a document, so a torn last line is a
+        // line that did not finish and every line before it still happened. There is no previous
+        // log to leave in place, which is why the promise a project file keeps has nothing to keep
+        // here.
         appendFileSync(path, `${lineOf(entry)}\n`);
       } catch (error) {
         entries.pop();
