@@ -16,7 +16,18 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · The record a run leaves — the job record (`src/jobs.js:209`), the
+- **pending** · 2026-12-20 · What a write promises — `docs/formats.md` gains `## The write`, the
+  promise the commits before this one kept in code and left unsaid in the contract: a project file
+  is never written in place, its text goes whole to `${name}.tmp` beside the target, is flushed, and
+  is renamed onto the name, so an interrupted write leaves the previous file byte for byte and no
+  temporary beside it, and a path whose directory is missing fails with the `ENOENT` a plain write
+  fails with rather than inventing the tree. `logs/<job>.log` is stated as the one exception,
+  because a log is a sequence of entries and a torn last line is a line that did not finish. The
+  section is the format's promise rather than the code's: it names the temporary and the rename and
+  leaves the implementation to `writeText` (`src/project.js:98`), so the doc and the module state
+  one rule instead of two. Proved by `test/formats.test.js`.
+
+- **f38ffcf** · 2026-12-20 · The record a run leaves — the job record (`src/jobs.js:209`), the
   cancel marker (`src/jobs/cancel.js:99`), the `.srt` (`src/export.js:528`) and the delivery
   record (`src/export.js:642`) stop opening the file they publish, and `jobs/gpu.lock`
   (`src/profiles.js:260`, `:287`) stops being the one write that could name half a job: each
