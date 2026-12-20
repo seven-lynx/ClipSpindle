@@ -1367,6 +1367,36 @@ A second export of the same cut writes over the first record rather than appendi
 is the run's, not a history of runs. A job record keeps its steps because a resume needs them; a
 delivery has nothing to resume.
 
+### Platforms
+
+`--platform` names one entry of a closed list, and naming none packs for nowhere. The list is closed
+for the reason the formats are: a platform invented for a word nobody checked would be a cap nobody
+measured, so a name outside it is refused with the names it holds, before the project is read.
+
+| Platform | Shape | Titles | Tags | What changes the post |
+|---|---|---|---|---|
+| `shorts` | `9:16` | 100 | 3 | 60s - a Short runs a minute or less; past that the same file is a regular video |
+| `tiktok` | `9:16` | 2200 | 5 | 600s - a video stops at ten minutes, and a caption shows about 55 characters before the fold |
+| `reels` | `9:16` | 2200 | 5 | 90s - a Reel runs ninety seconds or less, and a longer file posts as a feed video |
+| `feed` | `4:5` | 2200 | 5 | 60s - a feed post shows 4:5, and a wider film is letterboxed in the column |
+| `wide` | `16:9` | 100 | 10 | no limit - a title past 100 characters is cut in most feeds |
+
+Every shape in that column is one `## Aspect ratios` holds, so a place this build can pack for is a
+shape it can draw; the suite holds the two lists together, so a ratio added to one and not the other
+fails rather than producing a pack nobody can post.
+
+Four rules are checked, and a delivery is answered with one sentence per disagreement - each naming
+both numbers, because "the title is too long" is not something a person can act on:
+
+- the shape the film really is, against the ratio the place shows;
+- the length it really runs, against the one that changes what the post *is* - a Short past a minute
+  is not a Short, and that is the mistake nobody sees until the upload has already happened;
+- each title against the cap, and the tag list against the count.
+
+A delivery inside every rule is answered with nothing at all. What is broken is reported and the film
+is posted nowhere - the pack is still written: a person may be going somewhere this build has never
+heard of, and the tool is not the obstacle between a film and its audience.
+
 ### The report
 
 `exports/<format>.report.yaml` is the verdict beside the record, and it is a fold rather than a

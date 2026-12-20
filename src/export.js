@@ -2,7 +2,7 @@
 //
 // `preview` renders the cut at a size a screen can hold and writes it beside the cut - a rough cut to
 // look at, not a deliverable - and `export` renders a delivery version into `exports/` and writes the
-// record of what it made. Six decisions hold the module together:
+// record of what it made. Seven decisions hold the module together:
 //
 //   the format is a frame   `EXPORT_FORMATS` maps `landscape`, `vertical`, `square`, `portrait`,
 //                           `classic` and `tall` onto the six ratios `src/project.js` holds as
@@ -46,6 +46,12 @@
 //                           can state one and no check can disagree with the report it sits in. It
 //                           is written after the record, because a report is about a film whose
 //                           arithmetic already agreed, and never by `preview`, which claims nothing.
+//   a platform is a list       `--platform` names one entry of `src/platforms.js`, and naming none
+//                           packs for nothing. The flag answers what the delivery breaks against
+//                           that place - its shape, its length, its title and tag caps - as
+//                           sentences, and refuses only a name the list does not hold: a film that
+//                           breaks a rule is still a film, and this build may never have heard of
+//                           where it is going.
 //
 // `exports/` is created here, by the step that writes into it, for the reason `src/init.js` gives for
 // leaving it out: an empty directory nothing reads yet is a promise the tool cannot keep.
@@ -65,6 +71,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 
 import { findCommand, isFile } from './backends/local.js';
 import { SCHEMA_VERSION } from './formats.js';
+import { platformCheck, platformFor } from './platforms.js';
 import {
   PROJECT_FILE,
   STORYBOARD_FILE,
@@ -575,16 +582,18 @@ export async function previewProject({ dir, renderer = DEFAULT_RENDERER } = {}) 
  * the two commands describe one film rather than two shapes of it.
  *
  * Returns `{ dir, name, format, aspect_ratio, path, relative, record, recordPath, report, reportPath,
- * captions, plan }`:
+ * platform, platformFindings, captions, plan }`:
  * the name the delivery is filed under (`exports/<name>.mp4`, and the record beside it), the format
  * as it was asked for or `null` when the project supplied the shape, the ratio the film is drawn in,
  * the film, the record as it was written to `exports/<name>.yaml`, the verdict `src/quality.js` folded
- * as `exports/<name>.report.yaml`, the caption file beside it or `null`, and the plan the render drew
+ * as `exports/<name>.report.yaml`, the platform as it was asked for or `null` and what the delivery
+ * breaks there as sentences, the caption file beside it or `null`, and the plan the render drew
  * from. A second export of the same cut writes the same record
  * over the first: the record is the run's, not a history of runs - a job record keeps its steps
  * because a resume needs them, and a delivery has nothing to resume.
  *
- * Throws `ExportError` for a format no export can fill, for a delivery the project's review setting
+ * Throws `ExportError` for a format no export can fill, `PlatformError` for a name
+ * `src/platforms.js` does not hold, for a delivery the project's review setting
  * refuses - a scene a person has not approved, or one whose approval no longer names the file that is
  * there - for a machine with no probe to read the film back, and for a film whose frame or length is
  * not the one the record would claim; and everything `renderProject` throws for a project that cannot
@@ -594,11 +603,17 @@ export async function previewProject({ dir, renderer = DEFAULT_RENDERER } = {}) 
 export async function exportProject({
   dir,
   format = null,
+  platform = null,
   renderer = DEFAULT_RENDERER,
   software = null,
 } = {}) {
   const asked = format ?? null;
   if (asked !== null) assertFormat(asked);
+
+  // The platform is a name a person typed, so it is checked before the project is read: a word no
+  // list holds is refused in the same breath as a format no export fills, and neither costs a frame.
+  const target = platform ?? null;
+  if (target !== null) platformFor(target);
 
   // The project is read once, because the shape a delivery fills and the review it waits on are two
   // questions about one project. The review is answered before the probe and the render, for the rule
@@ -658,6 +673,22 @@ export async function exportProject({
   const reportPath = join(rendered.dir, EXPORTS_DIRECTORY, reportName(name));
   writeText(reportPath, stringify(fromValue(report)));
 
+  // What the delivery breaks where it is going, in the platform's own numbers. Facts rather than a
+  // refusal, for the reason `src/platforms.js` states: the pack is what carries a film this build was
+  // never going to upload, and the person holding it decides.
+  const platformFindings =
+    target === null
+      ? []
+      : platformCheck({
+          platform: target,
+          delivery: {
+            aspect_ratio,
+            duration_seconds: rendered.duration_seconds,
+            titles: typeof loaded?.project?.title === 'string' ? [loaded.project.title] : [],
+            tags: [],
+          },
+        });
+
   return {
     dir: rendered.dir,
     name,
@@ -669,6 +700,8 @@ export async function exportProject({
     recordPath,
     report,
     reportPath,
+    platform: target,
+    platformFindings,
     captions,
     plan: rendered,
   };

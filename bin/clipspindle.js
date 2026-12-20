@@ -56,6 +56,7 @@ import { LogError, readLog, renderLog } from '../src/logs.js';
 import { OverlayError } from '../src/overlays.js';
 import { PlanError, SCRIPT_DEFAULT_SECONDS, planProject } from '../src/planner.js';
 import { ProfileError, SlotHeldError } from '../src/profiles.js';
+import { PLATFORM_NAMES, PlatformError } from '../src/platforms.js';
 import {
   ProjectError,
   STORYBOARD_FILE,
@@ -126,6 +127,8 @@ Options:
   --file <file>       brand: the YAML file whose blocks a written kit takes.
   --format <name>     export: the delivery to render; naming none delivers the shape project.yaml
                       states. Formats: ${Object.keys(EXPORT_FORMATS).join(', ')}.
+  --platform <name>   export: the place the delivery is going, so what it breaks there is said beside
+                      it. Platforms: ${PLATFORM_NAMES.join(', ')}.
   --renderer <cmd>    preview, export, validate: the program that draws the frames - validate reports
                       a machine that does not have it. Default: ${DEFAULT_RENDERER}.
   --json              plan, validate, status, generate, approve, job, assemble, timeline, variant,
@@ -1201,7 +1204,7 @@ const COMMANDS = {
   export: {
     summary: 'Render a delivery version of the cut, into exports/.',
     async run(argv) {
-      const { flags, positionals } = parseFlags(argv, ['format', 'renderer'], 'export', ['json']);
+      const { flags, positionals } = parseFlags(argv, ['format', 'platform', 'renderer'], 'export', ['json']);
       if (flags.help) {
         process.stdout.write(`${USAGE}\n`);
         return 0;
@@ -1217,6 +1220,7 @@ const COMMANDS = {
       const exported = await exportProject({
         dir: positionals[0] ?? process.cwd(),
         format: flags.format ?? null,
+        platform: flags.platform ?? null,
         renderer: flags.renderer ?? DEFAULT_RENDERER,
       });
 
@@ -1231,6 +1235,7 @@ const COMMANDS = {
           `  ${EXPORTS_DIRECTORY}/${exported.name}.yaml`,
           `  ${EXPORTS_DIRECTORY}/${reportName(exported.name)} - ${exported.report.status}`,
           ...(exported.captions === null ? [] : [`  ${exported.captions}`]),
+          ...(exported.platform === null ? [] : platformLines(exported)),
           '',
         ].join('\n'),
       );
@@ -1238,6 +1243,22 @@ const COMMANDS = {
     },
   },
 };
+
+/**
+ * What a delivery breaks where it is going, as lines under the files it wrote.
+ *
+ * A person who named a platform is asking the question, so a delivery inside every rule says so
+ * rather than printing nothing - and each sentence is the engine's own, printed verbatim, for the
+ * reason every finding is: the command line and a future page say the same thing about the same film.
+ */
+function platformLines({ platform, platformFindings }) {
+  if (platformFindings.length === 0) {
+    return [`  ${platform}: nothing this build checks is broken`];
+  }
+
+  const count = `${platformFindings.length} rule${platformFindings.length === 1 ? '' : 's'} broken`;
+  return [`  ${platform}: ${count}`, ...platformFindings.map((one) => `    - ${one}`)];
+}
 
 /**
  * The engine's own refusals: each carries a sentence the person who owns the project can act on, so
@@ -1257,6 +1278,7 @@ const REFUSALS = [
   LogError,
   OverlayError,
   PlanError,
+  PlatformError,
   ProfileError,
   ProjectError,
   RenderError,

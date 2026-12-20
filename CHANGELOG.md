@@ -16,7 +16,19 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Fold the cli badge from the platform entry — recording a step wrote
+- **pending** · 2026-12-20 · Hold the platforms in one list — `src/platforms.js` names the five
+  places this build packs for, each with the shape it shows, the title and tag counts it holds, and
+  the length past which a film there is a different kind of post. Every shape is one `ASPECT_RATIOS`
+  already names, and the suite holds the two lists together; the doc's table is held against the
+  module's. `platformCheck` answers what one delivery breaks as a sentence per disagreement, each
+  naming both numbers, and an empty list for a film inside every rule - reported rather than
+  refused, because a person may be going somewhere this build has never heard of. `export
+  --platform <name>` names one entry and carries `platform` and `platformFindings` on its answer,
+  the text command prints them, and a name outside the list is refused before the project is read
+  with the names it does hold. `docs/formats.md` states the table and the four rules under
+  `## Exports`. Proved by `test/publish.test.js`.
+
+- **48900f4** · 2026-12-20 · Fold the cli badge from the platform entry — recording a step wrote
   `docs/platforms.json` with a `states` key saying `building` while the `platforms` entry beside it
   says `live`, and the renderer folds the entry, so `docs/badges/cli.svg` was committed as the image
   of a state the file contradicts. The key is gone again and the image is the renderer's own bytes.
