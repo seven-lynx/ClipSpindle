@@ -16,9 +16,19 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-19 · Update the published progress badge — the badge script folds segment
+- **f14ba6a** · 2026-12-19 · Update the published progress badge — the badge script folds segment
   41's five landed steps into 24 of 41, and `docs/platforms.json` plus the two rendered SVGs under
   `docs/badges/` are brought back in line with the plan. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **fe26432** · 2026-12-19 · Add community templates — `CODE_OF_CONDUCT.md` and
+  `CONTRIBUTING.md` join the repository, so a stranger who arrives has the two documents a
+  contribution needs beside the licence. No source change. Proved by `test/changelog.test.js`.
+
+- **d8e29ce** · 2026-12-19 · Merge pull request #14 from seven-lynx/feat/41-what-this-
+  machine-cannot-do — the merge that put the machine note, its landed steps and the nine films
+  on `main`. It is a merge commit rather than a squash because a squash rewrites the hashes the
+  stamped entries claim. Its own entry is written after it rather than in it. Proved by
   `test/changelog.test.js`.
 
 - **629c62f** · 2026-12-19 · Record the rebased hashes and the badge commits — the rebase onto
@@ -758,6 +768,17 @@ promotes the heading below to a version and a date.
   proof or the house line length without the gate saying so. Proved by `test/changelog.test.js`.
 
 ### 5. GUI
+
+- **pending** · 2026-12-20 · Refuse a foreign host — `gui/server.js` reads a request's
+  `Host` before its route table and answers `403` to a name other than `127.0.0.1`, `localhost`
+  or `[::1]`, so a page at a domain that resolves to the loopback cannot start a job or rewrite the
+  cut. The hostname is compared rather than the whole header, so the port the operating system picks
+  is not a fact the file has to know, and a request that carries no `Host` at all is refused the
+  same way. `test/gui.test.js` asks through `node:http`'s client, because `fetch` will not set
+  the header this is about, and asserts the refusal on every route with the project directory
+  unchanged afterwards. `README.md` says the page answers only a request addressed to the loopback,
+  and the module header that called the missing check a debt now states what the file does.
+  Proved by `test/gui.test.js`.
 
 - **342477f** · 2026-12-03 · Keep the CLI available for automation — the command line gains the
   seven verbs the page offered as routes: `generate` (`backendFor` then `runJob`), `job` (`readJob`

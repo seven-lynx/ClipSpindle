@@ -8,12 +8,23 @@
 // "the same engine functions the CLI calls" is only worth saying if it can be shown.
 //
 // Every request goes to the loopback, on a port the operating system picks, and the server is closed
-// by the test that opened it - so the suite needs no fixture server and no fixed port.
+// by the test that opened it - so the suite needs no fixture server and no fixed port. The client is
+// `node:http`'s rather than `fetch`, because `Host` is a forbidden header in that API: the
+// browser owns it, so a test that tried to forge one would be answered as if it had not.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import test from 'node:test';
 
 import { createGuiServer } from '../gui/server.js';
@@ -87,15 +98,69 @@ async function listening(t, dir) {
   return `http://127.0.0.1:${server.address().port}`;
 }
 
+/**
+ * One request through `node:http`'s client: the status, the type, the text, and the body as data
+ * when the answer is JSON and `null` when it is the page itself.
+ *
+ * `fetch` is the shorter way to ask, and the wrong one for the header this file is about: `Host`
+ * is forbidden there, so a request that named itself something else would be sent as `127.0.0.1`
+ * and the refusal would never be exercised. This client sends what it is told.
+ */
+function raw(base, path, { method = 'GET', body, host } = {}) {
+  const url = new URL(`${base}${path}`);
+  const headers = {};
+
+  if (host !== undefined) headers.host = host;
+  if (body !== undefined) {
+    headers['content-type'] = 'application/json';
+    headers['content-length'] = Buffer.byteLength(body);
+  }
+
+  return new Promise((settle, refuse) => {
+    const request = httpRequest(
+      { host: url.hostname, port: url.port, path, method, headers },
+      (response) => {
+        let text = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk) => (text += chunk));
+        response.on('end', () => {
+          const type = response.headers['content-type'] ?? '';
+          settle({
+            code: response.statusCode,
+            type,
+            text,
+            body: type.includes('json') ? JSON.parse(text) : null,
+          });
+        });
+      },
+    );
+
+    request.on('error', refuse);
+    request.end(body);
+  });
+}
+
 /** A request, and the status and JSON it answered with. */
 async function ask(base, path, body = undefined) {
-  const options =
-    body === undefined
-      ? undefined
-      : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
+  const answer = await raw(base, path, {
+    method: body === undefined ? 'GET' : 'POST',
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { code: answer.code, body: answer.body };
+}
 
-  const response = await fetch(`${base}${path}`, options);
-  return { code: response.status, body: await response.json() };
+/**
+ * Every file under `dir`, with its size, as a sorted list.
+ *
+ * "A refused request writes nothing" is proved by the tree looking the same afterwards, rather than
+ * by naming the few files it might have written and hoping the list was complete.
+ */
+function tree(dir) {
+  return readdirSync(dir, { recursive: true })
+    .map((name) => join(dir, name))
+    .filter((file) => statSync(file).isFile())
+    .map((file) => `${relative(dir, file)} ${statSync(file).size}`)
+    .sort();
 }
 
 /** One file of the page as text, for the assertions that read it rather than run it. */
@@ -104,20 +169,20 @@ const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8'
 test('the page is three files, served from the package rather than from the project', async (t) => {
   const base = await listening(t, served(t));
 
-  const shell = await fetch(`${base}/`);
-  assert.equal(shell.status, 200);
-  assert.match(shell.headers.get('content-type'), /text\/html/);
+  const shell = await raw(base, '/');
+  assert.equal(shell.code, 200);
+  assert.match(shell.type, /text\/html/);
 
-  const html = await shell.text();
+  const html = shell.text;
   assert.match(html, /<title>ClipSpindle<\/title>/);
   assert.match(html, /<script type="module" src="\/app\.js"><\/script>/, 'the page loads one module');
   assert.match(html, /id="timeline-zoom"/, 'and the scale a drag is read at is a control on it');
 
-  const script = await fetch(`${base}/app.js`);
-  assert.equal(script.status, 200);
-  assert.match(script.headers.get('content-type'), /text\/javascript/);
+  const script = await raw(base, '/app.js');
+  assert.equal(script.code, 200);
+  assert.match(script.type, /text\/javascript/);
 
-  const page = await script.text();
+  const page = script.text;
   assert.match(page, /async function api\(/, 'the only fetch path is in that module');
   assert.match(page, /revision: timeline\?\.revision/, 'and a save states the revision it read');
   assert.match(
@@ -128,10 +193,10 @@ test('the page is three files, served from the package rather than from the proj
   assert.match(page, /from '\.\/snap\.js'/, 'the magnet is a module of its own, so it can be read alone');
   assert.match(page, /start_frame: scene\.start_frame/, 'and a save sends a frame, not a decimal time');
 
-  const snap = await fetch(`${base}/snap.js`);
-  assert.equal(snap.status, 200, 'the module the page imports is served beside it');
-  assert.match(snap.headers.get('content-type'), /text\/javascript/);
-  assert.match(await snap.text(), /export function snappedFrame\(/, 'and it is the magnet it names');
+  const snap = await raw(base, '/snap.js');
+  assert.equal(snap.code, 200, 'the module the page imports is served beside it');
+  assert.match(snap.type, /text\/javascript/);
+  assert.match(snap.text, /export function snappedFrame\(/, 'and it is the magnet it names');
 });
 
 test("the page's grid is the engine's grid, and the threshold is one distance in pixels", () => {
@@ -413,14 +478,10 @@ test('a route read with the wrong method is a 405, not a 404', async (t) => {
 test('a body that is not JSON is a 400 that says so', async (t) => {
   const base = await listening(t, served(t));
 
-  const response = await fetch(`${base}/api/job`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: 'not json',
-  });
+  const answer = await raw(base, '/api/job', { method: 'POST', body: 'not json' });
 
-  assert.equal(response.status, 400);
-  assert.match((await response.json()).error, /not JSON/);
+  assert.equal(answer.code, 400);
+  assert.match(answer.body.error, /not JSON/);
 });
 
 test('a job name that is not a file name is refused in the engine words', async (t) => {
@@ -445,5 +506,65 @@ test('a project that names local and states no pair is refused with the field it
   const answer = await ask(base, '/api/job', {});
   assert.equal(answer.code, 400);
   assert.match(answer.body.error, /a local run needs generation\.local\.model\.file/);
+});
+
+/**
+ * The routes the table names, each with the verb it takes: the page's four files and the five
+ * endpoints. Every one of them sits behind the host check, which is what the test below shows.
+ */
+const ROUTES = [
+  ['GET', '/'],
+  ['GET', '/index.html'],
+  ['GET', '/app.js'],
+  ['GET', '/snap.js'],
+  ['GET', '/api/project'],
+  ['GET', '/api/job'],
+  ['POST', '/api/job'],
+  ['POST', '/api/cancel'],
+  ['GET', '/api/timeline'],
+  ['POST', '/api/timeline'],
+  ['POST', '/api/preview'],
+];
+
+test('a request addressed to a foreign name is refused before any route is read', async (t) => {
+  const dir = served(t);
+  const base = await listening(t, dir);
+  const before = tree(dir);
+
+  for (const [method, path] of ROUTES) {
+    const refused = await raw(base, path, {
+      method,
+      host: 'evil.example',
+      body: method === 'POST' ? '{}' : undefined,
+    });
+
+    assert.equal(refused.code, 403, `${method} ${path} answered ${refused.code}`);
+    assert.match(
+      refused.body.error,
+      /answers only a request addressed to 127\.0\.0\.1, localhost or \[::1\]/,
+      'and states the rule rather than nothing',
+    );
+    assert.match(refused.body.error, /"evil\.example"/, 'and names what was asked for');
+  }
+
+  const suffixed = await raw(base, '/api/project', { host: '127.0.0.1.evil.example' });
+  assert.equal(suffixed.code, 403, 'a name that ends where the loopback begins is still another name');
+
+  assert.deepEqual(tree(dir), before, 'a refused request wrote nothing: no scene, no cut, no job, no log');
+  assert.equal(existsSync(join(dir, 'jobs', 'generate.json')), false, 'no run was opened');
+  assert.equal(existsSync(join(dir, 'jobs', 'generate.cancel')), false, 'and no stop was asked for');
+});
+
+test('the names the loopback answers to are served as they always were, on any port', async (t) => {
+  const dir = served(t);
+  const base = await listening(t, dir);
+  const port = new URL(base).port;
+
+  for (const host of [`127.0.0.1:${port}`, `localhost:${port}`, `[::1]:${port}`]) {
+    const answer = await raw(base, '/api/project', { host });
+
+    assert.equal(answer.code, 200, `${host} is this server`);
+    assert.deepEqual(answer.body, { status: status(dir) }, 'and the answer is the object status makes');
+  }
 });
 
