@@ -226,12 +226,14 @@ does not.
 `init --template <name>` starts a project from one of these rather than from nothing. A template is
 an opinion about the settings and about the scenes: `project.yaml` carries its length, look and
 output shape, and `storyboard.yaml` is written already, with the scenes in the order the video tells
-them. The list is closed - a name outside it is refused with the names there are - and it holds two.
+them. The list is closed - a name outside it is refused with the names there are - and it holds three.
 
 - `product-ad` - a short advertisement: thirty seconds, vertical by default, and a hook, a promise,
   the feature that keeps it, and a call to action.
 - `feature-guide` - a walk through one feature: a minute, sixteen by nine, and who the guide is for,
   the outcome, two steps of the interface, and where to read more.
+- `repo-tour` - a tour of a repository: forty-five seconds, sixteen by nine, and what it is, the demo,
+  how to run it, and who it is for.
 
 Every scene a template writes is a `placeholder` in `planned` (see Visual types and Asset states), so
 a project made from one validates and assembles before a model has been asked for anything. Its

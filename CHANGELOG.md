@@ -16,7 +16,17 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
+- **pending** · 2026-12-20 · A template shaped like a repository — `TEMPLATES` grows a third entry,
+  `repo-tour`: forty-five seconds at sixteen by nine, four beats that are what the repository is,
+  the demo, how to run it and who it is for, every scene a `placeholder` in `planned` behind a
+  `TODO:` marked word. It is the shape the tool says it is for - a film about a repository - and
+  neither product template has it. `docs/formats.md:229` now says the list holds three and lists
+  it in the catalog's order, and `test/templates.test.js` holds its length, its beats, its marks,
+  its `output` block, the doc's order, and the cut `assemble` makes of its scenes with nothing
+  generated. `test/init.test.js` holds the closed list at three. Proved by
+  `test/templates.test.js`.
+
+- **7cf0105** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
   for the merge carried a title the check could not hold against the commit's subject, so `d9c4f3e`
   read as unrecorded with its entry sitting beside it. The agreement this file promises is between a
   hash and a sentence that repeats the subject's own words, and that sentence now says what the
