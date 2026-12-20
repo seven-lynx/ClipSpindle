@@ -16,7 +16,12 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-19 · Record the rebased hashes and the badge commits — the rebase onto
+- **pending** · 2026-12-19 · Update the published progress badge — the badge script folds segment
+  41's five landed steps into 24 of 41, and `docs/platforms.json` plus the two rendered SVGs under
+  `docs/badges/` are brought back in line with the plan. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **629c62f** · 2026-12-19 · Record the rebased hashes and the badge commits — the rebase onto
   `main` rewrote the six commits of this branch, so the changelog names their new hashes, and the
   two commits `main` gained from pull request #13 now have entries. No source change. Proved by
   `test/changelog.test.js`.
@@ -62,11 +67,11 @@ promotes the heading below to a version and a date.
   a diff nobody can read.
   `.github/PULL_REQUEST_TEMPLATE.md`, `CHANGELOG.md`. Proved by `test/changelog.test.js`.
 
-- **899ad0b** · 2026-12-15 · `chore(status)`: publish the plan's progress as a rendered badge — `docs/platforms.json`
-  is the entry, `scripts/badges.mjs` renders it, and `.github/workflows/badges.yml` runs the
-  renderer under `--check` on every pull request; the README's Status section shows
-  `docs/badges/cli.svg` and `docs/badges/progress.svg`, with the count folded from the segment
-  pages that name `cli`. Proved by `test/changelog.test.js`.
+- **899ad0b** · 2026-12-15 · `chore(status)`: publish the plan's progress as a rendered badge
+  — `docs/platforms.json` is the entry, `scripts/badges.mjs` renders it, and
+  `.github/workflows/badges.yml` runs the renderer under `--check` on every pull request; the
+  README's Status section shows `docs/badges/cli.svg` and `docs/badges/progress.svg`, with the
+  count folded from the segment pages that name `cli`. Proved by `test/changelog.test.js`.
 
 - **5868f2d** · 2026-12-15 · Merge pull request #13 from seven-lynx/chore/status-badges — the merge
   that put the progress badge on `main`; it is a merge commit rather than a squash because a squash
