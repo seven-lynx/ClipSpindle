@@ -16,7 +16,29 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · What the writer opens — `writeText` opens `${path}.tmp` `0o666` rather
+- **pending** · 2026-12-20 · Restore the six commits the changelog names — pull request #16 was
+  merged as a squash, which replaced the seven commits it carried with one and left the six hashes
+  their entries name unreachable; `changelog.mjs` refused the tree rather than tidying it.
+  `25ccf45` merges PR #16's head again, with `-s ours` over a tree byte for byte the squash's, so
+  `20657f0`, `c30bfaf`, `f38ffcf`, `82a6fbd`, `d072c3e` and `59280c3` are ancestors of `main` once
+  more and `b3d16e5` is stamped where it was pending. The two commits the delivery added have
+  entries of their own here, which is where this file says a merge's entry is written. No source
+  change. Proved by `test/changelog.test.js`.
+
+- **25ccf45** · 2026-12-20 · Merge pull request #16 again, so the six commits its entries name
+  are on main — the merge that puts the lineage a squash had detached back on `main`. Its second
+  parent is the branch's own tip and its first is the squash, whose tree the branch already holds,
+  so it changes no file and only adds parents. The six hashes below resolve again because of it.
+  Proved by `test/changelog.test.js`.
+
+- **a0448d5** · 2026-12-20 · A project file is written beside itself, then moved onto its name
+  (#16) — the one commit the squash left for the seven it replaced. It carries the writer, the
+  mode a write leaves, the five hand-edited documents and the three records that reach the disk
+  through it, which the six entries below tell one at a time and whose tests are the proof of
+  each. This line exists so the hash `main` holds has a line of its own. Proved by
+  `test/changelog.test.js`.
+
+- **b3d16e5** · 2026-12-20 · What the writer opens — `writeText` opens `${path}.tmp` `0o666` rather
   than `0o600`, so a file this tree publishes lands with the mode a plain write would have left:
   the segment's promise is about when the bytes arrive, not about who may read them, and the `.srt`
   beside a film is read by a player, an upload form and a translator, none of which is the process
