@@ -16,7 +16,25 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Render the cli badge the record left stale — recording a step wrote two
+- **pending** · 2026-12-20 · Say where the words came from — a storyboard now records what planned
+  it. `plan` writes `source` with the file it read and the kind of input it was - `brief.md` and
+  `brief`, or the `--script` path as it was typed and `script` - through the `draftStoryboard` the
+  scenes already go through, so the key has a place in the layout and an edit prints it back with
+  the rest of the tree. `src/project.js` gains `plannedSource`, the one reading of the key: `status`
+  reports it as `{ file, kind }` and names it on the project's line - `source "brief.md" (brief)` -
+  so the report says which of the two inputs produced the scenes in front of a person, and `plan`
+  reads the same fact to refuse. A storyboard planned from a different file is refused in a
+  sentence naming both files, both kinds and `--overwrite`, and the file is left untouched;
+  `--overwrite` replaces it and records the new source. A storyboard that states no source is one
+  written before the key existed and reads as the brief's, because that was the only input the
+  planner had; it is refused no differently from any storyboard in the way, never for the absence.
+  `docs/formats.md` states the key in the worked example beside the rule that one project has one
+  master, and what absence means, and `README.md` names the refusal beside `--script`.
+  `test/status.test.js` plans a brief and a script and holds the line each reports, and
+  `test/planner.test.js` holds the refusal, the untouched file and the upgrade that was not mistaken
+  for a different master. Proved by `test/planner.test.js` and `test/status.test.js`.
+
+- **6719612** · 2026-12-20 · Render the cli badge the record left stale — recording a step wrote two
   files that disagree: `docs/badges/cli.svg` was rendered `building` while `docs/platforms.json`
   states `cli` as `live`, which is the field `scripts/badges.mjs` reads, so the `badges` job failed
   on a pull request that had changed neither claim. The image is the renderer's own bytes again, and

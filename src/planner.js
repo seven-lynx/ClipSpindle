@@ -6,7 +6,7 @@
 // what the brief already says would add a second place to look when the draft is wrong, and would
 // put a GPU in front of the first thing the tool does.
 //
-// Five decisions hold the module together:
+// Six decisions hold the module together:
 //
 //   the brief is the input    `brief.md`, in the shape `init` writes it: a title and three sections,
 //                             of which `## What this is` is the prose the planner reads. Audience
@@ -30,6 +30,11 @@
 //                             that set is refused rather than dropped, and no clock, hash or model is
 //                             in the path - so the same file read twice is the same storyboard, which
 //                             is what a run nobody is watching needs.
+//   one project, one master  the storyboard records the file that planned it, under `source`, so a
+//                             plan can tell a re-read of its own master from a different one. Only
+//                             the second is refused in a sentence of its own, naming both files and
+//                             `--overwrite`: two inputs writing one storyboard turns a re-read into a
+//                             lost afternoon, and neither file would say a word about it.
 //
 // `docs/formats.md` is the contract the data answers to: every scene this module writes uses a
 // documented `visual.type`, carries `status: planned`, and names no media - a planned scene has not
@@ -45,7 +50,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { BRIEF_FILE, DEFAULTS } from './init.js';
-import { STORYBOARD_FILE, readProject } from './project.js';
+import { STORYBOARD_FILE, plannedSource, readProject } from './project.js';
 import { draftStoryboard, sceneId, writeStoryboard } from './storyboard.js';
 import { TEMPLATES } from './templates/index.js';
 
@@ -286,6 +291,7 @@ export function planBrief({ brief, project = null } = {}) {
 
   return draftStoryboard({
     title: typeof project?.title === 'string' && project.title !== '' ? project.title : parsed.title,
+    source: recordedSource(BRIEF_FILE, 'brief'),
     scenes: beats.map((beat, index) =>
       sceneFor({ beat, index, count: beats.length, seconds: seconds[index], direction }),
     ),
@@ -457,6 +463,7 @@ export function planScript({ script, project = null, file = null } = {}) {
   return {
     storyboard: draftStoryboard({
       title: typeof project?.title === 'string' && project.title !== '' ? project.title : parsed.title,
+      source: recordedSource(file, 'script'),
       scenes,
     }),
     defaulted: filled,
@@ -479,6 +486,17 @@ function readBrief(dir) {
 }
 
 /**
+ * What a plan records under `source`: the file it read, and which kind of input that file was.
+ *
+ * `file` is left out when the caller named none - `planScript` takes text, and a caller that has no
+ * name for the file it read should not be given one - so `kind` alone is a source a reader can still
+ * report and a comparison can still treat as unnamed.
+ */
+function recordedSource(file, kind) {
+  return file === null || file === undefined || file === '' ? { kind } : { file, kind };
+}
+
+/**
  * Plan the project in `dir`: read its script when a caller names one, its brief otherwise, write
  * `storyboard.yaml`, and say what was written.
  *
@@ -487,7 +505,12 @@ function readBrief(dir) {
  * scenes, so the run that filled them can say which ones.
  *
  * A storyboard that is already there is refused unless `overwrite` is true. The file is the thing a
- * person edits, and a plan that quietly replaced it would throw away what makes it theirs.
+ * person edits, and a plan that quietly replaced it would throw away what makes it theirs. One case
+ * gets its own sentence: a storyboard whose `source` names a different file is a different master,
+ * and the refusal names both files and `--overwrite` so the person reading it knows which decision
+ * they are making. A storyboard that states no source - every one written before the key existed -
+ * was planned from the brief, and it is refused the way any storyboard in the way is, never for the
+ * absence it cannot help.
  *
  * Returns `{ dir, path, relative, title, scenes, overwritten, script, defaulted }` so a caller prints
  * the run rather than describing it, and `overwritten` tells the truth about what the file was before.
@@ -498,8 +521,19 @@ function readBrief(dir) {
 export function planProject({ dir, overwrite = false, script = null, scriptPath = null } = {}) {
   const loaded = readProject(dir);
   const existing = existsSync(join(loaded.dir, STORYBOARD_FILE));
+  const source = recordedSource(script === null ? BRIEF_FILE : scriptPath, script === null ? 'brief' : 'script');
 
   if (existing && overwrite !== true) {
+    const planned = plannedSource(loaded.storyboard);
+
+    if (planned !== null && planned.file !== null && source.file !== null && planned.file !== source.file) {
+      throw new PlanError(
+        `${STORYBOARD_FILE} was planned from ${JSON.stringify(planned.file)} (${planned.kind}) and this ` +
+          `run reads ${JSON.stringify(source.file)} (${source.kind}) - one project has one master, and ` +
+          'a plan replaces a different one only when told to, with --overwrite',
+      );
+    }
+
     throw new PlanError(
       `${STORYBOARD_FILE} is already there - a plan replaces it only when told to, because the file ` +
         'is the one a person edits',

@@ -235,6 +235,52 @@ test('a second plan refuses to replace the storyboard, because the file is the o
   assert.equal(readProject(dir).storyboard.scenes[0].narration, BEATS[0], 'only the plan that was asked for replaced it');
 });
 
+test('a plan from a different file refuses, naming both masters and the flag that replaces one', (t) => {
+  const dir = project(t);
+  const first = planProject({ dir, script: SCRIPT, scriptPath: 'scripts/first.md' });
+  const was = read(first.path);
+
+  assert.throws(
+    () => planProject({ dir, script: SCRIPT, scriptPath: 'scripts/second.md' }),
+    (error) => {
+      assert.ok(error instanceof PlanError, 'a refusal, so the command line answers 1 rather than crashing');
+      assert.match(error.message, /"scripts\/first\.md"/, 'the file the storyboard says planned it');
+      assert.match(error.message, /"scripts\/second\.md"/, 'and the file this run would read');
+      assert.match(error.message, /--overwrite/, 'and the flag that replaces one with the other');
+      return true;
+    },
+  );
+  assert.equal(read(first.path), was, 'the refusal left the file untouched');
+
+  const second = planProject({ dir, overwrite: true, script: SCRIPT, scriptPath: 'scripts/second.md' });
+  assert.equal(second.overwritten, true);
+  assert.deepEqual(readProject(dir).storyboard.source, { file: 'scripts/second.md', kind: 'script' }, 'the new master');
+});
+
+test('a storyboard written before the key existed is the brief\'s, and a script plan is still the file in the way', (t) => {
+  const dir = project(t);
+  writeFileSync(join(dir, 'brief.md'), BRIEF);
+  const first = planProject({ dir });
+  writeFileSync(first.path, read(first.path).replace(/^source:\n(?: {2}.*\n)+/m, ''));
+
+  assert.throws(
+    () => planProject({ dir, script: SCRIPT, scriptPath: 'scripts/spring-launch.md' }),
+    (error) => {
+      assert.match(error.message, /already there/, 'the storyboard in the way, not a different master');
+      assert.doesNotMatch(error.message, /scripts\/spring-launch\.md/, 'the absence is never the reason');
+      return true;
+    },
+  );
+
+  const replaced = planProject({ dir, overwrite: true, script: SCRIPT, scriptPath: 'scripts/spring-launch.md' });
+  assert.equal(replaced.overwritten, true);
+  assert.deepEqual(
+    readProject(dir).storyboard.source,
+    { file: 'scripts/spring-launch.md', kind: 'script' },
+    'a board that said nothing now says what planned it',
+  );
+});
+
 test('editing one field moves the line it named and the revision, and nothing else', (t) => {
   const { dir, made } = planned(t);
   const before = read(made.path).replace('scenes:', '# the order these play in\nscenes:');

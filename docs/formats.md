@@ -155,7 +155,10 @@ refusal names the scene, the line and the key, before a file is written.
 
 Nothing is generated on the way in: no clock, no hash and no model is in the path, so the same script
 read twice is the same storyboard. The one line a write moves is `revision`, which counts the writings
-of the file rather than the scenes in it.
+of the file rather than the scenes in it. The storyboard records the file it was read from under
+`source` - the path `--script` named, and `script` as the kind - so a second plan can tell a re-read
+of this master from a different one, and `status` says which of the two inputs the scenes in front of
+a person came from.
 
 ## project.yaml
 
@@ -246,6 +249,9 @@ can be replaced without rebuilding the project.
 schema_version: 2
 revision: 2
 title: "Spring feature launch"
+source:
+  file: brief.md
+  kind: brief
 scenes:
   - id: scene-01
     duration_seconds: 5
@@ -279,6 +285,16 @@ writes. A write naming a revision the file has moved past is refused - both numb
 scenes the file holds now in the sentence - so an edit made from a stale reading is a message rather
 than a scene quietly restored. A file stating no `revision` is one written before the key existed: it
 reads as it stands, and the first write the tool makes adds the number.
+
+`source` is what planned the file. `file` is the name the run read - `brief.md` for a brief, the
+`--script` path as it was typed - and `kind` is `brief` or `script`. One project has one master, so a
+`plan` over a storyboard planned from a different file is refused in a sentence naming both files and
+the `--overwrite` that replaces it: a brief overwriting a script's scenes, or the reverse, is a
+decision rather than a re-read, and neither file would say a word about it otherwise. `status` prints
+the pair on the project's own line, so the report says which of the two inputs the scenes in front of
+it came from. A storyboard stating no `source` is one written before the key existed: it reads as the
+brief's, which was the only input the planner had then, and it is refused no differently from any
+storyboard in the way - the absence is never the reason.
 
 `ready` is the one state in a scene that is a person's word rather than a program's, so it carries the
 two numbers that make the word checkable: `visual.approval.digest` is the `sha256` of the file the

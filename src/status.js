@@ -30,8 +30,8 @@
 import { basename } from 'node:path';
 
 import { ASSET_STATES } from './formats.js';
-import { DEFAULTS } from './init.js';
-import { STORYBOARD_FILE, readProject, sceneLabel, validateProject } from './project.js';
+import { BRIEF_FILE, DEFAULTS } from './init.js';
+import { STORYBOARD_FILE, plannedSource, readProject, sceneLabel, validateProject } from './project.js';
 
 /**
  * The precedence a setting climbs, lowest first: the last layer to hold a value is the one that won.
@@ -214,11 +214,15 @@ function summarise(scenes) {
 /**
  * Describe the project in `dir`.
  *
- * Returns `{ dir, name, title, template, schemaVersion, settings, scenes, summary }`: the directory
- * as `readProject` resolved it, the last segment of it - what a line names - the identity fields the
- * file carries (`null` when it names none), one row per setting with the layer that won it, one row
- * per scene with its asset, and the sentence that closes the report. Plain data throughout, so
- * `JSON.stringify` is the whole of what `--json` has to do.
+ * Returns `{ dir, name, title, template, schemaVersion, source, settings, scenes, summary }`: the
+ * directory as `readProject` resolved it, the last segment of it - what a line names - the identity
+ * fields the file carries (`null` when it names none), what planned the storyboard, one row per
+ * setting with the layer that won it, one row per scene with its asset, and the sentence that closes
+ * the report. Plain data throughout, so `JSON.stringify` is the whole of what `--json` has to do.
+ *
+ * `source` is `{ file, kind }` for the input the scenes were planned from, and `null` for a project
+ * with no storyboard - nothing planned one. A storyboard that states no `source` reads as the
+ * brief's: `brief.md` was the only input the planner had when it was written.
  *
  * `user` and `flags` are the two layers nothing on disk supplies yet: a caller that has user-wide
  * settings or a flag for the run hands them over as data, and this module reports what won without
@@ -239,6 +243,10 @@ export function status(dir, { user = null, flags = {} } = {}) {
     title: typeof loaded.project?.title === 'string' ? loaded.project.title : null,
     template: typeof loaded.project?.template === 'string' ? loaded.project.template : null,
     schemaVersion: typeof loaded.project?.schema_version === 'number' ? loaded.project.schema_version : null,
+    source:
+      loaded.storyboard === null
+        ? null
+        : (plannedSource(loaded.storyboard) ?? { file: BRIEF_FILE, kind: 'brief' }),
     settings: resolveSettings([
       { name: 'default', values: DEFAULTS },
       { name: 'user', values: user },
@@ -254,6 +262,11 @@ export function status(dir, { user = null, flags = {} } = {}) {
 function show(value) {
   if (value === null || value === undefined) return '-';
   return typeof value === 'string' ? JSON.stringify(value) : String(value);
+}
+
+/** What planned the storyboard, as one clause: `"brief.md" (brief)`, or the kind when no file was named. */
+function sourceName(source) {
+  return source.file === null ? source.kind : `${show(source.file)} (${source.kind})`;
 }
 
 /** The width a column needs, so the one below it can line up. */
@@ -274,6 +287,7 @@ export function render(report) {
   const identity = [
     ...(report.schemaVersion === null ? [] : [`schema_version ${report.schemaVersion}`]),
     ...(report.template === null ? [] : [`template ${show(report.template)}`]),
+    ...(report.source === null ? [] : [`source ${sourceName(report.source)}`]),
   ];
 
   const paths = report.settings.map((row) => row.path);

@@ -16,6 +16,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { initProject } from '../src/init.js';
+import { planProject } from '../src/planner.js';
 import { ProjectError } from '../src/project.js';
 import { updateScene } from '../src/storyboard.js';
 import {
@@ -110,6 +111,7 @@ test('the report names the project, its title, and every setting with the layer 
   assert.ok(lines.includes('settings'), 'the settings are a section of their own');
   assert.ok(lines.includes('scenes'));
   assert.equal(lines.at(-1), '0 scenes, no media named yet', 'a project with no storyboard says so');
+  assert.equal(status(dir).source, null, 'nothing planned a project with no storyboard');
 
   assert.match(out.stdout, /^ {2}output\.aspect_ratio +"9:16" {2,}project$/m, 'the value and the layer');
   assert.match(out.stdout, /^ {2}style\.caption_theme +"brand-default" +project$/m);
@@ -132,6 +134,46 @@ test('the settings read in the order docs/formats.md prints them, and the projec
   assert.equal(report.template, 'product-ad');
   assert.equal(report.schemaVersion, 2);
   assert.equal(report.dir, dir, 'the report names the directory it read');
+});
+
+test('a planned storyboard says which file, and which kind of input, planned it', (t) => {
+  const dir = clean(t);
+  writeFileSync(join(dir, 'brief.md'), '# Spring launch\n\n## What this is\n\nMeet a clearer way to work.\n');
+
+  planProject({ dir });
+
+  const text = readFileSync(join(dir, 'storyboard.yaml'), 'utf8').replace(/\r\n/g, '\n');
+  assert.match(text, /^source:$/m, 'the key is a block of its own');
+  assert.match(text, /^ {2}file: brief\.md$/m);
+  assert.match(text, /^ {2}kind: brief$/m);
+
+  const report = status(dir);
+  assert.deepEqual(report.source, { file: 'brief.md', kind: 'brief' });
+  assert.match(
+    render(report),
+    /^schema_version 2, source "brief\.md" \(brief\)$/m,
+    'the project line a person reads names it',
+  );
+});
+
+test('a project planned from a script reports the path the run read and the kind it was', (t) => {
+  const dir = clean(t);
+  const script = '# Spring launch\n\n## The hook\n\n- narration: Meet a clearer way to work.\n';
+
+  planProject({ dir, script, scriptPath: 'scripts/spring-launch.md' });
+
+  const report = status(dir);
+  assert.deepEqual(report.source, { file: 'scripts/spring-launch.md', kind: 'script' });
+  assert.match(render(report), /^schema_version 2, source "scripts\/spring-launch\.md" \(script\)$/m);
+});
+
+test('a storyboard that states no source reads as the brief\'s, which was the only input it had', (t) => {
+  const dir = fixture(t, { storyboard: withoutBlock(STORYBOARD, 'source') });
+
+  const report = status(dir);
+
+  assert.deepEqual(report.source, { file: 'brief.md', kind: 'brief' }, 'the absence is the old world');
+  assert.match(render(report), /^schema_version 2, template "product-ad", source "brief\.md" \(brief\)$/m);
 });
 
 test('the pair a local run needs is reported as three settings, and its args not at all', (t) => {

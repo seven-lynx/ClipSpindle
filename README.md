@@ -100,7 +100,10 @@ run left: one line per step, and every step it did not reach.
 A film whose words are already written as markdown - a changelog, a release note, a section of this
 file - is planned from that file instead of from a brief: `--script notes.md`, where `#` names the
 film, `##` opens a scene, and `duration`, `visual` and `narration` are the scene's `- key: value`
-lines. `docs/formats.md` states the format, and what a scene without a duration takes.
+lines. `docs/formats.md` states the format, and what a scene without a duration takes. The
+storyboard records the file it was planned from, so `status` says which of the two inputs it came
+from, and planning from a different one is refused with both names until `--overwrite` says which is
+the master.
 
 ## Commands
 
