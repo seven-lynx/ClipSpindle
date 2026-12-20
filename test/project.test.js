@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -543,6 +543,26 @@ test('a write leaves the text it was given, and no temporary beside it', (t) => 
 
   assert.equal(readFileSync(path, 'utf8'), 'a: 1\n', 'the file holds what the write was handed');
   assert.deepEqual(leftovers(dir), [], 'and the temporary it wrote through is gone');
+});
+
+test('a published file lands with the mode a plain write leaves', (t) => {
+  const dir = fixture(t);
+  const path = join(dir, 'notes.yaml');
+
+  writeText(path, 'a: 1\n');
+
+  const mode = statSync(path).mode & 0o777;
+
+  // Windows synthesizes a file's mode: `0o666` for anything writable, and no umask to take it down.
+  // There is no number here to hold the writer to, so the bit that carries the promise - the owner
+  // can open the file and write it again - is the one asserted. The `.srt` beside a film is why the
+  // mode matters at all: a player, an upload form and a translator read it, and none of them is the
+  // process that wrote it.
+  if (process.platform === 'win32') {
+    assert.equal(mode & 0o200, 0o200, 'the owner can write what the run published');
+  } else {
+    assert.equal(mode, 0o666 & ~process.umask(), 'the published file is what a plain write would have left');
+  }
 });
 
 test('a write over a file that is there replaces it whole', (t) => {

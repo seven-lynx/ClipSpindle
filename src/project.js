@@ -94,6 +94,12 @@ export class ProjectError extends Error {
  *
  * No directory is made. A path whose parent is not there fails with the `ENOENT` a plain write fails
  * with, because a writer that invents the tree around a file hides the typo that put the file there.
+ *
+ * The published file lands with the mode a plain write leaves - `0o666`, less the umask of the machine
+ * that wrote it - because this promise is about when the bytes arrive rather than about who may read
+ * them: the delivery's `.srt` is written here too, and a player, an upload form and a translator read
+ * it, none of which is the process that wrote it. A rewrite lands with that mode rather than the one
+ * the earlier file carried, since the rename publishes the temporary and not the name it replaced.
  */
 export function writeText(path, text) {
   if (typeof text !== 'string') {
@@ -104,7 +110,7 @@ export function writeText(path, text) {
   let published = false;
 
   try {
-    const handle = openSync(temporary, 'w', 0o600);
+    const handle = openSync(temporary, 'w', 0o666);
 
     try {
       writeSync(handle, text);

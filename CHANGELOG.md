@@ -16,13 +16,24 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Put a fresh project through it — `src/init.js` stops opening the three
-  files it writes and hands each one's text to `writeText`, so a run killed between two of them
-  leaves whole files rather than half a project; `refuseOccupied` stays the reason the ordering is
-  safe, and the comment beside the write says so. The two writes that stay plain say why in a
-  sentence each: the task file `src/backends/local.js:509` puts in the `mkdtemp` directory it
-  deletes with it, and the placeholder media `src/backends/mock.js:236` writes for a step to
-  record. `test/init.test.js` asks what a fresh tree can prove - a target holding
+- **pending** · 2026-12-20 · What the writer opens — `writeText` opens `${path}.tmp` `0o666` rather
+  than `0o600`, so a file this tree publishes lands with the mode a plain write would have left:
+  the segment's promise is about when the bytes arrive, not about who may read them, and the `.srt`
+  beside a film is read by a player, an upload form and a translator, none of which is the process
+  that wrote it. The docblock (`src/project.js:98`) states the mode and says a rewrite lands with
+  that one rather than the mode the earlier file carried, because the rename publishes the
+  temporary; `docs/formats.md` states the same under `## The write`, so the doc and the writer
+  cannot drift. `test/project.test.js` asserts the number on POSIX and, on Windows, the writable
+  bit, with its own comment saying why there is no mode there to compare rather than skipping
+  quietly. Proved by `test/project.test.js`.
+
+- **20657f0** · 2026-12-20 · A fresh project through the writer — `src/init.js` stops opening the
+  files it writes and hands each one's text to `writeText`, so a run killed between two of
+  them leaves whole files rather than half a project; `refuseOccupied` stays the reason the
+  ordering is safe, and the comment beside the write says so. The two writes that stay plain say
+  why in a sentence each: the task file `src/backends/local.js:509` puts in the `mkdtemp`
+  directory it deletes with it, and the placeholder media `src/backends/mock.js:236` writes for a
+  step to record. `test/init.test.js` asks what a fresh tree can prove - a target holding
   `storyboard.yaml.tmp` is refused before the first byte, and a published project carries no
   temporary beside its files - because nothing can be planted in a tree `init` has not made yet.
   Proved by `test/init.test.js`.

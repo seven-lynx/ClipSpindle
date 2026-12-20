@@ -62,6 +62,12 @@ rename, because a rename can land a name ahead of the bytes it is meant to name 
 document arriving a moment later. The rename is the publishing step, and every path that does not
 reach it removes the temporary it made.
 
+The file lands with the mode a plain write leaves - `0o666`, less the umask of the machine that
+writes it - because this promise is about when the bytes arrive rather than about who may read them:
+`exports/<format>.srt` is written this way too, and a player, an upload form and a translator read
+it, none of which is the process that wrote it. A rewrite lands with that mode rather than the one
+the earlier file carried, because the rename publishes the temporary and not the name it replaced.
+
 Two consequences are the format's rather than one module's:
 
 - An interrupted write leaves the previous file byte for byte, and no `${name}.tmp` beside it.
