@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · A short cut of the same repository — `TEMPLATES` gains `repo-short`:
+- **pending** · 2026-12-20 · Publish the state a person states, and the fold that agrees with it —
+  the record writes back a `states` key the entry did not carry, and the writer derives `building`
+  for a platform with no release tag while the entry says `live`, so `ship` refused a tree the
+  suite accepted. `cli` now states `override: "live"`, the file's own word for a person's answer
+  beating the fold's, and `states` publishes the same `live`; `docs/badges/cli.svg` is the
+  renderer's bytes for it. `docs/platforms.json` publishes `31/41`. #22 still owns whether the
+  file should carry the state twice at all. Proved by `test/package.test.js`.
+
+- **ebf0955** · 2026-12-20 · A short cut of the same repository — `TEMPLATES` gains `repo-short`:
   the same repository at the length a post allows, eighteen seconds, two beats - what it is and
   where to read more - every scene a `placeholder` in `planned` behind a `TODO:` marked word. It
   states no `output` of its own, so a project made from it starts at the default shape, field for
