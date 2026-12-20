@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Say when a caption will not survive the platform — the report grows a
+- **pending** · 2026-12-20 · Publish the count the segment closed and fold its badge — the last step
+  recorded made `docs/platforms.json` say `30/41`, which is the count `board` prints now that
+  `27-post-the-film` is closed, and the progress badge rendered from it is committed here. The
+  `states: {cli: building}` key the record wrote back is gone again, so `docs/badges/cli.svg` is the
+  renderer's bytes for the state the `platforms` entry states. #22 is still the ruling on which of
+  the two fields wins. Proved by `test/package.test.js`.
+
+- **4d8e640** · 2026-12-20 · Say when a caption will not survive the platform — the report grows a
   `captions` item and `validate` grows the finding that says the same thing before a render. The
   item is `pass` when the cues are burnt into the picture, `fail` when the storyboard states
   narration and no cue reaches the film - naming that scene and `captions.enabled`, the field that
