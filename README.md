@@ -120,7 +120,8 @@ Every action has a command, and each one is a thin verb over the engine in `src/
 
 `--json` prints any report as data rather than as text, which is what a script wants. The exit codes
 keep "it did it" (`0`) apart from "the project says no" (`1`) and "you typed it wrong" (`2`), so a
-script never has to read a sentence to find out which happened.
+script never has to read a sentence to find out which happened. A machine another job holds is the
+one refusal there is nothing to fix: the run exits `3`, and what a script does is wait.
 
 ## The page
 

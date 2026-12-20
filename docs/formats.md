@@ -1183,6 +1183,11 @@ stale rather than held, and staleness is read from the record a job left rather 
 the caller is told which names have gone stale instead of the reader trusting the file. A release
 that finds no lock is not a failure, because a run that never took the machine owes nothing back.
 
+A run that finds the lock held by a job whose record is still running is refused before its first
+step, and exits `3`. It is the one refusal that says nothing is wrong with the project: there is
+nothing in the tree to fix - the job the lock names is the one to wait for - so a script that meets
+it waits and runs again rather than changing a file that was never the fault.
+
 ## Logs
 
 A run leaves `logs/<job>.log`: one line per thing that happened, in the order it happened. A `failed`
