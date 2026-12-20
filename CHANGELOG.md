@@ -16,7 +16,21 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Render the cli badge the record left stale, again — recording a step
+- **pending** · 2026-12-20 · Run the program scene by scene — `generate` now speaks before it draws.
+  `src/voice.js` walks the scenes that state `narration`, hands the project's program each scene's
+  words as `{text}` and the file to write as `{output}`, and writes one `assets/audio/<scene>.wav`
+  per scene - nothing at all for a scene with no words, because a silent file and no file are the
+  same to a renderer. The engine fills the two words itself rather than through a shell, so a
+  caption holding a quote or a semicolon reaches the program as one argument. A non-zero exit is
+  retried `retries` times, each try a line of the job log, and the last one is a refusal naming the
+  scene, the program and the lines it printed - a `GenerationError`, so a caller keeps one name for
+  a run the project cannot have. A program that exits `0` without writing its file is refused the
+  same way, and a cancel reaches a program that is already speaking: the wait polls the marker, so
+  a silent engine is stopped as readily as a talkative one, and no partial file is kept.
+  `docs/formats.md` states where the audio lands and how a refusal reads. Proved by
+  `test/voice.test.js`.
+
+- **ada7c1a** · 2026-12-20 · Render the cli badge the record left stale, again — recording a step
   wrote the same two files into disagreement `6719612` had already repaired: `docs/badges/cli.svg`
   rendered `building` from a `states` key while `docs/platforms.json` calls `cli` `live`, which is
   the field `scripts/badges.mjs` folds. The image is the renderer's own bytes again and the

@@ -904,6 +904,20 @@ A value outside the shape - a command that is not a word, `args` that is not a l
 bound that is not a whole number above zero - is reported key by key, in the register the `local`
 pair already uses.
 
+A run speaks every scene that states `narration` and says nothing about a scene that does not: a
+silent file and no file are the same to a renderer, and only one of them is honest about it. Each
+scene is written to `assets/audio/<scene>.wav` - the directory `init` makes, the scene's own id as
+the name, so a line of the report and a file on disk are the same word. The program is started in the
+project directory, so a path in the block resolves against the project rather than against whatever
+directory the command was run from.
+
+A program that exits non-zero is tried again as many times as `retries` states, each try a line in
+the log, and the last one is the run's answer: the sentence names the scene, the program and the last
+lines it printed, so a voice engine's own words reach the person who can act on them. A program that
+exits `0` without writing its file is refused the same way, because a run that carried on would time
+a scene to audio nobody wrote. A stop a person asked for is not retried: the program is killed, no
+partial file is kept, and the run says it was cancelled.
+
 The program is the project's choice and never this tree's. A system voice, an offline engine and a
 script that calls one are the same block, and `src/` names no speaker: the engine fills two words and
 starts a program, the way it does for a model it never names either. A command this machine does not
