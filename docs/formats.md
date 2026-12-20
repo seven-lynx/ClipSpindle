@@ -1367,6 +1367,25 @@ A second export of the same cut writes over the first record rather than appendi
 is the run's, not a history of runs. A job record keeps its steps because a resume needs them; a
 delivery has nothing to resume.
 
+### The report
+
+`exports/<format>.report.yaml` is the verdict beside the record, and it is a fold rather than a
+judgement: every check is an item with an `id`, a `status` and a sentence of its own, and the
+report's `status` is read off the items - `fail` if any item failed, `warn` if none did and something
+warned, `pass` otherwise. No caller states a status, so no check can disagree with the report it sits
+in. `warnings` and `failures` count the two, read off the same fold that wrote the word.
+
+| Item | What it states |
+|---|---|
+| `resolution` | The frame the film really fills, against the frame the plan drew. Always `pass`: a film of another shape is refused before any report exists, so the item is a fact to read rather than a second gate. |
+| `duration` | The length the film really runs, at the rate it was drawn at, and that the record says the same length. `pass` for the reason above. |
+| `audio` | The track the film carries - a narration track, a music bed, or both. `warn` when it carries none while a scene states narration: the words were written and never spoken, and a silent film over those words is one nobody reaches the end of. |
+
+It is written after the record, and the order is the meaning: a delivery whose render failed, and one
+whose film disagreed with its arithmetic, writes neither the record nor the report. A report states
+what the file is; the film is the file. `preview` writes neither, for the reason it writes no record:
+nothing in the project claims a preview is a delivery.
+
 ### The caption file
 
 `exports/<format>.srt` is written beside the film, and it is owed only when the project says

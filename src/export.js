@@ -2,7 +2,7 @@
 //
 // `preview` renders the cut at a size a screen can hold and writes it beside the cut - a rough cut to
 // look at, not a deliverable - and `export` renders a delivery version into `exports/` and writes the
-// record of what it made. Five decisions hold the module together:
+// record of what it made. Six decisions hold the module together:
 //
 //   the format is a frame   `EXPORT_FORMATS` maps `landscape`, `vertical`, `square`, `portrait`,
 //                           `classic` and `tall` onto the six ratios `src/project.js` holds as
@@ -39,6 +39,13 @@
 //                           uses, so `validate` says it before a render starts and `export` refuses
 //                           on it. A preview never asks, because looking at the film is how a person
 //                           approves it.
+//   the report is a fold      `exports/<name>.report.yaml` is the verdict the record is not: every
+//                           check is an item with an `id`, a `status` and a sentence of its own, and
+//                           `src/quality.js` reads the status off the items - `fail` if any failed,
+//                           `warn` if none did and something warned, `pass` otherwise - so no caller
+//                           can state one and no check can disagree with the report it sits in. It
+//                           is written after the record, because a report is about a film whose
+//                           arithmetic already agreed, and never by `preview`, which claims nothing.
 //
 // `exports/` is created here, by the step that writes into it, for the reason `src/init.js` gives for
 // leaving it out: an empty directory nothing reads yet is a promise the tool cannot keep.
@@ -65,6 +72,7 @@ import {
   sceneLabel,
   writeText,
 } from './project.js';
+import { qualityReport, reportName } from './quality.js';
 import {
   DEFAULT_RENDERER,
   DELIVERY_QUALITY,
@@ -566,11 +574,13 @@ export async function previewProject({ dir, renderer = DEFAULT_RENDERER } = {}) 
  * shape the project states when it does not - the rule `planRender` already holds the preview to, so
  * the two commands describe one film rather than two shapes of it.
  *
- * Returns `{ dir, name, format, aspect_ratio, path, relative, record, recordPath, captions, plan }`:
+ * Returns `{ dir, name, format, aspect_ratio, path, relative, record, recordPath, report, reportPath,
+ * captions, plan }`:
  * the name the delivery is filed under (`exports/<name>.mp4`, and the record beside it), the format
  * as it was asked for or `null` when the project supplied the shape, the ratio the film is drawn in,
- * the film, the record as it was written to `exports/<name>.yaml`, the caption file beside it or
- * `null`, and the plan the render drew from. A second export of the same cut writes the same record
+ * the film, the record as it was written to `exports/<name>.yaml`, the verdict `src/quality.js` folded
+ * as `exports/<name>.report.yaml`, the caption file beside it or `null`, and the plan the render drew
+ * from. A second export of the same cut writes the same record
  * over the first: the record is the run's, not a history of runs - a job record keeps its steps
  * because a resume needs them, and a delivery has nothing to resume.
  *
@@ -641,6 +651,13 @@ export async function exportProject({
 
   writeText(recordPath, stringify(fromValue(written(record))));
 
+  // The report is written after the record, and the order is the meaning: a film whose arithmetic
+  // disagreed never reached this line, so a `fail` in the report is a film that is whole and wrong to
+  // publish rather than one that is broken.
+  const report = qualityReport({ rendered, loaded });
+  const reportPath = join(rendered.dir, EXPORTS_DIRECTORY, reportName(name));
+  writeText(reportPath, stringify(fromValue(report)));
+
   return {
     dir: rendered.dir,
     name,
@@ -650,6 +667,8 @@ export async function exportProject({
     relative: rendered.relative,
     record,
     recordPath,
+    report,
+    reportPath,
     captions,
     plan: rendered,
   };

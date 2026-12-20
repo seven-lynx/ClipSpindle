@@ -1,0 +1,309 @@
+// The verdict a delivery carries beside its record: a fold of checks, each with a sentence.
+//
+// Two things are held here, and the second is what makes the first worth having. The fold is held
+// from the outside - a `warn` beside a `fail` is a `fail`, a `warn` alone is a `warn`, nothing at all
+// is a `pass`, and a caller cannot hand in a status - so the one rule `docs/formats.md` states is the
+// one the file obeys. And the file is held against a real export: the report is read back off the
+// disk, beside the record it was written after, because a module that folds correctly and a command
+// that never calls it would pass every test in the first half.
+//
+// The renderer here is a script this suite writes and `node` runs - the pair `test/render.test.js`
+// uses, for the reason it gives: a delivery is a real child process and a measurement, without a
+// video tool installed anywhere the suite runs.
+
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { assembleProject } from '../src/assemble.js';
+import { EXPORTS_DIRECTORY, exportProject, previewProject } from '../src/export.js';
+import { initProject } from '../src/init.js';
+import { planProject } from '../src/planner.js';
+import { REPORT_STATUSES, fold, item, qualityReport, reportName } from '../src/quality.js';
+import { updateScene } from '../src/storyboard.js';
+import { parse, toValue } from '../src/yaml.js';
+
+const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+
+/** A temporary directory, removed when the test ends. */
+function workspace(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-quality-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+/** The scene ids a planned `product-ad` project holds, in storyboard order. */
+const IDS = ['scene-01', 'scene-02', 'scene-03'];
+
+/** The three beats the brief below holds, in the order the file writes them. */
+const BEATS = [
+  'Meet a clearer way to organize your work.',
+  'Find the details you need, right when you need them.',
+  'Try it today.',
+];
+
+/** A brief a person filled in: the skeleton `init` writes, with the section the planner reads. */
+const BRIEF = ['# Spring feature launch', '', '## What this is', '', BEATS.join(' '), ''].join('\n');
+
+/** A project `init` wrote and `plan` planned, so every scene states one of the beats as narration. */
+function planned(t) {
+  const dir = initProject({ name: 'spring-launch', cwd: workspace(t), template: 'product-ad' }).dir;
+  writeFileSync(join(dir, 'brief.md'), BRIEF);
+  planProject({ dir, overwrite: true });
+  return dir;
+}
+
+/** A scene a generate run filled: the asset on disk and the storyboard naming it `ready`. */
+function filled(dir, id) {
+  const relative = `assets/generated/${id}.mp4`;
+  mkdirSync(join(dir, 'assets/generated'), { recursive: true });
+  writeFileSync(join(dir, relative), `not really a video: ${id}`);
+  updateScene(dir, id, { 'visual.status': 'ready', 'visual.source': relative });
+  return relative;
+}
+
+/** A project with a cut and no sound at all: both scenes drawn, the card placed, sixteen seconds. */
+function cut(t) {
+  const dir = planned(t);
+  filled(dir, 'scene-01');
+  filled(dir, 'scene-02');
+  [5, 7, 4].forEach((seconds, index) =>
+    updateScene(dir, IDS[index], { duration_seconds: seconds }),
+  );
+  updateScene(dir, 'scene-03', { on_screen_text: 'Try it today' });
+  assembleProject({ dir });
+  return dir;
+}
+
+/** The same cut, with a narration track under it - a film that carries the words it was written for. */
+function narrated(t) {
+  const dir = cut(t);
+  const relative = 'assets/audio/narration.wav';
+  mkdirSync(join(dir, 'assets/audio'), { recursive: true });
+  writeFileSync(join(dir, relative), 'not really audio: narration');
+  const path = join(dir, 'edit', 'rough-cut.yaml');
+  const text = readFileSync(path, 'utf8').replace(/\r\n/g, '\n').replace(/\n*$/, '\n');
+  writeFileSync(path, `${text}audio:\n  narration: "${relative}"\n`);
+  return dir;
+}
+
+/**
+ * The renderer a machine has: a script this suite writes and `node` runs, so a render is a real child
+ * process - and a probe beside it that reports the frame and the length the plan drew.
+ */
+let programs = 0;
+function program(dir, body) {
+  programs += 1;
+  const path = join(dir, `renderer-${programs}.mjs`);
+  const probePath = join(dir, `probe-${programs}.mjs`);
+  writeFileSync(path, body);
+  writeFileSync(probePath, MEASURES);
+  return {
+    command: process.execPath,
+    args: [path],
+    probe: { command: process.execPath, args: [probePath] },
+  };
+}
+
+/** A program that draws the film, and keeps the argv it was handed as the film's bytes. */
+const WRITES = `import { writeFileSync } from 'node:fs';
+writeFileSync(process.argv.at(-1), JSON.stringify(process.argv.slice(2)));
+`;
+
+/**
+ * A probe that reports what the plan asked for: the frame the graph scales to, and the length `-t`
+ * closes the output at. That is what a real probe says about a film drawn as it was told to be.
+ */
+const MEASURES = `import { readFileSync } from 'node:fs';
+const drawn = JSON.parse(readFileSync(process.argv.at(-1), 'utf8'));
+const [, width, height] = /scale=(\\d+):(\\d+)/.exec(drawn[drawn.indexOf('-filter_complex') + 1]);
+process.stdout.write(JSON.stringify({ streams: [{ width: Number(width), height: Number(height) }], format: { duration: drawn.at(-2) } }));
+`;
+
+/** A program that refuses the graph, the way a renderer does: its own line, and an exit code. */
+const FAILS = `process.stderr.write('Error opening filterscript: no such label "v"\\n');
+process.exit(1);
+`;
+
+/** The report an export wrote, read back as the data the file holds. */
+const reportFile = (dir, name) =>
+  toValue(parse(readFileSync(join(dir, EXPORTS_DIRECTORY, reportName(name)), 'utf8')));
+
+/** The audio item of a report, so a test can read one sentence rather than the whole file. */
+const audioOf = (report) => report.items.find((one) => one.id === 'audio');
+
+/** A rendered film with no sound at all: the three facts the fold reads off a render. */
+const silent = {
+  frame: { resolution: '1080x1920', fps: 30 },
+  duration_seconds: 16,
+  audio: { narration: null, music: null },
+};
+
+/** The project half of a report: `beats` scenes whose words exist whether or not the film has sound. */
+const stated = (beats) => ({
+  storyboard: {
+    scenes: Array.from({ length: beats }, (unused, index) => ({ narration: BEATS[index % 3] })),
+  },
+});
+
+
+// The one rule the doc states, held from four sides: nothing failed and nothing warned, a warning
+// alone, a failure beside a warning, and the two counts that go with each. A fold this file got wrong
+// would make every report below it agree with itself and be wrong together.
+test('a report is folded from its items and from nothing else', () => {
+  const passes = [item({ id: 'resolution', status: 'pass', message: 'the film is 1080x1920' })];
+  assert.deepEqual(fold(passes), { status: 'pass', warnings: 0, failures: 0, items: passes });
+
+  const warned = [...passes, item({ id: 'audio', status: 'warn', message: 'the film is silent' })];
+  assert.equal(fold(warned).status, 'warn');
+  assert.equal(fold(warned).warnings, 1);
+  assert.equal(fold(warned).failures, 0);
+
+  const failed = [...warned, item({ id: 'captions', status: 'fail', message: 'no caption at all' })];
+  assert.equal(fold(failed).status, 'fail', 'a failure is the report, whatever else it holds');
+  assert.equal(fold(failed).warnings, 1, 'and the warning is still counted');
+  assert.equal(fold(failed).failures, 1);
+});
+
+// An item is the unit a sentence is phrased in, so its three fields are the whole of it - and a fourth
+// status is refused here rather than written into a file a reader would have to guess at.
+test('an item answers for three fields, and a status the list does not hold is a bug', () => {
+  assert.deepEqual(item({ id: 'audio', status: 'warn', message: 'the film is silent' }), {
+    id: 'audio',
+    status: 'warn',
+    message: 'the film is silent',
+  });
+  assert.deepEqual([...REPORT_STATUSES], ['pass', 'warn', 'fail'], 'the three the doc states');
+
+  assert.throws(() => item({ id: 'audio', status: 'ok', message: 'fine' }), TypeError);
+  assert.throws(() => item({ id: '', status: 'pass', message: 'fine' }), TypeError);
+  assert.throws(() => item({ id: 'audio', status: 'pass', message: '' }), TypeError);
+});
+
+// The promise `Done means` makes: no caller states a status. A caller that tries is ignored rather
+// than obeyed, so the file cannot say `pass` because somebody asked it to.
+test('no caller can state the status a report carries', () => {
+  const report = qualityReport({ rendered: silent, loaded: stated(2), status: 'pass' });
+
+  assert.equal(report.status, 'warn', 'two scenes state words and the film carries none');
+  assert.deepEqual(Object.keys(report), ['status', 'warnings', 'failures', 'items']);
+});
+
+// The audio item is the case the whole report was built for, so its three states are held here: words
+// with no track, a track that carries them, and a film that was never meant to speak.
+test('the audio item says whether the words in the storyboard reached the film', () => {
+  const unspoken = audioOf(qualityReport({ rendered: silent, loaded: stated(3) }));
+  assert.equal(unspoken.status, 'warn');
+  assert.match(unspoken.message, /carries no audio track/);
+  assert.match(unspoken.message, /3 scenes state narration/);
+  assert.match(unspoken.message, /never spoken/);
+
+  const single = audioOf(qualityReport({ rendered: silent, loaded: stated(1) }));
+  assert.match(single.message, /1 scene states narration/, 'one scene is one scene');
+
+  const carried = audioOf(
+    qualityReport({
+      rendered: { ...silent, audio: { narration: { absolute: '/tmp/voice.wav' }, music: null } },
+      loaded: stated(3),
+    }),
+  );
+  assert.equal(carried.status, 'pass');
+  assert.match(carried.message, /carries a narration track/);
+
+  const quiet = audioOf(qualityReport({ rendered: silent, loaded: stated(0) }));
+  assert.equal(quiet.status, 'pass');
+  assert.match(quiet.message, /no scene states narration/);
+});
+
+
+
+// The half that makes the fold worth having: a real delivery, read back off the disk. The project is
+// the `product-ad` template planned from a brief, so every scene states one of its beats as narration
+// and the film - which has no audio track - is exactly the case the report is for.
+test('a delivery writes its report beside its record, and both say the same verdict', async (t) => {
+  const dir = cut(t);
+  const exported = await exportProject({ dir, renderer: program(dir, WRITES) });
+
+  assert.equal(exported.name, 'vertical', 'the shape project.yaml states');
+  assert.ok(existsSync(join(dir, EXPORTS_DIRECTORY, 'vertical.yaml')), 'the record is beside the film');
+  assert.ok(existsSync(exported.reportPath), 'and the report beside the record');
+
+  const report = reportFile(dir, exported.name);
+  assert.deepEqual(Object.keys(report), ['status', 'warnings', 'failures', 'items']);
+  assert.deepEqual(report.items.map((one) => one.id), ['resolution', 'duration', 'audio']);
+  for (const one of report.items) {
+    assert.deepEqual(Object.keys(one), ['id', 'status', 'message']);
+    assert.ok(REPORT_STATUSES.includes(one.status), `${one.id} carries a status the doc states`);
+    assert.ok(one.message.length > 0, `${one.id} carries a sentence of its own`);
+  }
+
+  assert.equal(report.status, 'warn', 'the beats were written and the film is silent');
+  assert.equal(report.warnings, 1);
+  assert.equal(report.failures, 0);
+  assert.equal(exported.report.status, report.status, 'a caller reads the same verdict as the file');
+});
+
+// A film that carries its narration is the other side: the same project, one track under it, and the
+// report says so in the item rather than in a note.
+test('a film that carries its narration is a pass, and the sentence names the track', async (t) => {
+  const dir = narrated(t);
+  const exported = await exportProject({ dir, renderer: program(dir, WRITES) });
+
+  const report = reportFile(dir, exported.name);
+  assert.equal(report.status, 'pass');
+  assert.equal(report.warnings, 0);
+  assert.match(audioOf(report).message, /carries a narration track/);
+});
+
+// A render that failed is refused before a measurement, so there is nothing to be a verdict about -
+// and a report written there would be one about a film nobody has.
+test('a delivery whose render failed writes neither record nor report', async (t) => {
+  const dir = cut(t);
+  await assert.rejects(() => exportProject({ dir, renderer: program(dir, FAILS) }), /filterscript/);
+
+  assert.equal(existsSync(join(dir, EXPORTS_DIRECTORY, 'vertical.yaml')), false, 'no record');
+  assert.equal(
+    existsSync(join(dir, EXPORTS_DIRECTORY, reportName('vertical'))),
+    false,
+    'no report',
+  );
+});
+
+// `preview` claims nothing, and now that there is a verdict to claim that is a second thing it must
+// not write: the film lands under `edit/`, and `exports/` is left to the deliveries.
+test('a preview writes neither record nor report', async (t) => {
+  const dir = cut(t);
+  const preview = await previewProject({ dir, renderer: program(dir, WRITES) });
+
+  assert.equal('record' in preview || 'report' in preview, false, 'a preview answers with the film');
+  assert.equal(
+    existsSync(join(dir, EXPORTS_DIRECTORY, reportName('vertical'))),
+    false,
+    'and leaves no verdict behind',
+  );
+});
+
+// One read of the doc, because the file above is only as good as the section that states it: every
+// item and every status it can carry is named there, and the fold is written out in the words the
+// module keeps.
+test('the doc states the items, the three statuses and the fold', () => {
+  const doc = read('docs/formats.md');
+  const start = doc.indexOf('### The report');
+  assert.ok(start >= 0, '`## Exports` holds a `### The report`');
+
+  const rest = doc.slice(start + '### The report'.length);
+  const end = rest.search(/^#{2,3} /m);
+  const text = (end < 0 ? rest : rest.slice(0, end)).replace(/\s+/g, ' ');
+
+  for (const id of ['resolution', 'duration', 'audio']) {
+    assert.ok(text.includes(`\`${id}\``), `the doc names the ${id} item`);
+  }
+  for (const status of REPORT_STATUSES) {
+    assert.ok(text.includes(`\`${status}\``), `the doc names the ${status} status`);
+  }
+  assert.match(text, /`fail` if any item failed, `warn` if none did and something warned, `pass` otherwise/, 'the fold, stated once');
+  assert.match(text, /preview` writes neither/, 'and what claims nothing');
+});
+

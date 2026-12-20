@@ -6,9 +6,10 @@
 // `generate` onto `backendFor` and `runJob`, `job` onto `readJob` and `readLog`, `cancel` onto
 // `requestCancel`, `assemble` onto `assembleProject`, `timeline` onto `timelineOf` and
 // `writeTimeline`, `variant` onto `readVariants`, `recordVariant` and `planVariant`, `brand` onto
-// `listBrandKits`, `readBrandKit`, `applyBrand` and `writeBrandKit`, `preview` onto `previewProject`, `export` onto
-// `exportProject` - so this file stays short on purpose. The engine is the product, `gui/` is a
-// second caller of it, and neither one is a second pipeline.
+// `listBrandKits`, `readBrandKit`, `applyBrand` and `writeBrandKit`, `preview` onto `previewProject`,
+// `export` onto `exportProject` and the verdict `src/quality.js` folds beside its record - so this
+// file stays short on purpose. The engine is the product, `gui/` is a second caller of it, and
+// neither one is a second pipeline.
 //
 // The verb table is the interface's twin. `gui/server.js` answers the same actions over HTTP -
 // project, job, run, cancel, timeline read and write, preview - and each row here reaches the
@@ -62,6 +63,7 @@ import {
   readProject,
   sceneLabel,
 } from '../src/project.js';
+import { reportName } from '../src/quality.js';
 import { DEFAULT_RENDERER, RenderError } from '../src/render.js';
 import { render, status } from '../src/status.js';
 import { StoryboardError, updateScene } from '../src/storyboard.js';
@@ -1227,6 +1229,7 @@ const COMMANDS = {
         [
           `${exported.relative} - ${seconds(exported.record.duration_seconds)}, ${exported.aspect_ratio}`,
           `  ${EXPORTS_DIRECTORY}/${exported.name}.yaml`,
+          `  ${EXPORTS_DIRECTORY}/${reportName(exported.name)} - ${exported.report.status}`,
           ...(exported.captions === null ? [] : [`  ${exported.captions}`]),
           '',
         ].join('\n'),

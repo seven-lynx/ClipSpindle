@@ -16,7 +16,21 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
+- **pending** · 2026-12-20 · Say whether a run shipped — `export` now answers with a verdict
+  beside its record. `exports/<format>.report.yaml` holds a `status`, the counts of the items that
+  warned and failed, and `items[]`, each an `id`, a `status` and a sentence of its own;
+  `src/quality.js` reads the status off the items - `fail` if any failed, `warn` if none did and
+  something warned, `pass` otherwise - so no caller can state one. The three items this build makes
+  are `resolution`, `duration` and `audio`, and the last is the one worth having: a film carrying no
+  track over scenes that state narration is a `warn` naming how many scenes' words were never
+  spoken. The report is written after the record, so a render that failed, and a film whose numbers
+  disagreed with it, writes neither; `preview` writes neither, for the reason it writes no record.
+  What the text command prints now names the report and its verdict, and `--json` carries both.
+  `docs/formats.md` states the items, the three statuses and the fold under `## Exports`. Proved by
+  `test/quality.test.js`, with `test/render.test.js` holding the report to the same no-clock rule as
+  the record.
+
+- **7cf0105** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
   for the merge carried a title the check could not hold against the commit's subject, so `d9c4f3e`
   read as unrecorded with its entry sitting beside it. The agreement this file promises is between a
   hash and a sentence that repeats the subject's own words, and that sentence now says what the

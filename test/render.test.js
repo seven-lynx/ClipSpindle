@@ -1079,10 +1079,20 @@ test('a second export of the same cut writes the same record over the first', as
 
   await exportProject({ dir, renderer });
   const first = readFileSync(join(dir, EXPORTS_DIRECTORY, 'vertical.yaml'), 'utf8');
+  const firstReport = readFileSync(join(dir, EXPORTS_DIRECTORY, 'vertical.report.yaml'), 'utf8');
   await exportProject({ dir, renderer });
 
   assert.equal(readFileSync(join(dir, EXPORTS_DIRECTORY, 'vertical.yaml'), 'utf8'), first, 'nothing is a clock');
-  assert.deepEqual(readdirSync(join(dir, EXPORTS_DIRECTORY)), ['vertical.mp4', 'vertical.yaml']);
+  assert.equal(
+    readFileSync(join(dir, EXPORTS_DIRECTORY, 'vertical.report.yaml'), 'utf8'),
+    firstReport,
+    'and the report has no clock either',
+  );
+  assert.deepEqual(readdirSync(join(dir, EXPORTS_DIRECTORY)), [
+    'vertical.mp4',
+    'vertical.report.yaml',
+    'vertical.yaml',
+  ]);
 });
 
 test('another format is another frame, and the record says which', async (t) => {
