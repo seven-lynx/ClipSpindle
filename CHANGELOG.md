@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-19 · The verdict, and what it rules out — the note states
+- **pending** · 2026-12-19 · The nine cut with what the bench bought — every one
+  of the nine films carries a 5B shot from the best cell as a short insert, each is
+  assembled and exported at its own stated shape, and the note names where the seam
+  between a shot and a card still shows. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **6df3734** · 2026-12-19 · The verdict, and what it rules out — the note states
   the phone bar, the measured numbers per cell and model, what breaks first, what
   ffmpeg fixes and what it cannot, and what the next purchase would buy: one 5B
   cell clears the bar and every 1.3B take is spent. No source change. Proved by
