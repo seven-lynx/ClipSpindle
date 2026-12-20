@@ -46,6 +46,9 @@
 //                           can state one and no check can disagree with the report it sits in. It
 //                           is written after the record, because a report is about a film whose
 //                           arithmetic already agreed, and never by `preview`, which claims nothing.
+//                           One item costs a second read of the file - its loudness - and that read
+//                           happens here rather than in `src/quality.js`, which folds what a caller
+//                           measured and spawns nothing.
 //   a platform is a list       `--platform` names one entry of `src/platforms.js`, and naming none
 //                           packs for nothing. The flag answers what the delivery breaks against
 //                           that place - its shape, its length, its title and tag caps - as
@@ -320,6 +323,107 @@ function programName(renderer) {
 /** The arguments a program carries ahead of its own: a renderer or a probe may be `{ command, args }`. */
 function leadingArgs(program) {
   return Array.isArray(program?.args) ? program.args.map(String) : [];
+}
+
+/**
+ * The program that measures a delivery's loudness: a `meter` a caller named on the renderer, or the
+ * program that drew the film.
+ *
+ * The default is the renderer itself, because a film's sound is measurable by the thing that encoded
+ * it: `ffmpeg -af ebur128` reads the file back and reports integrated loudness. A caller that renders
+ * through a wrapper names its `meter` the way it names its `probe`, so the three programs of one
+ * install stay one pair plus one.
+ */
+export function findMeter({ renderer = DEFAULT_RENDERER } = {}) {
+  const named = typeof renderer === 'object' && renderer !== null ? renderer.meter : undefined;
+  if (named !== undefined && named !== null) {
+    return { command: programName(named), args: leadingArgs(named) };
+  }
+
+  return { command: programName(renderer), args: leadingArgs(renderer) };
+}
+
+/**
+ * The argv a meter is handed: the film, the `ebur128` filter, and no output at all.
+ *
+ * `-f null -` is a decoder with nowhere to write, so the pass costs one read of the file and no disk;
+ * `-nostats` keeps the progress lines off the stream the summary arrives on, and the summary is the
+ * only thing this module parses.
+ */
+function meterArgv(file) {
+  return ['-nostdin', '-hide_banner', '-nostats', '-i', file, '-af', 'ebur128', '-f', 'null', '-'];
+}
+
+/**
+ * The integrated loudness a meter reported, in LUFS, or `null` when it reported none.
+ *
+ * `ebur128` prints a summary block when the input ends, and its third line is `I:` and a number. The
+ * last one wins, because a meter that printed a summary twice printed the final one last.
+ */
+function loudnessOf(said) {
+  const found = [...String(said).matchAll(/\bI:\s*(-?\d+(?:\.\d+)?)\s*LUFS/g)];
+  if (found.length === 0) return null;
+
+  return Number(found[found.length - 1][1]);
+}
+
+/**
+ * Run the meter once, keeping both streams: the summary arrives on the error stream, and the exit
+ * code says whether the file was read at all.
+ */
+function readLoudness({ file, meter, relative }) {
+  return new Promise((settle) => {
+    let out = '';
+    let said = '';
+
+    const started = spawn(meter.command, [...meter.args, ...meterArgv(file)], {
+      cwd: dirname(file),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+
+    started.stdout.setEncoding('utf8');
+    started.stderr.setEncoding('utf8');
+    started.stdout.on('data', (chunk) => {
+      out += chunk;
+    });
+    started.stderr.on('data', (chunk) => {
+      said += chunk;
+    });
+
+    started.on('error', (error) => settle({ code: null, out, said: error.message }));
+    started.on('close', (code) => settle({ code, out, said, relative }));
+  });
+}
+
+/**
+ * How loud the film is, or why nothing could say: `{ lufs, reason }`.
+ *
+ * Two absences are stated rather than passed over. A film with no audio track has no loudness to
+ * report, and a meter that is missing, exits non-zero or prints no summary is a `warn` naming what
+ * could not be measured - never a refusal, because a build without `ebur128` is not a broken film.
+ */
+async function measureLoudness({ rendered, renderer }) {
+  if (rendered.audio?.narration == null && rendered.audio?.music == null) {
+    return { lufs: null, reason: 'the film carries no audio track' };
+  }
+
+  const meter = findMeter({ renderer });
+  const { code, out, said } = await readLoudness({
+    file: rendered.path,
+    meter,
+    relative: rendered.relative,
+  });
+  const lufs = code === 0 ? loudnessOf(said) : null;
+  if (lufs !== null) return { lufs, reason: null };
+
+  const tail = `${said}\n${out}`.trim().split(/\r?\n/).filter((line) => line.trim() !== '').pop();
+  return {
+    lufs: null,
+    reason:
+      `${show(meter.command)} ${code === 0 ? 'printed no loudness summary' : `exited ${show(code)}`}` +
+      `${tail === undefined ? '' : ` - ${tail.trim()}`}`,
+  };
 }
 
 /**
@@ -660,6 +764,12 @@ export async function exportProject({
   const measured = await measureFilm({ rendered, probe });
   assertDelivered({ rendered, measured });
 
+  // One more pass over the file, and the only check that opens it a second time: loudness is the one
+  // fact a frame and a length cannot tell you, and a film mixed under its neighbours is one an
+  // audience leaves. It is measured here rather than in `src/quality.js`, which folds what a caller
+  // hands it and spawns nothing.
+  const loudness = await measureLoudness({ rendered, renderer });
+
   const captions = writeCaptions({ rendered, name });
   const record = recordOf({
     rendered,
@@ -676,9 +786,9 @@ export async function exportProject({
   // The report is written after the record, and the order is the meaning: a film whose arithmetic
   // disagreed never reached this line, so a `fail` in the report is a film that is whole and wrong to
   // publish rather than one that is broken.
-  const report = qualityReport({ rendered, loaded });
+  const report = qualityReport({ rendered, loaded, loudness });
   const reportPath = join(rendered.dir, EXPORTS_DIRECTORY, reportName(name));
-  writeText(reportPath, stringify(fromValue(report)));
+  writeText(reportPath, stringify(fromValue(written(report))));
 
   // What the delivery breaks where it is going, in the platform's own numbers - asked of the titles
   // and tags the pack actually holds, so the check and the file cannot disagree about what a person

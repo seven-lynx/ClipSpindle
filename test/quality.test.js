@@ -21,7 +21,7 @@ import { assembleProject } from '../src/assemble.js';
 import { EXPORTS_DIRECTORY, exportProject, previewProject } from '../src/export.js';
 import { initProject } from '../src/init.js';
 import { planProject } from '../src/planner.js';
-import { REPORT_STATUSES, fold, item, qualityReport, reportName } from '../src/quality.js';
+import { LOUDNESS_TARGET_LUFS, LOUDNESS_TOLERANCE_LUFS, REPORT_STATUSES, fold, item, qualityReport, reportName } from '../src/quality.js';
 import { updateScene } from '../src/storyboard.js';
 import { parse, toValue } from '../src/yaml.js';
 
@@ -91,19 +91,23 @@ function narrated(t) {
 
 /**
  * The renderer a machine has: a script this suite writes and `node` runs, so a render is a real child
- * process - and a probe beside it that reports the frame and the length the plan drew.
+ * process - a probe beside it that reports the frame and the length the plan drew, and a meter that
+ * reports the loudness `ebur128` prints at the end of its pass.
  */
 let programs = 0;
-function program(dir, body) {
+function program(dir, body, meterBody = METERS) {
   programs += 1;
   const path = join(dir, `renderer-${programs}.mjs`);
   const probePath = join(dir, `probe-${programs}.mjs`);
+  const meterPath = join(dir, `meter-${programs}.mjs`);
   writeFileSync(path, body);
   writeFileSync(probePath, MEASURES);
+  writeFileSync(meterPath, meterBody);
   return {
     command: process.execPath,
     args: [path],
     probe: { command: process.execPath, args: [probePath] },
+    meter: { command: process.execPath, args: [meterPath] },
   };
 }
 
@@ -122,6 +126,23 @@ const [, width, height] = /scale=(\\d+):(\\d+)/.exec(drawn[drawn.indexOf('-filte
 process.stdout.write(JSON.stringify({ streams: [{ width: Number(width), height: Number(height) }], format: { duration: drawn.at(-2) } }));
 `;
 
+/**
+ * A meter that says what `ebur128` says when a pass over a film ends: a summary block, and the
+ * integrated loudness with it. The number is the target, so a test that is about something else gets
+ * a delivery that measures exactly where this build aims.
+ */
+const METERS = `process.stderr.write('Summary: Integrated loudness: I: -14.2 LUFS Threshold: -24.7 LUFS\\n');
+`;
+
+/** A meter that is handed a filter it does not know: the answer a build without `ebur128` gives. */
+const NO_FILTER = `process.stderr.write('No such filter: ebur128\\n');
+process.exit(1);
+`;
+
+/** A meter that exits clean and reports nothing, which is worse than a refusal and needs an item. */
+const SILENT_METER = `process.stderr.write('Opening input.\\n');
+`;
+
 /** A program that refuses the graph, the way a renderer does: its own line, and an exit code. */
 const FAILS = `process.stderr.write('Error opening filterscript: no such label "v"\\n');
 process.exit(1);
@@ -133,6 +154,9 @@ const reportFile = (dir, name) =>
 
 /** The audio item of a report, so a test can read one sentence rather than the whole file. */
 const audioOf = (report) => report.items.find((one) => one.id === 'audio');
+
+/** The loudness item of a report, for the same reason. */
+const loudnessOf = (report) => report.items.find((one) => one.id === 'loudness');
 
 /** A rendered film with no sound at all: the three facts the fold reads off a render. */
 const silent = {
@@ -154,7 +178,13 @@ const stated = (beats) => ({
 // would make every report below it agree with itself and be wrong together.
 test('a report is folded from its items and from nothing else', () => {
   const passes = [item({ id: 'resolution', status: 'pass', message: 'the film is 1080x1920' })];
-  assert.deepEqual(fold(passes), { status: 'pass', warnings: 0, failures: 0, items: passes });
+  assert.deepEqual(fold(passes), {
+    status: 'pass',
+    warnings: 0,
+    failures: 0,
+    items: passes,
+    skipped: null,
+  });
 
   const warned = [...passes, item({ id: 'audio', status: 'warn', message: 'the film is silent' })];
   assert.equal(fold(warned).status, 'warn');
@@ -188,7 +218,7 @@ test('no caller can state the status a report carries', () => {
   const report = qualityReport({ rendered: silent, loaded: stated(2), status: 'pass' });
 
   assert.equal(report.status, 'warn', 'two scenes state words and the film carries none');
-  assert.deepEqual(Object.keys(report), ['status', 'warnings', 'failures', 'items']);
+  assert.deepEqual(Object.keys(report), ['status', 'warnings', 'failures', 'items', 'skipped']);
 });
 
 // The audio item is the case the whole report was built for, so its three states are held here: words
@@ -231,13 +261,19 @@ test('a delivery writes its report beside its record, and both say the same verd
   assert.ok(existsSync(exported.reportPath), 'and the report beside the record');
 
   const report = reportFile(dir, exported.name);
-  assert.deepEqual(Object.keys(report), ['status', 'warnings', 'failures', 'items']);
+  assert.deepEqual(Object.keys(report), ['status', 'warnings', 'failures', 'items', 'skipped']);
   assert.deepEqual(report.items.map((one) => one.id), ['resolution', 'duration', 'audio']);
   for (const one of report.items) {
     assert.deepEqual(Object.keys(one), ['id', 'status', 'message']);
     assert.ok(REPORT_STATUSES.includes(one.status), `${one.id} carries a status the doc states`);
     assert.ok(one.message.length > 0, `${one.id} carries a sentence of its own`);
   }
+
+  assert.deepEqual(
+    report.skipped,
+    [{ id: 'loudness', message: 'the film carries no audio track' }],
+    'a check that could not be made is stated rather than left out',
+  );
 
   assert.equal(report.status, 'warn', 'the beats were written and the film is silent');
   assert.equal(report.warnings, 1);
@@ -246,7 +282,8 @@ test('a delivery writes its report beside its record, and both say the same verd
 });
 
 // A film that carries its narration is the other side: the same project, one track under it, and the
-// report says so in the item rather than in a note.
+// report says so in the item rather than in a note - and now that there is sound, its loudness is
+// measured too, against the one target this build states.
 test('a film that carries its narration is a pass, and the sentence names the track', async (t) => {
   const dir = narrated(t);
   const exported = await exportProject({ dir, renderer: program(dir, WRITES) });
@@ -255,6 +292,48 @@ test('a film that carries its narration is a pass, and the sentence names the tr
   assert.equal(report.status, 'pass');
   assert.equal(report.warnings, 0);
   assert.match(audioOf(report).message, /carries a narration track/);
+  assert.equal(report.skipped, undefined, 'nothing was skipped, so the file has no such line');
+  assert.deepEqual(report.items.map((one) => one.id), ['resolution', 'duration', 'audio', 'loudness']);
+  assert.match(loudnessOf(report).message, /-14\.2 LUFS against a target of -14 LUFS/);
+  assert.equal(loudnessOf(report).status, 'pass', 'within the tolerance this build states');
+});
+
+// A mix nine units under its neighbours is the case the measurement exists for: the film is whole, it
+// uploads, and nobody watches it. A `warn` with the distance in the sentence, never a `fail` - the mix
+// is the person's.
+test('a film mixed under the target is a warn, and the sentence says by how much', async (t) => {
+  const dir = narrated(t);
+  const quiet = `process.stderr.write('I: -23.0 LUFS\\n');\n`;
+  const exported = await exportProject({ dir, renderer: program(dir, WRITES, quiet) });
+
+  const report = reportFile(dir, exported.name);
+  assert.equal(loudnessOf(report).status, 'warn');
+  assert.match(loudnessOf(report).message, /-23 LUFS against a target of -14 LUFS/);
+  assert.match(loudnessOf(report).message, /9 out/);
+  assert.equal(report.status, 'warn', 'and the film is still a delivery');
+  assert.equal(report.failures, 0);
+});
+
+// A build whose renderer has no `ebur128` cannot measure anything, and that is a sentence rather than
+// a refusal: the film is fine, the machine is short one filter, and the person can still post it.
+test('a meter that cannot measure is a warn naming what could not be measured', async (t) => {
+  const dir = narrated(t);
+  const exported = await exportProject({ dir, renderer: program(dir, WRITES, NO_FILTER) });
+
+  const report = reportFile(dir, exported.name);
+  assert.equal(loudnessOf(report).status, 'warn');
+  assert.match(loudnessOf(report).message, /could not be measured/);
+  assert.match(loudnessOf(report).message, /No such filter: ebur128/);
+  assert.equal(report.failures, 0, 'a missing filter is not a broken film');
+});
+
+// A meter that exits clean and prints nothing is the worse case, because it looks like a measure of
+// zero: it is a `warn` too, and it says the summary never came.
+test('a meter that reports no summary is a warn too', async (t) => {
+  const dir = narrated(t);
+  const exported = await exportProject({ dir, renderer: program(dir, WRITES, SILENT_METER) });
+
+  assert.match(loudnessOf(reportFile(dir, exported.name)).message, /printed no loudness summary/);
 });
 
 // A render that failed is refused before a measurement, so there is nothing to be a verdict about -
@@ -297,7 +376,7 @@ test('the doc states the items, the three statuses and the fold', () => {
   const end = rest.search(/^#{2,3} /m);
   const text = (end < 0 ? rest : rest.slice(0, end)).replace(/\s+/g, ' ');
 
-  for (const id of ['resolution', 'duration', 'audio']) {
+  for (const id of ['resolution', 'duration', 'audio', 'loudness']) {
     assert.ok(text.includes(`\`${id}\``), `the doc names the ${id} item`);
   }
   for (const status of REPORT_STATUSES) {
@@ -305,5 +384,14 @@ test('the doc states the items, the three statuses and the fold', () => {
   }
   assert.match(text, /`fail` if any item failed, `warn` if none did and something warned, `pass` otherwise/, 'the fold, stated once');
   assert.match(text, /preview` writes neither/, 'and what claims nothing');
+  assert.ok(
+    text.includes(`\`${LOUDNESS_TARGET_LUFS}\` LUFS`),
+    'the one target the module holds is the one the doc states',
+  );
+  assert.ok(
+    text.includes(`\`${LOUDNESS_TOLERANCE_LUFS}\``),
+    'and so is the tolerance around it',
+  );
+  assert.match(text, /`skipped` list says why/, 'and what a skipped check says');
 });
 

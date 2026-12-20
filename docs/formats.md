@@ -1410,6 +1410,12 @@ in. `warnings` and `failures` count the two, read off the same fold that wrote t
 | `resolution` | The frame the film really fills, against the frame the plan drew. Always `pass`: a film of another shape is refused before any report exists, so the item is a fact to read rather than a second gate. |
 | `duration` | The length the film really runs, at the rate it was drawn at, and that the record says the same length. `pass` for the reason above. |
 | `audio` | The track the film carries - a narration track, a music bed, or both. `warn` when it carries none while a scene states narration: the words were written and never spoken, and a silent film over those words is one nobody reaches the end of. |
+| `loudness` | What the film measures against the one target. `pass` within `1` of `-14` LUFS and `warn` outside it, with the value, the target and the tolerance in the sentence; `warn` when nothing could measure it, naming what could not. It is the only item that costs a second read of the file - `ffmpeg -af ebur128 -f null -` - and it is measured by the program that drew the film unless the renderer names a `meter` of its own. |
+
+Two absences are stated rather than passed over. A film with no audio track skips `loudness`, and the
+report's `skipped` list says why - a check silently left out would read as one that passed. A meter
+that is missing, exits non-zero or prints no summary is a `warn` naming what could not be measured,
+never a failure: a build without `ebur128` is not a broken film, and the mix is the person's.
 
 It is written after the record, and the order is the meaning: a delivery whose render failed, and one
 whose film disagreed with its arithmetic, writes neither the record nor the report. A report states

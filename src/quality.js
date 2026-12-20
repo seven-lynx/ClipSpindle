@@ -35,6 +35,18 @@
 export const REPORT_EXTENSION = '.report.yaml';
 
 /**
+ * The integrated loudness a delivery aims at, in LUFS, and the tolerance around it.
+ *
+ * One target for every platform, because a target per platform would be an invention: none of them
+ * publishes a number, and a second constant would only look like knowledge. This is the level a
+ * short video's mix is usually made to, and `docs/formats.md` states it in the same words.
+ */
+export const LOUDNESS_TARGET_LUFS = -14;
+
+/** How far from the target a film may measure and still be a `pass`: one unit of loudness either way. */
+export const LOUDNESS_TOLERANCE_LUFS = 1;
+
+/**
  * The three statuses a report and its items may carry, weakest last.
  *
  * Closed, for the reason `TRANSITIONS` is: a word outside this list is a report a reader cannot fold,
@@ -88,7 +100,7 @@ export function item({ id, status, message }) {
  * should not have to walk the list to answer "did anything fail" - and both numbers are read off the
  * same fold that wrote `status`, so the three cannot disagree.
  */
-export function fold(items) {
+export function fold(items, skipped = []) {
   return {
     status: items.some((one) => one.status === 'fail')
       ? 'fail'
@@ -98,6 +110,10 @@ export function fold(items) {
     warnings: items.filter((one) => one.status === 'warn').length,
     failures: items.filter((one) => one.status === 'fail').length,
     items,
+    // A check that could not be made is a fact about the film too, and a report that simply left it
+    // out would read as a check that passed. `null` rather than an empty list because the YAML subset
+    // has no form for one, and a line with nothing to say is not written.
+    skipped: skipped.length === 0 ? null : skipped,
   };
 }
 
@@ -182,18 +198,66 @@ function audioItem({ rendered, loaded }) {
 }
 
 /**
+ * The loudness of a film against the one target, and the sentence that carries all three numbers.
+ *
+ * `warn` outside the tolerance rather than `fail`: a quiet film is still a film, and the mix is the
+ * person's - this build can measure it and cannot own it. A meter that could not answer is a `warn`
+ * naming what could not be measured, for the same reason: a build without `ebur128` is not a reason
+ * to hold a delivery back.
+ */
+function loudnessItem({ loudness }) {
+  if (!Number.isFinite(loudness?.lufs)) {
+    return item({
+      id: 'loudness',
+      status: 'warn',
+      message: `loudness could not be measured - ${loudness?.reason ?? 'nothing measured it'}`,
+    });
+  }
+
+  const drift = Math.abs(loudness.lufs - LOUDNESS_TARGET_LUFS);
+  const target =
+    `${loudness.lufs} LUFS against a target of ${LOUDNESS_TARGET_LUFS} LUFS, ` +
+    `within ${LOUDNESS_TOLERANCE_LUFS}`;
+
+  return item({
+    id: 'loudness',
+    status: drift <= LOUDNESS_TOLERANCE_LUFS ? 'pass' : 'warn',
+    message:
+      drift <= LOUDNESS_TOLERANCE_LUFS
+        ? `the film measures ${target}`
+        : `the film measures ${target}, ${round(drift)} out - a quiet film is one an audience leaves`,
+  });
+}
+
+/** A number as a sentence shows it: one decimal, without a trailing `.0`. */
+function round(value) {
+  return String(Math.round(value * 10) / 10);
+}
+
+/**
  * The report of one delivery: every check this build makes, folded.
  *
  * `rendered` is what `renderProject` answered with - the film's frame, length, audio and captions -
- * and `loaded` is the project `src/export.js` already read, because whether the storyboard stated
- * narration is a fact about the project rather than about the file. Neither is optional: a report
- * made from nothing would be a verdict about a film nobody drew.
+ * `loaded` is the project `src/export.js` already read, because whether the storyboard stated
+ * narration is a fact about the project rather than about the file, and `loudness` is what the meter
+ * measured, `{ lufs, reason }`, or `null` when a caller measured nothing. A film with no audio track
+ * skips the loudness check and the report says why, because a check silently left out reads as one
+ * that passed.
  */
-export function qualityReport({ rendered, loaded }) {
-  return fold([
+export function qualityReport({ rendered, loaded, loudness = null }) {
+  const items = [
     resolutionItem({ rendered }),
     durationItem({ rendered }),
     audioItem({ rendered, loaded }),
-  ]);
+  ];
+  const skipped = [];
+
+  if (tracksOf(rendered.audio).length > 0) {
+    items.push(loudnessItem({ loudness }));
+  } else {
+    skipped.push({ id: 'loudness', message: 'the film carries no audio track' });
+  }
+
+  return fold(items, skipped);
 }
 

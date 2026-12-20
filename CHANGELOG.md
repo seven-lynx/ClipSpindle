@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Write the copy a person pastes — `export` now leaves a second text file
+- **pending** · 2026-12-20 · Measure the sound a platform hears — the report grows a `loudness`
+  item, measured by one extra pass of `ffmpeg -af ebur128 -f null -` over the file that just landed,
+  and folded against one target: `LOUDNESS_TARGET_LUFS` is `-14` and the tolerance is one LUFS
+  either way, both stated in `docs/formats.md`. Inside it the item is a `pass`; outside it is a
+  `warn` whose sentence names the measured value, the target and the distance, because a film mixed
+  under its neighbours is one an audience leaves and the mix is still the person's. The meter is the
+  program that drew the film unless the renderer names a `meter` of its own, beside its `probe`; a
+  meter that is missing, exits non-zero or prints no summary is a `warn` naming what could not be
+  measured, never a failure. A film with no audio track has no loudness to report, so the check is
+  skipped and the report's `skipped` list says why - a check silently left out reads as one that
+  passed. The cli badge the record left stale is repaired in this commit too, and #22 is the ruling
+  it waits on. Proved by `test/quality.test.js`.
+
+- **06f1fe5** · 2026-12-20 · Write the copy a person pastes — `export` now leaves a second text file
   beside the film: `exports/<format>-publish.txt`, written by `src/publish.js`, holding the title
   candidates, the tags, the model label, the platform named and what the delivery breaks there,
   where each asset came from, and the report's lines. The titles are the project's `title` and the
