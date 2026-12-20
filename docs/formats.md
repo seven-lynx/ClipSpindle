@@ -115,6 +115,58 @@ holding the skeleton `init` wrote, a brief with no `## What this is` section, an
 are more than the target can hold at a second each. Each refusal names the change that would fix it,
 and `plan --overwrite` is the route back to a brief and a fresh draft.
 
+## The script
+
+A film whose words already exist as text - a changelog, a release note, a README section - does not
+need a brief that says the same thing a second time. `plan <dir> --script <file.md>` reads a markdown
+script instead of the brief, and writes the same `storyboard.yaml` through the same writer, so a
+project planned either way is the same project afterwards.
+
+A script states its own structure: `#` names the film, `##` opens a scene, and the lines under that
+heading are its fields, written `- key: value`. A scene is where its heading is, so the file's order
+is the cut's order and nothing sorts by title; the heading is the scene's `purpose`, the author's own
+word for what it is there to do. A line that runs on under a value belongs to it, so a sentence a
+person wrapped in the editor is one narration rather than the first half of one.
+
+| Key | What it becomes |
+|---|---|
+| `duration` | `duration_seconds`, a positive number of seconds, at most `300` - five minutes, which is a clip rather than a stream. A scene that states none takes `4` - the shortest scene either template writes - and `plan` names every scene it filled that way. |
+| `visual` | `visual.prompt` on a `generated_video` in `planned`, with the project's `style.visual_direction` after it: the sentence a backend is asked for. A scene that states none is a `placeholder`, which draws its on-screen text and asks for no picture. |
+| `narration` | `narration`, and the `on_screen_text` cut from it the way a brief's beats are. |
+
+```markdown
+# Spring feature launch
+
+## The hook
+
+- duration: 4
+- narration: Meet a clearer way to organize your work.
+- visual: A bright, uncluttered workspace, slow push in.
+
+## Try it today
+
+- narration: Try it today.
+```
+
+`Try it today` states neither a duration nor a picture, so it takes the default length and becomes a
+scene the tool draws rather than asks a backend for. A key outside the three is refused rather than
+dropped - a dropped `naration` is a film with a silent scene and nothing to point at - and the
+refusal names the scene, the line and the key, before a file is written.
+
+A file with no `##` heading at all is refused rather than read as a film of no scenes, and the
+sentence says how many lines it read, so an empty file and one whose headings are a level short are
+told apart. A scene that states neither `narration` nor `visual` is refused naming its heading and
+the line it began on: a scene with nothing to say and nothing to show is a gap the cut would fill
+with silence. A `duration` the row above cannot hold - zero, a negative number, a word, a length past
+the bound it states - is refused the same way, naming the scene, the line and the value it read.
+
+Nothing is generated on the way in: no clock, no hash and no model is in the path, so the same script
+read twice is the same storyboard. The one line a write moves is `revision`, which counts the writings
+of the file rather than the scenes in it. The storyboard records the file it was read from under
+`source` - the path `--script` named, and `script` as the kind - so a second plan can tell a re-read
+of this master from a different one, and `status` says which of the two inputs the scenes in front of
+a person came from.
+
 ## project.yaml
 
 Project-wide settings: what the project is, how it should look, and what a job may spend. Every
@@ -204,6 +256,9 @@ can be replaced without rebuilding the project.
 schema_version: 2
 revision: 2
 title: "Spring feature launch"
+source:
+  file: brief.md
+  kind: brief
 scenes:
   - id: scene-01
     duration_seconds: 5
@@ -237,6 +292,16 @@ writes. A write naming a revision the file has moved past is refused - both numb
 scenes the file holds now in the sentence - so an edit made from a stale reading is a message rather
 than a scene quietly restored. A file stating no `revision` is one written before the key existed: it
 reads as it stands, and the first write the tool makes adds the number.
+
+`source` is what planned the file. `file` is the name the run read - `brief.md` for a brief, the
+`--script` path as it was typed - and `kind` is `brief` or `script`. One project has one master, so a
+`plan` over a storyboard planned from a different file is refused in a sentence naming both files and
+the `--overwrite` that replaces it: a brief overwriting a script's scenes, or the reverse, is a
+decision rather than a re-read, and neither file would say a word about it otherwise. `status` prints
+the pair on the project's own line, so the report says which of the two inputs the scenes in front of
+it came from. A storyboard stating no `source` is one written before the key existed: it reads as the
+brief's, which was the only input the planner had then, and it is refused no differently from any
+storyboard in the way - the absence is never the reason.
 
 `ready` is the one state in a scene that is a person's word rather than a program's, so it carries the
 two numbers that make the word checkable: `visual.approval.digest` is the `sha256` of the file the

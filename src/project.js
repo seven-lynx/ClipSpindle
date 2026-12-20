@@ -192,6 +192,29 @@ export function sceneLabel(scene, index) {
   return typeof scene?.id === 'string' && scene.id !== '' ? scene.id : `scenes[${index}]`;
 }
 
+/**
+ * What planned the storyboard: the file it was read from and which kind of input it was, as the
+ * board states them under `source`.
+ *
+ * `{ file, kind }`, with `file` the name the run read and `kind` either `brief` or `script`, or
+ * `null` for a storyboard that states no source - every one written before the key existed. That
+ * one is shown as the brief's, because `brief.md` was the only input the planner had when it was
+ * written, but it is `null` here rather than a filled-in brief so `plan` can tell a file that never
+ * said who planned it from one that did. A storyboard is never refused for the absence it cannot
+ * help; the file that is in the way is refusal enough.
+ *
+ * Exported because `src/status.js` reports it and `src/planner.js` refuses over it, and one key read
+ * two ways would be two rules.
+ */
+export function plannedSource(storyboard) {
+  const stated = storyboard?.source;
+  if (stated === null || typeof stated !== 'object' || Array.isArray(stated)) return null;
+
+  const file = typeof stated.file === 'string' && stated.file !== '' ? stated.file : null;
+  const kind = typeof stated.kind === 'string' && stated.kind !== '' ? stated.kind : 'brief';
+  return { file, kind };
+}
+
 /** One media reference, resolved against the project directory and marked if it leaves it. */
 function mediaEntry(dir, file, scene, field, reference) {
   const absolute = resolve(dir, reference);

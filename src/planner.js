@@ -6,7 +6,7 @@
 // what the brief already says would add a second place to look when the draft is wrong, and would
 // put a GPU in front of the first thing the tool does.
 //
-// Four decisions hold the module together:
+// Six decisions hold the module together:
 //
 //   the brief is the input    `brief.md`, in the shape `init` writes it: a title and three sections,
 //                             of which `## What this is` is the prose the planner reads. Audience
@@ -22,11 +22,26 @@
 //                             more beats than the target can hold at a second each are refused with
 //                             the two changes that would fix them. A storyboard written over a brief
 //                             nobody filled in would look like a plan.
+//   a script states itself    `plan <dir> --script <file.md>` reads a markdown file instead: `#` names
+//                             the film, `##` opens a scene, and `duration`, `visual` and `narration`
+//                             are the `- key: value` lines under it. It is written through the same
+//                             `draftStoryboard` the brief is, so a project planned either way is the
+//                             same project afterwards. A scene is where its heading is, a key outside
+//                             that set is refused rather than dropped, and a scene with nothing to say
+//                             and nothing to show is refused rather than drawn empty. No clock, hash
+//                             or model is in the path - so the same file read twice is the same
+//                             storyboard, which is what a run nobody is watching needs.
+//   one project, one master  the storyboard records the file that planned it, under `source`, so a
+//                             plan can tell a re-read of its own master from a different one. Only
+//                             the second is refused in a sentence of its own, naming both files and
+//                             `--overwrite`: two inputs writing one storyboard turns a re-read into a
+//                             lost afternoon, and neither file would say a word about it.
 //
 // `docs/formats.md` is the contract the data answers to: every scene this module writes uses a
 // documented `visual.type`, carries `status: planned`, and names no media - a planned scene has not
 // been given a file yet. The brief this module reads is stated under `## The brief`, with the one
-// section that becomes scenes and the three refusals held beside it by `test/formats.test.js`.
+// section that becomes scenes and the three refusals held beside it by `test/formats.test.js`; the
+// script is `## The script`, with the keys below.
 //
 // This module reads no flag and no working directory of its own. The caller names the project
 // directory, the CLI is one caller of it, and a future GUI is a second caller rather than a second
@@ -36,7 +51,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { BRIEF_FILE, DEFAULTS } from './init.js';
-import { STORYBOARD_FILE, readProject } from './project.js';
+import { STORYBOARD_FILE, plannedSource, readProject } from './project.js';
 import { draftStoryboard, sceneId, writeStoryboard } from './storyboard.js';
 import { TEMPLATES } from './templates/index.js';
 
@@ -48,6 +63,31 @@ const SKELETON = 'What the video says, in one or two sentences.';
 
 /** How much of a sentence fits on screen before it stops being something a person reads at a glance. */
 export const SCREEN_TEXT_LIMIT = 48;
+
+/**
+ * The keys a script's scene may state, in the order `docs/formats.md` lists them.
+ *
+ * Closed for the reason the brief's section is fixed: a key this reader does not know is refused
+ * rather than ignored, because a dropped `naration` is a film with a silent scene and nothing to
+ * point at. `test/formats.test.js` holds the doc's table to this list.
+ */
+export const SCRIPT_KEYS = Object.freeze(['duration', 'visual', 'narration']);
+
+/**
+ * The seconds a scene takes when its line states none: the shortest scene either shipped template
+ * writes, so a default can never make a scripted film outlast a template of the same shape.
+ */
+export const SCRIPT_DEFAULT_SECONDS = 4;
+
+/**
+ * The longest a scene may state, in seconds: five minutes.
+ *
+ * A film is a sequence of clips, and a scene that runs longer than this is not one - it is a stream,
+ * and a stream is a different thing to schedule, to caption and to watch. The bound is stated once,
+ * in `docs/formats.md` beside the `duration` key, so the sentence a person reads and the refusal this
+ * module gives cannot say two different numbers.
+ */
+export const SCRIPT_MAX_SECONDS = 300;
 
 /** What a scene is for, by where it sits: the first promises, the last asks, the rest show. */
 const PURPOSES = Object.freeze({
@@ -230,17 +270,20 @@ export function planBrief({ brief, project = null } = {}) {
 
   if (!parsed.sections.has(BRIEF_SECTION)) {
     throw new PlanError(
-      `brief.md has no "## ${BRIEF_SECTION}" section - it is where the planner reads the beats from`,
+      `brief.md has no "## ${BRIEF_SECTION}" section - it is where the planner reads the beats from, ` +
+        'and a script named with --script <file.md> is the other input',
     );
   }
   if (prose === '') {
     throw new PlanError(
-      `brief.md: "## ${BRIEF_SECTION}" holds no words - a scene is a sentence about what happens`,
+      `brief.md: "## ${BRIEF_SECTION}" holds no words - a scene is a sentence about what happens, ` +
+        'or a `##` heading in a script named with --script',
     );
   }
   if (placeholders().includes(prose)) {
     throw new PlanError(
-      `brief.md is still what init wrote - fill in "## ${BRIEF_SECTION}" with the beats the video should show`,
+      `brief.md is still what init wrote - fill in "## ${BRIEF_SECTION}" with the beats the video ` +
+        'should show, or name a script with --script <file.md>',
     );
   }
 
@@ -259,10 +302,210 @@ export function planBrief({ brief, project = null } = {}) {
 
   return draftStoryboard({
     title: typeof project?.title === 'string' && project.title !== '' ? project.title : parsed.title,
+    source: recordedSource(BRIEF_FILE, 'brief'),
     scenes: beats.map((beat, index) =>
       sceneFor({ beat, index, count: beats.length, seconds: seconds[index], direction }),
     ),
   });
+}
+
+/**
+ * A script as the lines it is made of: one line ending, and no empty tail from a final newline.
+ *
+ * The count matters in exactly one place - a file with no `##` heading at all - where it is the fact
+ * that tells an empty file from a file whose headings are one level short. An empty text read zero
+ * lines, and a file of one heading read one, which is what a person sees in their editor.
+ */
+function linesOf(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  return lines;
+}
+
+/**
+ * A script split into its title and its scenes: `#` names the film, `##` opens a scene, and the
+ * `- key: value` lines under a heading are that scene's fields.
+ *
+ * Each field keeps the line it was written on, so a refusal can point at it rather than at the file.
+ * A line that is neither a heading nor a field continues the value above it, so a sentence that
+ * wraps in an editor is one narration rather than the first half of one - the join `beatsOf` makes
+ * for a brief's prose. A field written before the first heading is kept in `loose` rather than
+ * dropped here: refusing it is the reader's decision, and this function holds no sentence of its own.
+ *
+ * @param {string} text the whole of the script
+ * @returns {{title: string | null, scenes: {heading: string, line: number, fields: {key: string, value: string, line: number}[]}[], loose: {key: string, value: string, line: number}[], lines: string[]}}
+ */
+export function splitScript(text) {
+  const lines = linesOf(text);
+  const script = { title: null, scenes: [], loose: [], lines };
+  let scene = null;
+  let entry = null;
+
+  for (const [index, raw] of lines.entries()) {
+    const line = raw.trim();
+    if (line === '') continue;
+
+    const heading = /^(#{1,6})\s+(.+)$/.exec(line);
+    if (heading !== null) {
+      entry = null;
+      if (heading[1] === '#') {
+        if (script.title === null) script.title = heading[2].trim();
+        scene = null;
+        continue;
+      }
+      if (heading[1] === '##') {
+        scene = { heading: heading[2].trim(), line: index + 1, fields: [] };
+        script.scenes.push(scene);
+      }
+      continue;
+    }
+
+    const field = /^[-*]\s+([A-Za-z_][A-Za-z0-9_-]*)\s*:\s*(.*)$/.exec(line);
+    if (field !== null) {
+      entry = { key: field[1], value: field[2].trim(), line: index + 1 };
+      if (scene === null) script.loose.push(entry);
+      else scene.fields.push(entry);
+      continue;
+    }
+
+    if (entry !== null) entry.value = entry.value === '' ? line : `${entry.value} ${line}`;
+  }
+
+  return script;
+}
+
+/** The fields a scene states, by key, or the refusal for a key it says twice. */
+function fieldsOf(scene, label) {
+  const held = new Map();
+
+  for (const entry of scene.fields) {
+    const first = held.get(entry.key);
+    if (first !== undefined) {
+      throw new PlanError(
+        `${label}: "## ${scene.heading}" states ${entry.key} twice (lines ${first.line} and ` +
+          `${entry.line}) - a scene says it once`,
+      );
+    }
+    held.set(entry.key, entry);
+  }
+
+  return held;
+}
+
+/**
+ * One scene of a script: the heading it was written under, the words it states, and the picture.
+ *
+ * A scene that states no `visual` is a `placeholder` - the documented deliberately-empty scene, which
+ * draws its on-screen text and asks no backend for a picture - and a stated one is a
+ * `generated_video` with the project's visual direction after it, exactly as a brief's beat becomes.
+ */
+function scriptScene({ heading, fields, index, seconds, direction }) {
+  const narration = fields.get('narration')?.value ?? '';
+  const visual = fields.get('visual')?.value ?? '';
+
+  const scene = { id: sceneId(index), duration_seconds: seconds, purpose: heading };
+  if (narration !== '') {
+    scene.narration = narration;
+    scene.on_screen_text = screenTextOf(narration);
+  }
+  scene.visual =
+    visual === ''
+      ? { type: 'placeholder', status: 'planned' }
+      : {
+          type: 'generated_video',
+          prompt: direction === null ? visual : `${visual} ${direction}`,
+          status: 'planned',
+        };
+
+  return scene;
+}
+
+/**
+ * The storyboard a script asks for, as data, and the scenes that took the default length.
+ *
+ * `project` is `project.yaml` as `readProject` hands it over, or `null` for a caller that has only a
+ * script. The title is the project's own when it names one and the script's `#` heading otherwise -
+ * the precedence `planBrief` keeps - and a scene is where its `##` heading is, in the order the file
+ * writes them.
+ *
+ * Throws `PlanError` for a script this reader will not read: a key before the first heading, no
+ * heading at all, a key outside `SCRIPT_KEYS`, a key a scene says twice, a scene that states neither
+ * words nor a picture, a duration that is not a positive number of seconds or is longer than
+ * `SCRIPT_MAX_SECONDS`. `TypeError` when it is handed something that is not the text of a script.
+ * Nothing is read from disk and nothing is written: `planProject` decides where the storyboard lands.
+ */
+export function planScript({ script, project = null, file = null } = {}) {
+  if (typeof script !== 'string') throw new TypeError('planScript needs script: the text of a script');
+
+  const label = file === null ? 'the script' : file;
+  const parsed = splitScript(script);
+
+  const loose = parsed.loose[0];
+  if (loose !== undefined) {
+    throw new PlanError(
+      `${label}: line ${loose.line} states ${JSON.stringify(loose.key)} before the first "## " heading - ` +
+        'a key belongs to a scene',
+    );
+  }
+  if (parsed.scenes.length === 0) {
+    const read = parsed.lines.length === 1 ? '1 line' : `${parsed.lines.length} lines`;
+    throw new PlanError(
+      `${label}: no "## " heading in the ${read} it read - a script is a "# " title, and a scene ` +
+        'per "## " heading with the lines under it',
+    );
+  }
+
+  const direction =
+    typeof project?.style?.visual_direction === 'string' ? project.style.visual_direction : null;
+
+  const filled = [];
+  const scenes = parsed.scenes.map((scene, index) => {
+    const fields = fieldsOf(scene, label);
+
+    for (const key of fields.keys()) {
+      if (SCRIPT_KEYS.includes(key)) continue;
+      throw new PlanError(
+        `${label}: "## ${scene.heading}" (line ${fields.get(key).line}) states ` +
+          `${JSON.stringify(key)} - a scene states ${SCRIPT_KEYS.join(', ')}`,
+      );
+    }
+
+    const words = fields.get('narration')?.value ?? '';
+    const picture = fields.get('visual')?.value ?? '';
+    if (words === '' && picture === '') {
+      throw new PlanError(
+        `${label}: "## ${scene.heading}" (line ${scene.line}) states neither narration nor visual - ` +
+          'a scene is words, a picture, or both',
+      );
+    }
+
+    const stated = fields.get('duration');
+    let seconds = SCRIPT_DEFAULT_SECONDS;
+
+    if (stated === undefined) {
+      filled.push(sceneId(index));
+    } else {
+      seconds = Number(stated.value);
+      if (!Number.isFinite(seconds) || seconds <= 0 || seconds > SCRIPT_MAX_SECONDS) {
+        throw new PlanError(
+          `${label}: "## ${scene.heading}" (line ${stated.line}) states duration ` +
+            `${JSON.stringify(stated.value)} - a scene lasts a positive number of seconds, at most ` +
+            `${SCRIPT_MAX_SECONDS}`,
+        );
+      }
+    }
+
+    return scriptScene({ heading: scene.heading, fields, index, seconds, direction });
+  });
+
+  return {
+    storyboard: draftStoryboard({
+      title: typeof project?.title === 'string' && project.title !== '' ? project.title : parsed.title,
+      source: recordedSource(file, 'script'),
+      scenes,
+    }),
+    defaulted: filled,
+  };
 }
 
 /** The brief a project directory holds, or the refusal that says there is none. */
@@ -271,36 +514,81 @@ function readBrief(dir) {
     return readFileSync(join(dir, BRIEF_FILE), 'utf8');
   } catch (error) {
     if (error.code === 'ENOENT') {
-      throw new PlanError(`${dir}: no ${BRIEF_FILE} - init writes one, and a plan is a reading of it`);
+      throw new PlanError(
+        `${dir}: no ${BRIEF_FILE} - init writes one, and a plan is a reading of it or of a script ` +
+          'named with --script',
+      );
     }
     throw new PlanError(`${BRIEF_FILE}: ${error.message}`, error);
   }
 }
 
 /**
- * Plan the project in `dir`: read its brief, write `storyboard.yaml`, and say what was written.
+ * What a plan records under `source`: the file it read, and which kind of input that file was.
+ *
+ * `file` is left out when the caller named none - `planScript` takes text, and a caller that has no
+ * name for the file it read should not be given one - so `kind` alone is a source a reader can still
+ * report and a comparison can still treat as unnamed.
+ */
+function recordedSource(file, kind) {
+  return file === null || file === undefined || file === '' ? { kind } : { file, kind };
+}
+
+/**
+ * Plan the project in `dir`: read its script when a caller names one, its brief otherwise, write
+ * `storyboard.yaml`, and say what was written.
+ *
+ * `script` is the text of the file a caller read, `scriptPath` the name it reads in a report, and a
+ * script scene that states no duration takes `SCRIPT_DEFAULT_SECONDS` - `defaulted` names those
+ * scenes, so the run that filled them can say which ones.
  *
  * A storyboard that is already there is refused unless `overwrite` is true. The file is the thing a
- * person edits, and a plan that quietly replaced it would throw away what makes it theirs.
+ * person edits, and a plan that quietly replaced it would throw away what makes it theirs. One case
+ * gets its own sentence: a storyboard whose `source` names a different file is a different master,
+ * and the refusal names both files and `--overwrite` so the person reading it knows which decision
+ * they are making. A storyboard that states no source - every one written before the key existed -
+ * was planned from the brief, and it is refused the way any storyboard in the way is, never for the
+ * absence it cannot help.
  *
- * Returns `{ dir, path, relative, title, scenes, overwritten }` so a caller prints the run rather
- * than describing it, and `overwritten` tells the truth about what the file was before.
+ * Returns `{ dir, path, relative, title, scenes, overwritten, script, defaulted }` so a caller prints
+ * the run rather than describing it, and `overwritten` tells the truth about what the file was before.
  *
  * Throws `ProjectError` from `readProject` when `dir` is not a usable project, and `PlanError` for a
- * storyboard in the way, a missing brief, or a brief the planner will not read.
+ * storyboard in the way, a missing brief, a brief or a script the planner will not read.
  */
-export function planProject({ dir, overwrite = false } = {}) {
+export function planProject({ dir, overwrite = false, script = null, scriptPath = null } = {}) {
   const loaded = readProject(dir);
   const existing = existsSync(join(loaded.dir, STORYBOARD_FILE));
+  const source = recordedSource(script === null ? BRIEF_FILE : scriptPath, script === null ? 'brief' : 'script');
 
   if (existing && overwrite !== true) {
+    const planned = plannedSource(loaded.storyboard);
+
+    if (planned !== null && planned.file !== null && source.file !== null && planned.file !== source.file) {
+      throw new PlanError(
+        `${STORYBOARD_FILE} was planned from ${JSON.stringify(planned.file)} (${planned.kind}) and this ` +
+          `run reads ${JSON.stringify(source.file)} (${source.kind}) - one project has one master, and ` +
+          'a plan replaces a different one only when told to, with --overwrite',
+      );
+    }
+
     throw new PlanError(
       `${STORYBOARD_FILE} is already there - a plan replaces it only when told to, because the file ` +
         'is the one a person edits',
     );
   }
 
-  const data = planBrief({ brief: readBrief(loaded.dir), project: loaded.project });
+  let data;
+  let defaulted = [];
+
+  if (script === null) {
+    data = planBrief({ brief: readBrief(loaded.dir), project: loaded.project });
+  } else {
+    const planned = planScript({ script, project: loaded.project, file: scriptPath });
+    data = planned.storyboard;
+    defaulted = planned.defaulted;
+  }
+
   const written = writeStoryboard(loaded.dir, data);
 
   return {
@@ -310,6 +598,8 @@ export function planProject({ dir, overwrite = false } = {}) {
     title: data.title ?? null,
     scenes: data.scenes,
     overwritten: existing,
+    script: scriptPath,
+    defaulted,
   };
 }
 

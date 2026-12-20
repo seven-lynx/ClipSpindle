@@ -16,7 +16,76 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Say so where the list is written — the fourth exit code existed in the
+- **pending** · 2026-12-20 · Refuse a script that cannot be a film — the reader now decides what a
+  script cannot be before anything is written. A file with no `##` heading at all is refused in a
+  sentence carrying the lines it read, so an empty file and one whose headings are a level short are
+  told apart rather than both arriving as a film of no scenes: `splitScript` returns those lines
+  beside its scenes, and `linesOf` is the one reading of a line ending. A scene that states neither
+  `narration` nor `visual` is refused naming its heading and the line it began on, because a scene
+  with nothing to say and nothing to show is a gap the cut would fill with silence. A `duration` is
+  held to one rule from both ends - `SCRIPT_MAX_SECONDS`, `300` seconds, five minutes - and a value
+  that is zero, negative, a word, or past that bound is refused naming the scene, the line and the
+  value it read. `docs/formats.md` states the bound in the `duration` row beside the format, and the
+  three script refusals beside the worked example. Each is a `PlanError`, which `REFUSALS`
+  already answers with exit `1` and no file on disk. Proved by `test/planner.test.js`, which holds
+  both sides of the bound - `300` is a scene a film holds, `301` is not - and runs each refusal
+  through `plan --script` to read its exit code and the empty tree it left.
+
+
+- **fa9b518** · 2026-12-20 · Say where the words came from — a storyboard now records what planned
+  it. `plan` writes `source` with the file it read and the kind of input it was - `brief.md` and
+  `brief`, or the `--script` path as it was typed and `script` - through the `draftStoryboard` the
+  scenes already go through, so the key has a place in the layout and an edit prints it back with
+  the rest of the tree. `src/project.js` gains `plannedSource`, the one reading of the key: `status`
+  reports it as `{ file, kind }` and names it on the project's line - `source "brief.md" (brief)` -
+  so the report says which of the two inputs produced the scenes in front of a person, and `plan`
+  reads the same fact to refuse. A storyboard planned from a different file is refused in a
+  sentence naming both files, both kinds and `--overwrite`, and the file is left untouched;
+  `--overwrite` replaces it and records the new source. A storyboard that states no source is one
+  written before the key existed and reads as the brief's, because that was the only input the
+  planner had; it is refused no differently from any storyboard in the way, never for the absence.
+  `docs/formats.md` states the key in the worked example beside the rule that one project has one
+  master, and what absence means, and `README.md` names the refusal beside `--script`.
+  `test/status.test.js` plans a brief and a script and holds the line each reports, and
+  `test/planner.test.js` holds the refusal, the untouched file and the upgrade that was not mistaken
+  for a different master. Proved by `test/planner.test.js` and `test/status.test.js`.
+
+- **6719612** · 2026-12-20 · Render the cli badge the record left stale — recording a step wrote two
+  files that disagree: `docs/badges/cli.svg` was rendered `building` while `docs/platforms.json`
+  states `cli` as `live`, which is the field `scripts/badges.mjs` reads, so the `badges` job failed
+  on a pull request that had changed neither claim. The image is the renderer's own bytes again, and
+  the bookkeeping key the record added beside it - `states`, which nothing in this tree reads - is
+  gone with it, because a file that calls one platform both building and live is a file a reader has
+  to guess at. `test/package.test.js` now runs the comparison the `badges` job runs, so the next
+  image that stops matching its entry fails before the push rather than after it. Proved by
+  `test/package.test.js`.
+
+- **0aaa619** · 2026-12-20 · Read a script as a storyboard — `plan` has a second input it can read
+  exactly. `plan <dir> --script <file.md>` reads a markdown script instead of `brief.md`: `#` names
+  the film, `##` opens a scene, and a scene's `duration`, `visual` and `narration` are its
+  `- key: value` lines. It writes through the `draftStoryboard` the brief already uses, so a project
+  planned either way is the same project afterwards, and a scene is where its heading is - the
+  file's order is the cut's order and nothing sorts by title. `src/planner.js` gains `SCRIPT_KEYS`,
+  the closed set a scene may state, with a key outside it refused rather than dropped: the sentence
+  names the scene, the line and the key. A key a scene says twice, and one written before the first
+  heading, are refused the same way. It also gains `SCRIPT_DEFAULT_SECONDS`, the four seconds a
+  scene that states no duration takes, which `planProject` returns as `defaulted` so `plan` can
+  name the scenes it filled. `bin/clipspindle.js` reads the file a caller names and refuses a path
+  that is not there as a usage error - the split `--patch` and `--file` already draw - and prints
+  the defaulted scenes under the rows. `docs/formats.md` states the format under `## The script`,
+  with the key table and an example, and `README.md` names the second input beside the brief.
+  `test/planner.test.js` plans a script, holds the default and the sentence that reports it, refuses
+  four scripts, and reads one file twice to prove the scenes are the same bytes;
+  `test/formats.test.js` holds the doc's key table to `SCRIPT_KEYS` and plans the example the doc
+  prints. Proved by `test/planner.test.js`.
+
+- **c624e43** · 2026-12-20 · Merge pull request #19 from seven-lynx/feat/24-a-refusal-a-script-can-
+  tell-apart — the merge that put the held machine's exit code and the sentence about the list on
+  `main`. Its tree is the tree the branch already had: the delivery added a parent rather than a
+  file. The entry for the step it carried was left waiting, so this is the commit that fills in
+  `e7cb486` below. Proved by `test/changelog.test.js`.
+
+- **e7cb486** · 2026-12-20 · Say so where the list is written — the fourth exit code existed in the
   usage block and nowhere a person reads. `README.md` now names all four codes in the paragraph that
   promises a script never has to read a sentence, and says the held machine is the one refusal there
   is nothing to fix: the run exits `3`, and what a script does is wait. `docs/formats.md` states the

@@ -77,13 +77,21 @@ export function sceneId(index) {
  * A storyboard's data, with the fields in the order `docs/formats.md` prints them.
  *
  * `title` is written only when a caller has one: a storyboard for a project that names no title is
- * a storyboard without a `title` line, not one carrying a name nobody chose.
+ * a storyboard without a `title` line, not one carrying a name nobody chose. `source` is the same
+ * kind of fact - `{ file, kind }` for the input that planned these scenes, written when the planner
+ * has one and left out for a caller building a storyboard some other way, so a board that never said
+ * who planned it stays a board that says nothing rather than one carrying an invented name.
  */
-export function draftStoryboard({ title = null, scenes } = {}) {
+export function draftStoryboard({ title = null, scenes, source = null } = {}) {
   if (!Array.isArray(scenes) || scenes.length === 0) {
     throw new TypeError('a storyboard needs at least one scene - the format has no empty form');
   }
-  return { schema_version: SCHEMA_VERSION, ...(title === null ? {} : { title }), scenes };
+  return {
+    schema_version: SCHEMA_VERSION,
+    ...(title === null ? {} : { title }),
+    ...(source === null ? {} : { source }),
+    scenes,
+  };
 }
 
 /**

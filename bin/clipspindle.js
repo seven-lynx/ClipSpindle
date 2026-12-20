@@ -53,7 +53,7 @@ import { DEFAULT_JOB, JOB_ID, JobError, readJob, runJob } from '../src/jobs.js';
 import { requestCancel } from '../src/jobs/cancel.js';
 import { LogError, readLog, renderLog } from '../src/logs.js';
 import { OverlayError } from '../src/overlays.js';
-import { PlanError, planProject } from '../src/planner.js';
+import { PlanError, SCRIPT_DEFAULT_SECONDS, planProject } from '../src/planner.js';
 import { ProfileError, SlotHeldError } from '../src/profiles.js';
 import {
   ProjectError,
@@ -80,7 +80,8 @@ const USAGE = `Usage: clipspindle <command> [options]
 Commands:
   init <name>         Create a project: project.yaml, brief.md, the media directories, and a
                       template's storyboard.yaml.
-  plan [dir]          Draft storyboard.yaml from the brief in brief.md.
+  plan [dir]          Draft storyboard.yaml from the brief in brief.md, or from a markdown script
+                      when --script names one.
   validate [dir]      Report what stands between a project and a run.
   status [dir]        Name the project, the setting that won in each layer, and each scene's asset.
   generate [dir]      Fill the scenes a job still owes, recording what produced each asset.
@@ -103,6 +104,10 @@ Every verb that takes [dir] reads the project in this directory when it is left 
 Options:
   --template <name>   init: start from a template rather than a blank project. Templates: ${Object.keys(TEMPLATES).join(', ')}
   --overwrite         plan: replace a storyboard that is already there.
+  --script <file>     plan: read a markdown script instead of the brief - \`#\` names the film,
+                      \`##\` opens a scene, and a scene's \`duration\`, \`visual\` and \`narration\` are
+                      its \`- key: value\` lines. A scene that states no duration takes
+                      ${SCRIPT_DEFAULT_SECONDS}s, and the report says which ones did.
   --job <name>        generate, job, cancel: the run to fill, read or stop. Default: ${DEFAULT_JOB}.
   --max-seconds <n>   generate: refuse a run whose scenes would spend more than this many seconds.
                       Absent: no budget.
@@ -389,6 +394,25 @@ function kitFrom(path) {
 }
 
 /**
+ * The text a `--script` names, read whole.
+ *
+ * A path that is not there is the command line's mistake - a path typed at a prompt - so it is a
+ * `UsageError` naming the flag, the split `patchFrom` draws. Everything the file says is the
+ * planner's to refuse: a script that cannot be a film is a `PlanError` carrying the line it read,
+ * which `REFUSALS` holds, so that run exits 1 rather than 2.
+ */
+function scriptFrom(path) {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new UsageError(`--script names the file a plan is read from - there is no ${show(path)}`);
+    }
+    throw error;
+  }
+}
+
+/**
  * `recordVariant`, with the one refusal the engine leaves to a caller turned into one a person can act
  * on.
  *
@@ -589,9 +613,9 @@ const COMMANDS = {
     },
   },
   plan: {
-    summary: 'Draft storyboard.yaml from the brief in brief.md.',
+    summary: 'Draft storyboard.yaml from the brief in brief.md, or from a script with --script.',
     run(argv) {
-      const { flags, positionals } = parseFlags(argv, [], 'plan', ['json', 'overwrite']);
+      const { flags, positionals } = parseFlags(argv, ['script'], 'plan', ['json', 'overwrite']);
       if (flags.help) {
         process.stdout.write(`${USAGE}\n`);
         return 0;
@@ -600,9 +624,14 @@ const COMMANDS = {
         throw new UsageError('plan takes at most one directory: the project to plan');
       }
 
+      // `--script` is read here rather than in the engine, the split `--patch` and `--file` draw:
+      // the file is the caller's, so a path that is not there is the command line's mistake, and the
+      // engine is handed text like it is handed a brief.
       const planned = planProject({
         dir: positionals[0] ?? process.cwd(),
         overwrite: flags.overwrite === true,
+        script: flags.script === undefined ? null : scriptFrom(flags.script),
+        scriptPath: flags.script ?? null,
       });
 
       if (flags.json) {
@@ -611,8 +640,10 @@ const COMMANDS = {
       }
 
       // The scenes are the report: one line each, in the order they will play, so a person can see
-      // what the brief became before opening the file. The closing line says what to do next in
-      // words that stay true - the storyboard is text, and nothing has been generated yet.
+      // what the input became before opening the file. A scene a script left untimed is named in its
+      // own sentence, because a default nobody was told about is a length the film did not choose.
+      // The closing line says what to do next in words that stay true - the storyboard is text, and
+      // nothing has been generated yet.
       const width = planned.scenes.reduce((widest, scene) => Math.max(widest, scene.id.length), 0);
       const count = planned.scenes.length;
 
@@ -624,6 +655,13 @@ const COMMANDS = {
               `  ${scene.id.padEnd(width)}  ${String(scene.duration_seconds).padStart(2)}s  ` +
               `${scene.visual.type}  ${scene.visual.status}`,
           ),
+          ...(planned.defaulted.length === 0
+            ? []
+            : [
+                '',
+                `${planned.defaulted.join(', ')} took the default ${SCRIPT_DEFAULT_SECONDS}s - ` +
+                  'give each a "duration" line to set its own.',
+              ]),
           '',
           `${planned.relative} is text: edit it before anything is generated.`,
           '',
