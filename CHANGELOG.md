@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Name the program that speaks — a project names the program that says a
+- **pending** · 2026-12-20 · Render the cli badge the record left stale, again — recording a step
+  wrote the same two files into disagreement `6719612` had already repaired: `docs/badges/cli.svg`
+  rendered `building` from a `states` key while `docs/platforms.json` calls `cli` `live`, which is
+  the field `scripts/badges.mjs` folds. The image is the renderer's own bytes again and the
+  bookkeeping key nothing in this tree reads is gone, so the suite passes in the tree this segment
+  builds on. The recurrence is the record's rather than the tree's: nothing tracked here writes that
+  key back. Proved by `test/package.test.js`.
+
+- **e2bd2ac** · 2026-12-20 · Name the program that speaks — a project names the program that says a
   scene's words, in `generation.voice`, beside the one that draws them. `runtime.command` and
   `runtime.args` are read, with `timeout_ms` and `retries` as the numbers that bound a run, and the
   two placeholders are the whole interface: `{text}` is a scene's words and `{output}` the file to
