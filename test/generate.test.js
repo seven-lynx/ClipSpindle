@@ -945,6 +945,31 @@ test("the project reference reaches every task, a shot's own outranks it, and ne
   assert.ok(!Object.hasOwn(bare, 'reference'), 'a project that states nothing hands the six leaves it always handed');
 });
 
+// A look is a property of the film rather than of a scene: the kit states it once, a scene stating
+// no style inherits it whole - name, prefix and grade - and the prompt the record holds is the
+// whole prompt the driver was given, so a re-run off the record is the same shot after the kit moves.
+test("the kit's look reaches the task: prefix in the prompt, style inherited, grade beside them", () => {
+  const look = { style: 'cinematic', style_prefix: 'low light, held close', grade: 'warm_print' };
+  const project = { output: { resolution: '832x480' }, generation: { reference: 'assets/source/robot.png' } };
+
+  const inherits = settingsFor(project, { id: 'scene-01', visual: { type: 'generated_video', prompt: 'a doorway' } }, look);
+  assert.equal(inherits.prompt, 'low light, held close, a doorway', 'the prefix arrives first, in the recorded prompt');
+  assert.equal(inherits.style, 'cinematic', 'a scene stating no style inherits the kit\'s name');
+  assert.equal(inherits.grade, 'warm_print', 'and the grade rides the task beside the leaves');
+  assert.equal(inherits.reference, 'assets/source/robot.png', 'the reference rule is untouched by it');
+
+  const own = settingsFor(project, {
+    id: 'scene-02',
+    visual: { type: 'generated_video', prompt: 'a doorway', shot: { style: 'documentary' } },
+  }, look);
+  assert.equal(own.style, 'documentary', 'a scene that named its own style chose one over the film\'s');
+  assert.equal(own.prompt, 'a doorway', 'and its sentence is handed unprefixed');
+
+  const bare = settingsFor(project, { id: 'scene-03', visual: { type: 'generated_video', prompt: 'a doorway' } }, null);
+  assert.ok(!Object.hasOwn(bare, 'grade'), 'a kit that states no look adds no leaf');
+  assert.deepEqual(Object.keys(bare), ['prompt', 'duration_seconds', 'resolution', 'aspect_ratio', 'fps', 'profile', 'reference']);
+});
+
 test('a leaf a shot does not state is null rather than a default, and a shot that is not a block is no shot', () => {
   const settings = settingsFor(
     { output: { resolution: '832x480' } },

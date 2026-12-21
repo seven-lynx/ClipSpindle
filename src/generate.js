@@ -47,6 +47,7 @@
 // the CLI is one caller of it, and a future GUI is a second caller rather than a second pipeline.
 
 import { BackendError, CancelledError, SCENE_ID, assertBackend } from './backends/index.js';
+import { kitLook } from './brand.js';
 import { SHOT_CAMERAS, SHOT_STYLES } from './formats.js';
 import { STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
 import { updateScene } from './storyboard.js';
@@ -203,13 +204,25 @@ function shotFor(scene) {
  * project that states neither carries no `reference` leaf at all: an ask with no picture attached
  * is the ask it was before references, and a null handed to a driver would read as a picture
  * somebody chose to leave blank.
+ *
+ * `look` is the kit's one look, read from `brands/default.yaml` by the run: a scene that states no
+ * style inherits the kit's name, the prompt of every scene that states no style of its own carries
+ * the kit's prefix - composed here, once, so the prompt the record holds is the whole prompt the
+ * driver was given and a re-run off the record is the same shot - and a stated `grade` rides the
+ * task as the leaf a colour-grading driver reads. A kit that states no look adds no leaf: the film
+ * is the film it was before looks existed, leaf for leaf.
  */
-export function settingsFor(project, scene) {
+export function settingsFor(project, scene, look = null) {
   const output = project?.output ?? {};
   const generation = project?.generation ?? {};
 
+  const shot = shotFor(scene);
+  const own = shot !== null ? word(shot.style) : null;
+  const prefix = own === null ? word(look?.style_prefix) : null;
+  const base = word(scene?.visual?.prompt);
+
   const settings = {
-    prompt: word(scene?.visual?.prompt),
+    prompt: prefix === null || base === null ? base : `${prefix}, ${base}`,
     duration_seconds: count(scene?.duration_seconds),
     resolution: word(output.resolution),
     aspect_ratio: word(output.aspect_ratio),
@@ -217,14 +230,25 @@ export function settingsFor(project, scene) {
     profile: word(generation.profile),
   };
 
-  const shot = shotFor(scene);
-  if (shot !== null) {
+  const grade = word(look?.grade);
+  const stated = word(look?.style);
+
+  if (shot === null) {
     const fallback = word(generation.reference);
-    return shot.reference === null && fallback !== null ? { ...settings, ...shot, reference: fallback } : { ...settings, ...shot };
+    if (fallback === null && prefix === null && grade === null && stated === null) return settings;
+    return {
+      ...settings,
+      ...(stated !== null ? { style: stated } : {}),
+      ...(fallback !== null ? { reference: fallback } : {}),
+      ...(grade !== null ? { grade } : {}),
+    };
   }
 
-  const stated = word(generation.reference);
-  return stated === null ? settings : { ...settings, reference: stated };
+  const leaves = { ...shot };
+  if (leaves.style === null && stated !== null) leaves.style = stated;
+  if (leaves.reference === null) leaves.reference = word(generation.reference);
+
+  return grade === null ? { ...settings, ...leaves } : { ...settings, ...leaves, grade };
 }
 
 /**
@@ -324,7 +348,7 @@ const statedCost = (value) => (typeof value === 'number' && Number.isFinite(valu
  * backend throws, so a machine that cannot run is refused before a scene moves rather than after
  * eleven of them.
  */
-export async function costOf({ backend, project = null, scenes = [] } = {}) {
+export async function costOf({ backend, project = null, scenes = [], look = null } = {}) {
   const made = assertBackend(backend);
   if (!Array.isArray(scenes)) {
     throw new TypeError(`scenes is the list of scenes a run will fill, not ${show(scenes)}`);
@@ -335,7 +359,7 @@ export async function costOf({ backend, project = null, scenes = [] } = {}) {
   let memory = null;
 
   for (const [index, scene] of scenes.entries()) {
-    const stated = await made.estimate({ scene, settings: settingsFor(project, scene) });
+    const stated = await made.estimate({ scene, settings: settingsFor(project, scene, look) });
     ids.push(sceneLabel(scene, index));
 
     const spent = statedCost(stated?.duration_seconds);
@@ -363,12 +387,12 @@ export async function costOf({ backend, project = null, scenes = [] } = {}) {
  * zero would stop every run on a backend that declares nothing. Anything else that is not a whole
  * number is this module's `TypeError`, the way a `scenes` that is not a list is.
  */
-export async function priceRun({ backend, project = null, scenes = [], max_seconds = null } = {}) {
+export async function priceRun({ backend, project = null, scenes = [], max_seconds = null, look = null } = {}) {
   if (max_seconds !== null && (!Number.isInteger(max_seconds) || max_seconds < 0)) {
     throw new TypeError(`max_seconds is a whole number of seconds, or null for no budget, not ${show(max_seconds)}`);
   }
 
-  const cost = await costOf({ backend, project, scenes });
+  const cost = await costOf({ backend, project, scenes, look });
   if (max_seconds !== null && cost.duration_seconds !== null && cost.duration_seconds > max_seconds) {
     throw new BudgetError({ duration_seconds: cost.duration_seconds, max_seconds });
   }
@@ -432,6 +456,12 @@ export async function generateProject({
 
   const { work, skipped } = selectScenes({ storyboard: loaded.storyboard, ids });
   const unloadAfter = loaded.project?.generation?.unload_model_after_job !== false;
+
+  // The kit's one look, read once for the run: a prefix composed into a prompt here is composed
+  // into the record too, so a re-run off the record asks the driver for the whole prompt it was
+  // given rather than for a sentence plus a kit that may have moved since.
+  const look = kitLook({ dir: loaded.dir });
+
   const report = {
     dir: loaded.dir,
     backend: null,
@@ -460,7 +490,7 @@ export async function generateProject({
   // The last question asked before anything moves, and the one that can still be answered with no
   // consequence: `estimate` loads nothing, so a run whose cost cannot be folded - or whose total the
   // budget will not cover - has queued no scene and left nothing to put back.
-  report.cost = await priceRun({ backend: made, project: loaded.project, scenes: work, max_seconds });
+  report.cost = await priceRun({ backend: made, project: loaded.project, scenes: work, max_seconds, look });
   report.budget =
     max_seconds === null
       ? null
@@ -489,7 +519,7 @@ export async function generateProject({
       try {
         const shots = [];
         for (let take = 1; take <= takes; take += 1) {
-          const settings = settingsFor(loaded.project, scene);
+          const settings = settingsFor(loaded.project, scene, look);
           if (takes > 1) settings.take = take;
           shots.push(await made.run({ scene, settings }, { onProgress }));
         }

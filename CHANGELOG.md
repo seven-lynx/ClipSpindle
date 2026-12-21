@@ -16,7 +16,19 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A character holds across shots — `generation.reference` states the
+- **pending** · 2026-12-21 · A film keeps one look — ten shots from one model still read as ten
+  shots without a shared style, so a kit may now state a `look` block and the film wears it: `look`
+  joins `KIT_FIELDS` in `src/brand.js`, stating `style`, `style_prefix` and `grade`, and a name
+  outside the shot styles, a field a look does not hold and a grade that is not a word are each
+  refused naming the file and the field. `settingsFor` composes once at the task, so a scene stating
+  no style inherits the kit's name and carries its prefix in the recorded prompt, the grade rides
+  the task for a color-grading driver, and a re-run off the record asks for the same shot even
+  after the kit moves. `kitLook` reads the default kit, and a project with no kit gets no leaf -
+  the same absence `## Brands` states. Carried by `src/brand.js`, `src/generate.js`,
+  `docs/formats.md`, `test/generate.test.js` and `test/variants.test.js`. Proved by
+  `test/variants.test.js` and `test/formats.test.js`.
+
+- **12d57fe** · 2026-12-21 · A character holds across shots — `generation.reference` states the
   picture once and every generated shot answers to it: `settingsFor` (`src/generate.js`) hands the
   project's reference to any task whose shot names none, a shot that names its own wins whole, and
   a project that states neither carries no `reference` leaf at all; `collectMedia`

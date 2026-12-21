@@ -502,16 +502,18 @@ exits 0, and `DEFAULT_KIT` is the name a caller who names none gets.
 `colors.background`, a card's words are drawn in `colors.text` and in the type `fonts` names, the
 `captions` theme draws the narration in the band it names, and the `end_card` closes the film. A project
 that wrote no kit renders as this build always has - a black drawn scene, white type, the lower third for
-a caption and no card - so a kit changes a value in one place and never the shape of the film. One block
-is drawn by no renderer yet: `logo`, because no section of this doc states the corner it sits in or the
-size it is drawn at.
+a caption and no card - so a kit changes a value in one place and never the shape of the film. Two blocks
+are drawn by no renderer yet: `logo`, because no section of this doc states the corner it sits in or the
+size it is drawn at, and `look`, whose grade is written into every task now and drawn across the frames
+when the look pass arrives.
 
-The blocks are `colors`, `logo`, `fonts`, `end_card` and `captions`, in that order: `KIT_FIELDS` in
-`src/brand.js`, which is the order the writer prints them, with a block this build does not know
-following rather than dropped. A kit that states only some of them sets only those - nothing is filled
-in with a value the file did not state, so a kit that names no accent has no accent, one that names
-no end card ends without one, and one that states no `captions` block draws captions the way this build
-always has.
+The blocks are `colors`, `logo`, `fonts`, `end_card`, `captions` and `look`, in that order:
+`KIT_FIELDS` in `src/brand.js`, which is the order the writer prints them, with a block this build
+does not know following rather than dropped. A kit that states only some of them sets only those -
+nothing is filled in with a value the file did not state, so a kit that names no accent has no
+accent, one that names no end card ends without one, one that states no `captions` block draws
+captions the way this build always has, and one that states no `look` shoots each scene with the
+words the scene itself wrote.
 
 ### The colours
 
@@ -610,6 +612,25 @@ a project that never wrote a theme plans today.
 The box `drawtext` draws is a rectangle. A rounded card is not something a filter can express, so a theme
 states the colour and the margin and this build draws no radius.
 
+### The look
+
+`look` is the film's one style, stated once where every shot answers to it: `style` is a name from
+the `Shot styles` list that a scene stating no style of its own inherits, `style_prefix` is the
+prose every prompt the film shoots carries, and `grade` is one word the frames are cut under -
+recorded on the task beside the other leaves now, and drawn across the picture when the look pass
+arrives. A look belongs to the kit rather than to the scene because ten shots from one model still
+read as ten shots without one: the light changes, the lens changes, the palette drifts, and no
+scene is at fault.
+
+The composition happens at the task, not in the storyboard: the prompt a run records is the whole
+prompt the driver was given - prefix included - so a re-run off the record is the same shot even
+after the kit moves, and a scene that states its own `visual.shot.style` is shot under that look
+alone, unprefixed, because a scene that named its own style chose one over the film's.
+
+A `look` that is not a block, a field a look does not hold, a `style` no shot style list carries, a
+prefix that is not a sentence and a `grade` that is not a bare word are each refused naming the
+file and the field, the way a block of a kit is refused when it is not a block.
+
 ### The file
 
 ```yaml
@@ -634,12 +655,16 @@ captions:
   background:
     color: background
     margin: 0.4
+look:
+  style: cinematic
+  style_prefix: "low light, held close, 35 mm"
+  grade: warm_print
 ```
 
 One kit, with every block a kit of this build holds: three colours by role, a logo and a font the
-project holds, the card it ends on, and the theme its captions are drawn in. Written to
-`brands/default.yaml` by `brand --write default --file`, it is the `default` kit `brand` draws without
-being asked a name.
+project holds, the card it ends on, the theme its captions are drawn in, and the look its shots are
+graded toward. Written to `brands/default.yaml` by `brand --write default --file`, it is the
+`default` kit `brand` draws without being asked a name.
 
 ## Job record
 
@@ -999,6 +1024,13 @@ shooting, from 1. The `output` path already carries the same number (`scene-02.2
 scene two), so the takes land beside one another rather than over one another, and a program that
 names its own files has the number to put in them. A single-shot run writes no `take` leaf and no
 numbered path: one shooting is the task exactly as it was before takes.
+
+A kit that states a `look` composes before the task is written: the prompt a scene that names no
+style of its own is handed is the kit's prefix and the scene's sentence as one, the `style` leaf is
+the kit's name where the scene states none, and `grade` joins the block as the leaf a colour-grading
+driver reads - so the prompt the record holds is the whole prompt the driver was given, prefix
+included, and a re-run off the record is the same shot. A project whose kit states no look hands the
+task it always did.
 
 ### A driver
 
