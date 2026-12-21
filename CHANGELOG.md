@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Write a dotted key quoted so the writer records what
+- **pending** · 2026-12-21 · Record the merge that landed #29's fix and stamp what it left
+  pending — the changelog check went red on `main` after PR #33: the merge commit moved no file,
+  so it carried no entry, and the entry for `b866a74` was still saying `pending` because a hash
+  cannot be written before the commit it names exists. The merge gets its entry now, the pending
+  entry gets its hash, and every commit the check can reach agrees with the history again. No file
+  beyond this one moved. Proved by `test/changelog.test.js`.
+
+- **54a4754** · 2026-12-21 · Merge pull request #33 from
+  seven-lynx/fix/issue-29-quoted-yaml-keys — the merge that put the quoted-key writer on `main`, so
+  `variant --record` can write `visual.prompt` and every dotted field `checkPatch` accepts; the fix
+  itself is `b866a74` and its entry says what moved. No file moved beyond this one. Proved by
+  `test/changelog.test.js`.
+
+- **b866a74** · 2026-12-21 · Write a dotted key quoted so the writer records what
   checkPatch accepts — `docs/formats.md` lists `visual.prompt` as a field a variant may change
   and `checkPatch` agrees, but `fromValue` in `src/yaml.js` refused every key that was not a bare
   word, so `variant --record` passed the field check and then tripped on the write (#29). A key the
