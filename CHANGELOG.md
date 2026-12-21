@@ -16,7 +16,18 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
+- **pending** · 2026-12-21 · A scene states a shot — a prompt is one sentence and a shot is six
+  decisions, and `visual.shot` now carries the four the sentence never held apart: `subject`,
+  `action`, `camera` and `style` reach the settings a backend is handed beside the leaves it already
+  read, and `camera` and `style` are names from the two closed lists `SHOT_CAMERAS` and
+  `SHOT_STYLES` in `src/formats.js`, so a move or a look this build cannot phrase is refused at the
+  read naming the ones there are, before a scene is queued. A scene stating no shot hands the task
+  it always did, leaf for leaf, and `docs/formats.md` carries the lists and the task example the
+  tests hold them against. Carried by `src/formats.js`, `src/generate.js`, `docs/formats.md`,
+  `test/formats.test.js` and `test/generate.test.js`. Proved by `test/generate.test.js` and
+  `test/formats.test.js`.
+
+- **7cf0105** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
   for the merge carried a title the check could not hold against the commit's subject, so `d9c4f3e`
   read as unrecorded with its entry sitting beside it. The agreement this file promises is between a
   hash and a sentence that repeats the subject's own words, and that sentence now says what the

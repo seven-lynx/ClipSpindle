@@ -35,17 +35,19 @@
 //
 // `settingsFor` is the merge a backend records: the scene's own prompt and duration, then the output
 // a project settles for every scene, and - when the scene states one - the shot it is written as.
-// A card is described by six leaves and a shot is not: it also says what it must not contain, how
-// long it runs in seconds and in frames, the seed it is asked for with, and the picture it must
-// stay. Left out, a driver guesses those, and a guessed shot is a lottery rather than a take. The
-// five are added only where a shot is stated, so a scene that states a prompt still hands a backend
-// exactly the object it handed back before. Where an asset's record is *saved* belongs to whoever
-// owns the job record; this module hands the same settings to the backend and to nothing else.
+// A card is described by six leaves and a shot is not: it says what the picture is of, what it does,
+// how the camera moves and what it looks like, then what it must not contain, how long it runs in
+// seconds and in frames, the seed it is asked for with, and the picture it must stay. Left out, a
+// driver guesses those, and a guessed shot is a lottery rather than a take. The nine are added only
+// where a shot is stated, so a scene that states a prompt still hands a backend exactly the object it
+// handed back before. Where an asset's record is *saved* belongs to whoever owns the job record; this
+// module hands the same settings to the backend and to nothing else.
 //
 // This module reads no flag and no `process.argv`. The caller names the directory and the backend;
 // the CLI is one caller of it, and a future GUI is a second caller rather than a second pipeline.
 
 import { BackendError, CancelledError, SCENE_ID, assertBackend } from './backends/index.js';
+import { SHOT_CAMERAS, SHOT_STYLES } from './formats.js';
 import { STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
 import { updateScene } from './storyboard.js';
 
@@ -118,9 +120,28 @@ const seconds = (value) => `${Math.round(value * 1000) / 1000}s`;
  *
  * One fact with two readers: `settingsFor` appends these to the settings a backend records, and the
  * paragraph `docs/formats.md` gives the task names them in this order, so a driver written from the
- * doc reads the block the engine writes.
+ * doc reads the block the engine writes. A prompt is one sentence and a shot is six decisions -
+ * subject, action, camera, style, negative and length - and the first four of them are what a
+ * sentence alone never held: `seed` and `reference` are what make the shot a take and a character
+ * rather than a roll of the dice.
  */
-export const SHOT_LEAVES = Object.freeze(['negative', 'seconds', 'frames', 'seed', 'reference']);
+export const SHOT_LEAVES = Object.freeze([
+  'subject',
+  'action',
+  'camera',
+  'style',
+  'negative',
+  'seconds',
+  'frames',
+  'seed',
+  'reference',
+]);
+
+/** The two shot leaves that are names rather than prose, and the lists that hold them. */
+const SHOT_NAME_LISTS = [
+  ['camera', SHOT_CAMERAS, 'moves'],
+  ['style', SHOT_STYLES, 'styles'],
+];
 
 /**
  * The leaves `visual.shot` states, or `null` where the scene states no shot.
@@ -130,18 +151,41 @@ export const SHOT_LEAVES = Object.freeze(['negative', 'seconds', 'frames', 'seed
  * constraint nobody wrote. A `visual.shot` that is not a block is therefore no shot at all -
  * refusing its shape is `validate`'s sentence against the storyboard, and a second refusal here
  * would be two answers to one field.
+ *
+ * `camera` and `style` are names, so a value outside the closed lists is refused rather than
+ * handed on: a driver written from the doc phrases the names it knows, and a name it has never
+ * heard of buys a shot the writer of the scene did not ask for. The refusal is a `GenerationError`
+ * naming the leaf, the value and the names there are, because it is a scene a person can fix - and
+ * it is raised at the read, so the cost fold that runs before any scene moves stops the whole run
+ * on it.
  */
 function shotFor(scene) {
   const shot = scene?.visual?.shot;
   if (shot === null || typeof shot !== 'object' || Array.isArray(shot)) return null;
 
-  return {
+  const leaves = {
+    subject: word(shot.subject),
+    action: word(shot.action),
+    camera: word(shot.camera),
+    style: word(shot.style),
     negative: word(shot.negative),
     seconds: count(shot.seconds),
     frames: count(shot.frames),
     seed: count(shot.seed),
     reference: word(shot.reference),
   };
+
+  for (const [leaf, names, kind] of SHOT_NAME_LISTS) {
+    const value = leaves[leaf];
+    if (value !== null && !names.includes(value)) {
+      throw new GenerationError(
+        `visual.shot.${leaf} ${show(value)} is not a ${leaf} this build draws - ` +
+          `the ${kind} there are ${names.join(', ')}`,
+      );
+    }
+  }
+
+  return leaves;
 }
 
 /**
@@ -149,7 +193,7 @@ function shotFor(scene) {
  *
  * Built from `project.yaml` and the scene rather than from defaults, so a backend's record is what
  * the project asked for: the scene's prompt and duration, then the output shape and the profile
- * every scene shares, then - where the scene states one - the five leaves of its shot. A setting
+ * every scene shares, then - where the scene states one - the nine leaves of its shot. A setting
  * the project does not state is `null`, which is this engine's spelling of absent - not an invented
  * default a later reader would mistake for a choice.
  */

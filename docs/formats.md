@@ -717,6 +717,44 @@ than guessed at.
 | `graphic` | A logo, a diagram or an overlay the user supplied, usually layered over another scene. |
 | `placeholder` | The deliberately empty scene: it renders its on-screen text and carries no media yet. |
 
+## Camera moves
+
+A shot's `visual.shot.camera` is one of these and nothing else. The list is closed for the reason the
+visual types are: a driver phrases the moves it knows, and a camera it has never been told to ask
+for is answered with a shot nobody asked for - so a scene naming one is refused with the moves there
+are before a run starts, rather than generated as something else. It is written in the order the
+module holds it, so the doc and the refusal name the same eight.
+
+| Move | What the camera does |
+|---|---|
+| `static` | Holds still: the frame the subject moves inside, and the only move a cut cannot get wrong. |
+| `push_in` | Moves toward the subject, slowly: the move that asks the eye to lean in. |
+| `pull_out` | Moves away from the subject: what reveals the room a shot was standing in. |
+| `pan` | Turns sideways from a fixed point: what follows a subject across a corridor. |
+| `tilt` | Turns up or down from a fixed point: what climbs a building or a person. |
+| `handheld` | Holds by a shaking shoulder: motion with a person in it, and the move a small model forgives. |
+| `orbit` | Walks around the subject: the move that costs the most and forgives the least drift. |
+| `aerial` | Looks down from above: the establishing shot, and the one a corridor cannot hold. |
+
+## Shot styles
+
+A shot's `visual.shot.style` is one of these and nothing else, refused the same way and for the same
+reason. A style is the look one shot is graded toward - the look a whole film wears is the kit's
+`look` block rather than a leaf here, so a scene that states none still arrives inside the film's
+one style. It is written in the order the module holds it, so the doc and the refusal name the same
+eight.
+
+| Style | What the picture looks like |
+|---|---|
+| `photoreal` | A camera photographed it and nothing was added: the default claim of a product shot. |
+| `documentary` | A camera happened to be there: available light, slightly wrong framing, kept. |
+| `cinematic` | Wide, lit on purpose, shallow behind the subject: the look an ad borrows from a film. |
+| `film_35mm` | Grain and a color science from before sensors: warmth with texture in it. |
+| `cold_fluorescent` | Tube light in an unloved room: corridors, offices, the blue-green of a night shift. |
+| `overcast` | One vast soft source and no shadows to disagree with: the weather a face reads worst in. |
+| `neon_noir` | Night, wet street, the sign lighting the face it is selling: color as the whole palette. |
+| `claymation` | Shaped by hand and lit one frame at a time: fingerprints kept on purpose. |
+
 ## Transition types
 
 A scene's `transition_in` is one of these and nothing else. The list is closed for the reason the
@@ -883,7 +921,7 @@ For a scene that states only a prompt, `settings` is the six leaves a card is de
 `prompt`, the scene's `duration_seconds`, the `resolution`, `aspect_ratio` and `fps` the project
 settles for every scene, and the `profile` the run is under.
 
-A scene that states a shot adds five leaves, and nothing else in the task changes:
+A scene that states a shot adds nine leaves, and nothing else in the task changes:
 
 ```json
 "settings": {
@@ -893,6 +931,10 @@ A scene that states a shot adds five leaves, and nothing else in the task change
   "aspect_ratio": "16:9",
   "fps": 16,
   "profile": "low-memory",
+  "subject": "a robot, in a corridor",
+  "action": "it turns its head and keeps walking",
+  "camera": "push_in",
+  "style": "cold_fluorescent",
   "negative": "text, watermark, blurred limbs",
   "seconds": 4,
   "frames": 64,
@@ -901,11 +943,14 @@ A scene that states a shot adds five leaves, and nothing else in the task change
 }
 ```
 
-`negative` is what the picture must not contain, `seconds` how long the shot runs, `frames` the same
-length as the window a model counts in, `seed` the seed it is asked for with so a take can be
-repeated, and `reference` the picture the shot must stay, as a project path. The block is the scene's
-`visual.shot`: a scene with no shot is written with none, and a card is one - which is why the six
-leaves remain the whole of what a card asks a backend for.
+`subject` is what the picture is of and `action` is what it does - the two no sentence guarantees
+separately; `camera` is a move from `## Camera moves` and `style` a look from `## Shot styles`, the
+lists a value outside either is refused with; `negative` is what the picture must not contain,
+`seconds` how long the shot runs, `frames` the same length as the window a model counts in, `seed`
+the seed it is asked for with so a take can be repeated, and `reference` the picture the shot must
+stay, as a project path. The block is the scene's `visual.shot`: a scene with no shot is written
+with none, and a card is one - which is why the six leaves remain the whole of what a card asks a
+backend for.
 
 A leaf the scene does not state is `null` rather than an invented default, this engine's spelling of
 absent, so a driver reads `null` as "nobody said" instead of a value somebody chose. A scene that
@@ -924,8 +969,10 @@ line, `{"fraction": 0.5}`, and anything else it prints is its own words - kept, 
 fails. It writes the clip to the `output` path the task names and exits 0; any other exit is the run's
 sentence, `scene-01: the program exited 1 - <the lines it printed>`.
 
-The leaves it reads are the task's own: `prompt` and `negative`, the `seconds` or `frames` the shot
-runs, the `fps` those frames are counted at, the `resolution` or `aspect_ratio` the picture is drawn at,
+The leaves it reads are the task's own: `prompt` and the shot's `subject`, `action`, `camera` and
+`style` - the move from `## Camera moves` and the look from `## Shot styles` it is asked to phrase -
+and `negative`, the `seconds` or `frames` the shot runs, the `fps` those frames are counted at, the
+`resolution` or `aspect_ratio` the picture is drawn at,
 the `seed` it is asked for with, the `reference` it must stay, the `duration_seconds` a scene plays and
 the `profile` the run is under. Every one of them arrives for every scene, so a card and a shot reach
 the same program through one contract.

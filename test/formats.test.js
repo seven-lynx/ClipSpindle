@@ -40,7 +40,7 @@ import {
   writeBrandKit,
 } from '../src/brand.js';
 import { CAPTION_EXTENSION, EXPORT_FORMATS, PROBE_PROGRAM, exportProject } from '../src/export.js';
-import { ASSET_STATES, SCHEMA_VERSION, VISUAL_TYPES } from '../src/formats.js';
+import { ASSET_STATES, SCHEMA_VERSION, SHOT_CAMERAS, SHOT_STYLES, VISUAL_TYPES } from '../src/formats.js';
 import { SHOT_LEAVES, settingsFor } from '../src/generate.js';
 import { BRIEF_FILE } from '../src/init.js';
 import { LOG_EVENTS } from '../src/logs.js';
@@ -276,6 +276,18 @@ test('the doc and the module name the same visual types', () => {
 
 test('the doc and the module name the same asset states', () => {
   assert.deepEqual(tableNames(section('Asset states')), [...ASSET_STATES]);
+});
+
+// A shot is written, not asked for, and the writing is these two lists: every name a scene may put
+// in `visual.shot.camera` or `.style`, in the order the refusal prints them. The doc carries them for
+// the reason the visual types are - a driver phrases the names it knows - and a name the two halves
+// disagree on is a scene refused in one language and drawn in another.
+test('the doc and the module name the same camera moves', () => {
+  assert.deepEqual(tableNames(section('Camera moves')), [...SHOT_CAMERAS]);
+});
+
+test('the doc and the module name the same shot styles', () => {
+  assert.deepEqual(tableNames(section('Shot styles')), [...SHOT_STYLES]);
 });
 
 // A transition is a bare word like a visual type, but held to the module's order rather than to a

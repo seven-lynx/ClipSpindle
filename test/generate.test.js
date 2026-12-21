@@ -23,6 +23,7 @@ import { BACKEND_METHODS, BackendError, CancelledError } from '../src/backends/i
 import { LOCAL_TYPES } from '../src/backends/local.js';
 import { MOCK_TYPES, createMockBackend } from '../src/backends/mock.js';
 import { backendFor } from '../src/backends/select.js';
+import { SHOT_CAMERAS, SHOT_STYLES } from '../src/formats.js';
 import {
   BudgetError,
   GENERATED_TYPES,
@@ -661,7 +662,7 @@ test('a backend is handed the scene and the settings the project asked for', asy
  * a person writes this block into `storyboard.yaml`, and what a driver is handed is what the file
  * said rather than what this suite handed the engine.
  */
-const SHOT = ['      shot:', '        negative: "text, watermark, blurred limbs"', '        seconds: 4', '        frames: 64', '        seed: 2205112432', '        reference: "assets/source/hound.png"'];
+const SHOT = ['      shot:', '        subject: "a robot, in a corridor"', '        action: "it turns its head and keeps walking"', '        camera: "push_in"', '        style: "cold_fluorescent"', '        negative: "text, watermark, blurred limbs"', '        seconds: 4', '        frames: 64', '        seed: 2205112432', '        reference: "assets/source/hound.png"'];
 
 /** A project stating two scenes: one shot through a stated shot, one a card the way it always was. */
 function shotStoryboard(t) {
@@ -725,13 +726,17 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
       aspect_ratio: '16:9',
       fps: 16,
       profile: 'low-memory',
+      subject: 'a robot, in a corridor',
+      action: 'it turns its head and keeps walking',
+      camera: 'push_in',
+      style: 'cold_fluorescent',
       negative: 'text, watermark, blurred limbs',
       seconds: 4,
       frames: 64,
       seed: 2205112432,
       reference: 'assets/source/hound.png',
     },
-    'the six leaves a card is described by, then the five a shot adds',
+    'the six leaves a card is described by, then the nine a shot adds',
   );
   assert.deepEqual(Object.keys(asked).slice(6), [...SHOT_LEAVES], 'and the block is the one the doc states');
 
@@ -768,6 +773,10 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
   assert.deepEqual(
     scene(dir, 'scene-01').visual.shot,
     {
+      subject: 'a robot, in a corridor',
+      action: 'it turns its head and keeps walking',
+      camera: 'push_in',
+      style: 'cold_fluorescent',
       negative: 'text, watermark, blurred limbs',
       seconds: 4,
       frames: 64,
@@ -776,6 +785,42 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
     },
     'and the write a run makes keeps the shot it did not touch',
   );
+});
+
+// A prompt is one sentence and a shot is six decisions, and the two lists of names are what makes
+// the difference between a schema and a suggestion: a camera this build cannot phrase is refused
+// naming the moves there are, the way a visual type outside the list is, and the refusal arrives at
+// the read - before a scene is queued, before a model is asked for anything.
+test('a camera or a style outside the closed list is refused naming the ones there are', () => {
+  const stated = (leaf, value) =>
+    settingsFor({}, { id: 'scene-01', visual: { type: 'generated_video', prompt: 'a doorway', shot: { [leaf]: value } } });
+
+  assert.throws(
+    () => stated('camera', 'slow_zoom'),
+    (error) => {
+      assert.ok(error instanceof GenerationError);
+      assert.match(error.message, /^visual\.shot\.camera "slow_zoom" is not a camera this build draws/);
+      assert.ok(
+        error.message.includes(SHOT_CAMERAS.join(', ')),
+        'the refusal names the moves there are, in the order the module holds them',
+      );
+      return true;
+    },
+  );
+
+  assert.throws(
+    () => stated('style', 'grainy film stuff'),
+    (error) => {
+      assert.ok(error instanceof GenerationError);
+      assert.match(error.message, /^visual\.shot\.style "grainy film stuff" is not a style this build draws/);
+      assert.ok(error.message.includes(SHOT_STYLES.join(', ')), 'and the same for a look nobody wrote');
+      return true;
+    },
+  );
+
+  // A stated name is the only value the leaf keeps: the read neither guesses near it nor edits it.
+  assert.equal(stated('camera', 'push_in').camera, 'push_in');
+  assert.equal(stated('style', 'film_35mm').style, 'film_35mm');
 });
 
 test('a leaf a shot does not state is null rather than a default, and a shot that is not a block is no shot', () => {
@@ -791,6 +836,10 @@ test('a leaf a shot does not state is null rather than a default, and a shot tha
     aspect_ratio: null,
     fps: null,
     profile: null,
+    subject: null,
+    action: null,
+    camera: null,
+    style: null,
     negative: null,
     seconds: 4,
     frames: null,
