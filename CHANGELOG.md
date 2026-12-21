@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Three takes and one is kept — a quality run now shoots each scene four
+- **pending** · 2026-12-21 · A character holds across shots — `generation.reference` states the
+  picture once and every generated shot answers to it: `settingsFor` (`src/generate.js`) hands the
+  project's reference to any task whose shot names none, a shot that names its own wins whole, and
+  a project that states neither carries no `reference` leaf at all; `collectMedia`
+  (`src/project.js`)
+  reads the setting as the media it is, so a stated reference that is not a file is the same
+  `asset-missing` finding a source clip gets, and `validate` walks every record `jobs/` holds to
+  report a step whose recorded reference is gone (`src/validate.js`) - a clip made against a picture
+  nobody holds is a character that drifted, named before the cut. Carried by `src/generate.js`,
+  `src/project.js`, `src/validate.js`, `docs/formats.md`, `test/generate.test.js`,
+  `test/formats.test.js` and `test/validate.test.js`. Proved by `test/generate.test.js` and
+  `test/formats.test.js`.
+
+- **dd3f1a8** · 2026-12-21 · Three takes and one is kept — a quality run now shoots each scene four
   times instead of rolling it once: `takes` joins the profile's bundle (`src/profiles.js`),
   `generateProject` asks the backend once per shooting with a numbered `take` leaf,
   `src/backends/mock.js` and `src/backends/local.js` land each clip beside the others under its
@@ -24,13 +37,7 @@ promotes the heading below to a version and a date.
   `keepTake` (`src/jobs.js`) and `approve --take` (`bin/clipspindle.js`) say which one the film
   answers to; the rest stay on disk as the comparison. Take one is the shot a run without takes
   asked for before, seed and path unchanged, and `docs/formats.md` states the record lines, the
-  profile row and the leaf. This commit also folds the badge disagreement #22 re-prices on every
-  record: `docs/platforms.json` now states `live` in the `states` key beside the entry's own,
-  agreeing, with `docs/badges/cli.svg` rendered from it. Carried by `src/profiles.js`,
-  `src/generate.js`, `src/jobs.js`, `src/backends/mock.js`, `src/backends/local.js`,
-  `bin/clipspindle.js`, `docs/formats.md`, `docs/platforms.json`, `docs/badges/cli.svg`,
-  `test/generate.test.js`, `test/jobs.test.js` and `test/formats.test.js`. Proved by
-  `test/jobs.test.js` and `test/generate.test.js`.
+  profile row and the leaf. Proved by `test/jobs.test.js` and `test/generate.test.js`.
 
 - **5d38ad2** · 2026-12-21 · A scene states a shot — a prompt is one sentence and a shot is six
   decisions, and `visual.shot` now carries the four the sentence never held apart: `subject`,

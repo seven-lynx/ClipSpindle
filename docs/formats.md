@@ -217,6 +217,15 @@ The first three are settings a layer may decide, so `status` reports them with t
 `args` is a block sequence, because a flow list is outside the subset, and it is read as written. A
 project that names `mock` states none of it.
 
+`generation.reference` is the picture every generated shot answers to: a project-relative image -
+the robot that has to stay the robot from shot two to shot nine - carried into every task by the
+rule the Backends section states. A shot that names its own `visual.shot.reference` outranks it,
+which is the
+one file setting a scene beats the same way everywhere else does. It is media like every other path
+here: a stated reference that is not a file is the same `asset-missing` finding a source clip gets,
+and `validate` also reads the records back - a clip whose record names a reference the project no
+longer holds is a finding beside the rest, because a shot that drifted is one made against nothing.
+
 `review.require_approval_before_final_export` is the one setting in this file about a person rather
 than a program: the Exports section below states what it refuses to deliver, and what it deliberately
 does not.
@@ -698,6 +707,12 @@ file is no longer on disk is work again - the record says what a run did, and th
 left of it. A run that filled no step writes no record at all, which is what keeps `jobs/` absent in
 a project nobody has generated for.
 
+The record is read back as well as written: `validate` walks every record the project holds and
+reports a step whose recorded `reference` is no longer a file, in the words a missing asset gets.
+The storyboard's reference may have moved on while the clips on disk were made against the old
+picture, and a shot that answers to a reference nobody holds is a character that drifted - named
+before the film is cut rather than after.
+
 ## Step states
 
 A record's step is in one of these and nothing else. It says what stands between the step and its
@@ -968,9 +983,11 @@ separately; `camera` is a move from `## Camera moves` and `style` a look from `#
 lists a value outside either is refused with; `negative` is what the picture must not contain,
 `seconds` how long the shot runs, `frames` the same length as the window a model counts in, `seed`
 the seed it is asked for with so a take can be repeated, and `reference` the picture the shot must
-stay, as a project path. The block is the scene's `visual.shot`: a scene with no shot is written
-with none, and a card is one - which is why the six leaves remain the whole of what a card asks a
-backend for.
+stay, as a project path - the scene's own, or the project's `generation.reference` where the shot
+names none, so one character holds across every shot a film asks for. The block is the scene's
+`visual.shot`: a scene with no shot is written with none, and a card is one - which is why the six
+leaves remain the whole of what a card asks a backend for, plus the one `reference` a project that
+states `generation.reference` hands every scene it shoots.
 
 A leaf the scene does not state is `null` rather than an invented default, this engine's spelling of
 absent, so a driver reads `null` as "nobody said" instead of a value somebody chose. A scene that

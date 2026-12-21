@@ -282,6 +282,19 @@ test('the doc and the module name the same asset states', () => {
 // in `visual.shot.camera` or `.style`, in the order the refusal prints them. The doc carries them for
 // the reason the visual types are - a driver phrases the names it knows - and a name the two halves
 // disagree on is a scene refused in one language and drawn in another.
+// A shot that names none answers to the film's own picture, and the doc has to say so at every one
+// of the three places the reference is read: the setting, the task, and the record a clip leaves.
+test('the doc states the reference once and where it answers to it', () => {
+  const project = section('project.yaml').replace(/\s+/g, ' ');
+  assert.match(project, /`generation\.reference` is the picture every generated shot answers to/);
+
+  const carry = subsection('Backends', 'What the task carries').replace(/\s+/g, ' ');
+  assert.match(carry, /the project's `generation\.reference` where the shot names none/);
+
+  const record = section(RECORD).replace(/\s+/g, ' ');
+  assert.match(record, /recorded `reference` is no longer a file/);
+});
+
 test('the doc and the module name the same camera moves', () => {
   assert.deepEqual(tableNames(section('Camera moves')), [...SHOT_CAMERAS]);
 });

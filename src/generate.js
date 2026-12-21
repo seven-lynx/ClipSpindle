@@ -196,6 +196,13 @@ function shotFor(scene) {
  * every scene shares, then - where the scene states one - the nine leaves of its shot. A setting
  * the project does not state is `null`, which is this engine's spelling of absent - not an invented
  * default a later reader would mistake for a choice.
+ *
+ * `reference` is the one leaf with a second place a project states it: `generation.reference` is
+ * the picture every generated shot answers to - the robot in shot two is the robot in shot nine -
+ * and a shot that names its own outranks it the way a scene outranks a file everywhere else. A
+ * project that states neither carries no `reference` leaf at all: an ask with no picture attached
+ * is the ask it was before references, and a null handed to a driver would read as a picture
+ * somebody chose to leave blank.
  */
 export function settingsFor(project, scene) {
   const output = project?.output ?? {};
@@ -211,7 +218,13 @@ export function settingsFor(project, scene) {
   };
 
   const shot = shotFor(scene);
-  return shot === null ? settings : { ...settings, ...shot };
+  if (shot !== null) {
+    const fallback = word(generation.reference);
+    return shot.reference === null && fallback !== null ? { ...settings, ...shot, reference: fallback } : { ...settings, ...shot };
+  }
+
+  const stated = word(generation.reference);
+  return stated === null ? settings : { ...settings, reference: stated };
 }
 
 /**

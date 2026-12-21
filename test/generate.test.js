@@ -919,6 +919,32 @@ test('a take count that is not a whole shooting of at least one scene is a calle
   }
 });
 
+// The robot in shot two and the robot in shot nine have to be the same robot, and `generation.reference`
+// is where a film states the picture once: every task carries it, a shot that names its own is
+// overruled by nothing, and a project that states neither hands the task it always did - a reference
+// nobody chose is not a reference somebody left blank.
+test("the project reference reaches every task, a shot's own outranks it, and neither is no leaf", () => {
+  const project = { output: { resolution: '832x480' }, generation: { reference: 'assets/source/robot.png' } };
+
+  const card = settingsFor(project, { id: 'scene-01', visual: { type: 'generated_video', prompt: 'a doorway' } });
+  assert.equal(card.reference, 'assets/source/robot.png', 'a scene that states no shot still answers to the film');
+
+  const shot = settingsFor(project, {
+    id: 'scene-02',
+    visual: { type: 'generated_video', prompt: 'a doorway', shot: { negative: 'text' } },
+  });
+  assert.equal(shot.reference, 'assets/source/robot.png', 'a shot that names none takes the film\'s own');
+
+  const own = settingsFor(project, {
+    id: 'scene-03',
+    visual: { type: 'generated_video', prompt: 'a doorway', shot: { reference: 'assets/source/other.png' } },
+  });
+  assert.equal(own.reference, 'assets/source/other.png', 'and a shot that names one wins whole');
+
+  const bare = settingsFor({ output: { resolution: '832x480' } }, { id: 'scene-01', visual: { prompt: 'a doorway' } });
+  assert.ok(!Object.hasOwn(bare, 'reference'), 'a project that states nothing hands the six leaves it always handed');
+});
+
 test('a leaf a shot does not state is null rather than a default, and a shot that is not a block is no shot', () => {
   const settings = settingsFor(
     { output: { resolution: '832x480' } },
