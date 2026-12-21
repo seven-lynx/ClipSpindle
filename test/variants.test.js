@@ -22,10 +22,12 @@ import {
   DEFAULT_KIT,
   KIT_EXTENSION,
   applyBrand,
+  kitLook,
   listBrandKits,
   readBrandKit,
   writeBrandKit,
 } from '../src/brand.js';
+import { settingsFor } from '../src/generate.js';
 import { initProject } from '../src/init.js';
 import { overlayFrame } from '../src/overlays.js';
 import { planProject } from '../src/planner.js';
@@ -453,4 +455,71 @@ test('both modules refuse what is not a project, and a directory that is not a p
   ]) {
     assert.throws(call, TypeError, 'a directory that is not a path is a caller bug');
   }
+});
+
+// A look is a property of the film rather than of the scene: one kit block reaches every shot the
+// film shoots, a variant's scene wears it without restating it, and a kit that states no look is the
+// absence `generate` reads as "nobody said" rather than a default it invented.
+test("a kit states one look the film wears, and a variant's scene inherits it unprompted", (t) => {
+  const dir = planned(t);
+  writeBrandKit({
+    dir,
+    kit: { look: { style: 'cinematic', style_prefix: 'low light, held close', grade: 'warm_print' } },
+  });
+
+  const look = kitLook({ dir });
+  assert.deepEqual(look, { style: 'cinematic', style_prefix: 'low light, held close', grade: 'warm_print' });
+
+  const { project, storyboard } = readProject(dir);
+  const base = settingsFor(project, storyboard.scenes[0], look);
+  assert.equal(
+    base.prompt,
+    `low light, held close, ${storyboard.scenes[0].visual.prompt}`,
+    'the prompt a run records is the whole prompt the driver was given, prefix included',
+  );
+  assert.equal(base.style, 'cinematic', 'a scene stating no style inherits the kit\'s');
+  assert.equal(base.grade, 'warm_print', 'and the grade rides the task beside it');
+
+  recordVariant({ dir, name: 'alt-hook', patch: { hook: { duration_seconds: 6 } } });
+  const alt = planVariant({ dir, name: 'alt-hook' });
+  const asked = settingsFor(project, alt.storyboard.scenes[0], look);
+  assert.equal(
+    asked.prompt,
+    `low light, held close, ${alt.storyboard.scenes[0].visual.prompt}`,
+    'the variant scene still wears the film look, composed with the sentence the project wrote',
+  );
+  assert.equal(alt.storyboard.scenes[0].duration_seconds, 6, 'and its own patched field is unchanged by it');
+  assert.equal(asked.style, 'cinematic');
+});
+
+test('a project with no kit has no look, which is an absence rather than a fault', (t) => {
+  assert.equal(kitLook({ dir: planned(t) }), null, 'no brands directory, no look, no finding');
+});
+
+test('a look that is not a look is refused naming the file and the field', (t) => {
+  const dir = planned(t);
+
+  assert.throws(() => writeBrandKit({ dir, name: 'wild', kit: { look: 'cinematic' } }), (error) => {
+    assert.ok(error instanceof BrandError);
+    assert.match(error.message, /look is not a block/);
+    return true;
+  });
+
+  assert.throws(
+    () => writeBrandKit({ dir, name: 'wild', kit: { look: { style: 'grainy stuff' } } }),
+    (error) => error instanceof BrandError && /look\.style .* is not a style this build draws/.test(error.message),
+    'a style outside the shot styles is refused with the ones there are',
+  );
+
+  assert.throws(
+    () => writeBrandKit({ dir, name: 'wild', kit: { look: { tint: 'warm' } } }),
+    (error) => error instanceof BrandError && /look\.tint is not a field of a look/.test(error.message),
+    'a field a look does not hold is a refusal, not a swatch nobody draws',
+  );
+
+  assert.throws(
+    () => writeBrandKit({ dir, name: 'wild', kit: { look: { grade: 'very warm indeed' } } }),
+    (error) => error instanceof BrandError && /look\.grade is not a word/.test(error.message),
+    'a grade is one word, because a report has to fit it on one line',
+  );
 });

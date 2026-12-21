@@ -6,7 +6,8 @@
 // nobody runs a test on.
 
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -22,6 +23,7 @@ import {
   JOB_STATES,
   JobError,
   STEP_STATES,
+  keepTake,
   nextSteps,
   openJob,
   readJob,
@@ -472,4 +474,121 @@ test('a cancel request that cannot be written leaves no marker to honour', (t) =
   assert.throws(() => requestCancel({ dir, job: 'generate' }), 'a directory is not a file to write through');
 
   assert.equal(cancelRequested({ dir, job: 'generate' }), false, 'a run that looks for a stop finds none');
+});
+
+/** The same project under the profile that shoots rather than rolls: `quality`, at four takes. */
+function quality(t) {
+  const dir = planned(t);
+  const text = readFileSync(join(dir, 'project.yaml'), 'utf8');
+  writeFileSync(join(dir, 'project.yaml'), text.replace('low-memory', 'quality'));
+  return dir;
+}
+
+// A take is one shooting of one scene under its own seed, and four shootings are the comparison a
+// person keeps one take out of. The record is where the four are named: each take's seed, file,
+// size and the seconds it spent - so a night's work reads back as four lines beside the step, and
+// none of the four is deleted for nobody having watched them yet.
+test('a quality run shoots four takes of each scene, and the record says what each cost', async (t) => {
+  const dir = quality(t);
+
+  const run = await runJob({ dir, backend: createMockBackend({ dir }) });
+  assert.equal(run.profile, 'quality');
+  assert.equal(run.state, 'complete');
+
+  const record = readJob({ dir, job: 'generate' });
+  for (const step of record.steps) {
+    assert.equal(step.state, 'done');
+    assert.deepEqual(step.takes.map((entry) => entry.take), [1, 2, 3, 4], 'four shootings in the record');
+
+    for (const entry of step.takes) {
+      assert.match(
+        entry.path,
+        new RegExp(`^assets/generated/${step.id}\\.${entry.take}\\.mp4$`),
+        'each take lands beside the others, named by its number',
+      );
+      assert.ok(entry.bytes > 0, 'and every one of them landed');
+      assert.ok(Number.isFinite(entry.seconds) && entry.seconds >= 0, 'the seconds it spent are in the line');
+      assert.ok(
+        existsSync(join(dir, 'assets', 'generated', `${step.id}.${entry.take}.mp4`)),
+        'nothing of the four is deleted',
+      );
+    }
+
+    assert.equal(step.path, step.takes[0].path, 'the step names the first take until a person keeps another');
+    assert.equal(step.kept, undefined, 'nobody has chosen, so the record says nothing');
+    assert.equal(step.settings.seed, seedFor('generate', step.id), 'take one is the shot a run without takes asks for');
+    assert.equal(step.takes[1].seed, seedFor('generate', `${step.id}/2`), 'take two is the same hash of job/scene/2');
+  }
+
+  const source = readProject(dir).storyboard.scenes[0].visual.source;
+  assert.equal(source, 'assets/generated/scene-01.1.mp4', 'the storyboard points at the default candidate');
+});
+
+test('the same prompt and take count reproduce the same four clips', async (t) => {
+  const a = quality(t);
+  const b = quality(t);
+
+  await runJob({ dir: a, backend: createMockBackend({ dir: a }) });
+  await runJob({ dir: b, backend: createMockBackend({ dir: b }) });
+
+  const seeds = (dir) => readJob({ dir, job: 'generate' }).steps.map((step) => step.takes.map((entry) => entry.seed));
+  assert.deepEqual(seeds(a), seeds(b), 'the fifth run of them is the same four');
+
+  for (const id of ['scene-01', 'scene-02']) {
+    for (const take of [1, 2, 3, 4]) {
+      const name = join('assets', 'generated', `${id}.${take}.mp4`);
+      assert.deepEqual(readFileSync(join(a, name)), readFileSync(join(b, name)), `${name} is the same clip`);
+    }
+  }
+});
+
+test('keepTake names one shooting: the scene points at it, the record keeps the number, the bytes are approved', async (t) => {
+  const dir = quality(t);
+  await runJob({ dir, backend: createMockBackend({ dir }) });
+
+  const file = join(dir, 'assets', 'generated', 'scene-01.3.mp4');
+  const kept = keepTake({ dir, scene: 'scene-01', take: 3 });
+
+  assert.equal(kept.approval.bytes, statSync(file).size, "the size is the kept take's");
+  assert.equal(
+    kept.approval.digest,
+    `sha256:${createHash('sha256').update(readFileSync(file)).digest('hex')}`,
+    "the digest is of the kept take's bytes",
+  );
+
+  const scene = readProject(dir).storyboard.scenes[0];
+  assert.equal(scene.visual.source, 'assets/generated/scene-01.3.mp4', 'the scene moved to the named file');
+  assert.equal(scene.visual.status, 'ready');
+
+  const step = readJob({ dir, job: 'generate' }).steps.find((entry) => entry.id === 'scene-01');
+  assert.equal(step.kept, 3, 'the record says which one');
+  assert.equal(step.path, 'assets/generated/scene-01.3.mp4', "and names it as the step's asset");
+  assert.equal(step.takes.length, 4, 'the rest stay: a take not kept is the comparison the next prompt reads');
+});
+
+test('keepTake refuses a take the run never wrote, a scene the job never held, and a run that shot one', async (t) => {
+  const dir = quality(t);
+  await runJob({ dir, backend: createMockBackend({ dir }) });
+
+  assert.throws(() => keepTake({ dir, scene: 'scene-01', take: 9 }), (error) => {
+    assert.ok(error instanceof JobError);
+    assert.match(error.message, /has no take 9 - the takes it wrote are 1, 2, 3, 4/);
+    return true;
+  });
+
+  assert.throws(
+    () => keepTake({ dir, scene: 'scene-07', take: 1 }),
+    (error) => error instanceof JobError && /has no step "scene-07"/.test(error.message),
+    'a scene the record holds no step for is named as one',
+  );
+
+  const plain = planned(t);
+  await runJob({ dir: plain, backend: createMockBackend({ dir: plain }) });
+  assert.throws(
+    () => keepTake({ dir: plain, scene: 'scene-01', take: 1 }),
+    (error) => error instanceof JobError && /shot no takes/.test(error.message),
+    'a single shooting has nothing to keep out of',
+  );
+
+  assert.throws(() => keepTake({ dir, scene: 'scene-01', take: 1.5 }), TypeError, 'a half take is a caller bug');
 });
