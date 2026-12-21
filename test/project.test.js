@@ -17,6 +17,7 @@ import {
   PROJECT_FILE,
   ProjectError,
   readProject,
+  renameIntoPlace,
   validateProject,
   writeText,
 } from '../src/project.js';
@@ -622,4 +623,65 @@ test('a write into a directory that is not there fails, and does not make it', (
 
   assert.equal(existsSync(missing), false, 'the tree around a file is not this writer to invent');
   assert.deepEqual(leftovers(dir), [], 'and no temporary was written anywhere it could be read');
+});
+
+// #28: Windows answers EPERM to a rename onto a destination a scanner has momentarily open, and the
+// suite flaked on it twice a run. The hold cannot be forced portably, so the tests write through the
+// seam - an injected `rename` answers, and the waits are counted rather than slept.
+
+test('a rename the system refuses for the moment is retried, and lands', (t) => {
+  const dir = fixture(t);
+  const path = join(dir, 'notes.yaml');
+  const waits = [];
+
+  // The flake's shape: the first answers are EPERM from a held destination, then the hold ends.
+  const held = (code) => Object.assign(new Error(`${code}: operation not permitted, rename`), { code });
+  let calls = 0;
+  renameIntoPlace(path, join(dir, 'notes.yaml'), {
+    rename: () => {
+      calls += 1;
+      if (calls <= 2) throw held('EPERM');
+    },
+    wait: (ms) => waits.push(ms),
+  });
+
+  assert.equal(calls, 3, 'the writer asked again while the refusal read as a moment');
+  assert.deepEqual(waits, [25, 50], 'and the wait between the asks doubled from the short end');
+});
+
+test('a rename refused past the bounded retries throws the refusal it was last given', (t) => {
+  const held = Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' });
+  let calls = 0;
+
+  assert.throws(
+    () =>
+      renameIntoPlace('a.tmp', 'a', {
+        rename: () => {
+          calls += 1;
+          throw held;
+        },
+        wait: () => {},
+      }),
+    (error) => error === held,
+    'a hold that outlasts the retries is a real fault, and the writer says so with its own error',
+  );
+  assert.equal(calls, 6, 'the retries are bounded - six asks in all, not a wait forever');
+});
+
+test('a rename the system refuses outright is not waited on', (t) => {
+  const enotdir = Object.assign(new Error('ENOTDIR: not a directory, rename'), { code: 'ENOTDIR' });
+  let calls = 0;
+
+  assert.throws(
+    () =>
+      renameIntoPlace('a.tmp', 'a', {
+        rename: () => {
+          calls += 1;
+          throw enotdir;
+        },
+        wait: () => t.assert.fail('a refusal that is not a moment must not be waited out'),
+      }),
+    (error) => error === enotdir,
+  );
+  assert.equal(calls, 1, 'the first no is the answer');
 });

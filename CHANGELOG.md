@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Record the merge that landed #29's fix and stamp what it left
+- **pending** · 2026-12-21 · Retry a rename the system refused for a moment — `npm test` flaked on
+  Windows with `EPERM` on the `storyboard.yaml` rename: a destination a scanner has just opened is
+  held for milliseconds, `fs.renameSync` has no replace-with-retry behaviour, and the single
+  `renameSync` in `writeText` took that first refusal as the failure of the write, so the gate went
+  red on commits that touched nothing near the failing suite (#28). The move now goes through
+  `renameIntoPlace`: six tries in all, the wait between them doubling from 25 ms, and only
+  `EPERM`, `EACCES` and `EBUSY` read as a moment - a refusal outside those throws on the first
+  answer, because a rename that truly cannot land is a real bug and waiting would hide it. The
+  retry sits behind an injectable `rename` and `wait`, so the tests force the hold rather than
+  race a real scanner. Proved by `test/project.test.js`, whose new tests cover the refused rename
+  that lands after two refusals, the refusal that outlasts the retries and keeps throwing its own
+  error, and a code outside the held-moment set that is not waited on at all.
+
+- **d0248af** · 2026-12-21 · Record the merge that landed #29's fix and stamp what it left
   pending — the changelog check went red on `main` after PR #33: the merge commit moved no file,
   so it carried no entry, and the entry for `b866a74` was still saying `pending` because a hash
   cannot be written before the commit it names exists. The merge gets its entry now, the pending

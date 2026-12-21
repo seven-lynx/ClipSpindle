@@ -100,6 +100,11 @@ export class ProjectError extends Error {
  * them: the delivery's `.srt` is written here too, and a player, an upload form and a translator read
  * it, none of which is the process that wrote it. A rewrite lands with that mode rather than the one
  * the earlier file carried, since the rename publishes the temporary and not the name it replaced.
+ *
+ * The move itself is `renameIntoPlace`, and it waits out a refusal (#28): on Windows a destination a
+ * scanner has just opened answers EPERM for the moment the hold lasts, and a gate that goes red on a
+ * moment is a gate nobody trusts. The wait is bounded, and so is the patience - a refusal that
+ * outlasts the retries is a real bug and is thrown, not waited out again.
  */
 export function writeText(path, text) {
   if (typeof text !== 'string') {
@@ -119,7 +124,7 @@ export function writeText(path, text) {
       closeSync(handle);
     }
 
-    renameSync(temporary, path);
+    renameIntoPlace(temporary, path);
     published = true;
   } finally {
     if (!published) {
@@ -130,6 +135,44 @@ export function writeText(path, text) {
       }
     }
   }
+}
+
+/** The refusals that mean "held for the moment" rather than "cannot be done". */
+const TRANSIENT_RENAME_CODES = new Set(['EPERM', 'EACCES', 'EBUSY']);
+
+/**
+ * Rename `from` onto `to`, waiting out a refusal that reads as a momentary hold.
+ *
+ * A file on Windows can be renamed only while nothing holds its name open without delete sharing,
+ * and the holder is usually a scanner reading the file the previous write just published - the
+ * window is milliseconds wide. `fs.renameSync` has no replace-with-retry behaviour of its own, so
+ * the retry lives here: `attempts` tries in all, the wait between them doubling from `delayMs`, and
+ * a code outside `TRANSIENT_RENAME_CODES` throws on the first answer because waiting would be the
+ * writer inventing a bug a moment later. The total wait is under a second, which is what the hold
+ * costs; the caller that wants the file renamed gets it, and the caller whose rename truly cannot
+ * land gets the error either way.
+ *
+ * `rename` and `wait` are the seam the tests write through: an EPERM hold cannot be forced
+ * portably, and a suite that slept through real backoff would be a slow suite for one test.
+ */
+export function renameIntoPlace(from, to, { rename = renameSync, wait, attempts = 6, delayMs = 25 } = {}) {
+  let delay = delayMs;
+
+  for (let tried = 1; ; tried += 1) {
+    try {
+      rename(from, to);
+      return;
+    } catch (error) {
+      if (!TRANSIENT_RENAME_CODES.has(error?.code) || tried >= attempts) throw error;
+      (wait ?? defaultWait)(delay);
+      delay *= 2;
+    }
+  }
+}
+
+/** Sleep in milliseconds without a timer, in code that has no await to return to. */
+function defaultWait(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
 /**
