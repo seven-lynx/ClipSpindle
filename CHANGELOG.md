@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Retry a rename the system refused for a moment — `npm test` flaked on
+- **pending** · 2026-12-21 · A refused rename is retried — the record commit for the step: the
+  writer fix landed as `9ff0917` and the fix's own entry sits beside it; what moved here is the
+  show's arithmetic, `docs/platforms.json` counting 32 closed of 42 and the two badges under
+  `docs/badges/` re-rendered from it. Nothing else in this commit is product. Proved by
+  `test/package.test.js`, which holds the images to the file they render from.
+
+- **9ff0917** · 2026-12-21 · Retry a rename the system refused for a moment — `npm test` flaked on
   Windows with `EPERM` on the `storyboard.yaml` rename: a destination a scanner has just opened is
   held for milliseconds, `fs.renameSync` has no replace-with-retry behaviour, and the single
   `renameSync` in `writeText` took that first refusal as the failure of the write, so the gate went
