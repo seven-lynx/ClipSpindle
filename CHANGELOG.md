@@ -16,7 +16,25 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Keep the derived state in the badge cache and the published one in the
+- **pending** · 2026-12-21 · Write a dotted key quoted so the writer records what checkPatch accepts —
+  `docs/formats.md` lists `visual.prompt` as a field a variant may change and `checkPatch` agrees,
+  but `fromValue` in `src/yaml.js` refused every key that was not a bare word, so `variant
+  --record` passed the field check and then tripped on the write (#29). A key the reader would not
+  read bare now leaves in double quotes, the way the doc already says it is written; a quoted head
+  cannot sit after a dash, so a sequence item that opens on one starts its block under the dash
+  instead. An empty key stays refused: no quoting makes the reader read it. The doc's table and
+  `checkPatch` are unchanged, since the promise they hold is the one this fixes. Proved by
+  `test/yaml.test.js`, whose new tests cover the quoted key, the quoted head of a sequence item and
+  the empty refusal, and by `test/variants.test.js`, which records a dotted patch and reads the
+  variant back from the file.
+
+- **5929927** · 2026-12-21 · Merge pull request #30 from seven-lynx/feat/32-a-shot-is-written-not-asked-for —
+  the merge that put the segment on `main`: a shot is written rather than asked for - the character
+  that holds across takes, the one look a film keeps, and the badge agreement beneath them - while
+  `12d57fe` and `3702bef` carry their step entries beside their own subjects. No file moved beyond
+  this one. Proved by `test/changelog.test.js`.
+
+- **68fab2e** · 2026-12-21 · Keep the derived state in the badge cache and the published one in the
   entry — the earlier agreement settled the images and left the check one key short:
   `test/package.test.js` reads `docs/badges/cli.svg` against the entry, the ship check reads
   `docs/platforms.json:states.cli` against what the tree derives, and both hold only with the cache

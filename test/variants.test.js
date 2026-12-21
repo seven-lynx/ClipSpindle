@@ -308,6 +308,22 @@ test('two alternates of one project are recorded in one file, and nothing else m
   assert.equal(text.match(/^variants:$/gm).length, 1, 'one file holds both alternates');
 });
 
+test('a dotted field records, is written quoted, and reads back as the field it is', (t) => {
+  const dir = planned(t);
+  recordVariant({ dir, name: 'alt-visual', patch: { hook: { 'visual.prompt': 'a calmer doorway, dawn' } } });
+
+  const text = readFileSync(join(dir, VARIANTS_FILE), 'utf8');
+  assert.match(text, /"visual\.prompt": "a calmer doorway, dawn"/, 'the dotted key is quoted, not refused');
+
+  const held = readVariants({ dir }).variants['alt-visual'].hook;
+  assert.deepEqual(Object.keys(held), ['visual.prompt']);
+
+  const report = planVariant({ dir, name: 'alt-visual' });
+  assert.equal(report.ok, true);
+  assert.deepEqual(report.changes, [{ scene: 'scene-01', field: 'visual.prompt' }]);
+  assert.equal(report.storyboard.scenes[0].visual.prompt, 'a calmer doorway, dawn');
+});
+
 test('a variant is the storyboard with its alternates applied, scene by scene', (t) => {
   const dir = planned(t);
   recordVariant({
