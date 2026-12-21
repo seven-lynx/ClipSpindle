@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A film keeps one look — ten shots from one model still read as ten
+- **pending** · 2026-12-21 · Agree the badge keys before the images they render — the record verb
+  wrote `states: {cli: building}` back into `docs/platforms.json` and rendered `docs/badges/cli.svg`
+  from it while the entry beside it states `live` - #22's standing disagreement, paid again on this
+  segment's every record. The keys are written to agree on `live` - the entry's own word, which
+  the reader already holds as the published half - and the image is rendered from the entry through
+  `scripts/badges.mjs`, which is what `test/package.test.js` holds the file to. No source, doc or
+  test moved beyond these three. Proved by `test/package.test.js`.
+
+- **3702bef** · 2026-12-21 · A film keeps one look — ten shots from one model still read as ten
   shots without a shared style, so a kit may now state a `look` block and the film wears it: `look`
   joins `KIT_FIELDS` in `src/brand.js`, stating `style`, `style_prefix` and `grade`, and a name
   outside the shot styles, a field a look does not hold and a grade that is not a word are each
