@@ -378,6 +378,12 @@ export async function priceRun({ backend, project = null, scenes = [], max_secon
  * before any scene is queued: the point of knowing a cost is knowing it while the run can still be
  * called off.
  *
+ * `takes` is how many times one scene is shot: the backend is asked once per take, each ask named
+ * by its `take` leaf so the driver writes beside the one before it rather than over it, and the
+ * scene ends ready on its first take - the rest are the comparison a person approves against, and
+ * none of them is deleted. One take is the run as it always was: no leaf is added and no path
+ * moves, so a project under `low-memory` gets the task the task always was, byte for byte.
+ *
  * `max_seconds` is the budget the run was given, or `null` for none. A total over it is refused with
  * `BudgetError` by `priceRun`, at the fold, so the run that could not afford its queue leaves the
  * project as it found it. A run that proceeds reports what the budget did in `budget` -
@@ -387,11 +393,24 @@ export async function priceRun({ backend, project = null, scenes = [], max_secon
  * A scene moves `planned|stale -> queued -> generating -> ready`, or to `failed` with the backend's
  * own reason in the report. Throws `GenerationError` for a project with no storyboard, an id the
  * storyboard does not hold and a backend that is not on this machine, `BudgetError` for a queue over
- * the budget, `TypeError` for a backend that is not one and a budget that is not whole seconds, and
- * `ProjectError` from `readProject` for a directory that is not a project.
+ * the budget, `TypeError` for a backend that is not one, a budget that is not whole seconds and a
+ * take count that is not a whole number of shootings, and `ProjectError` from `readProject` for a
+ * directory that is not a project.
  */
-export async function generateProject({ dir, backend, ids = null, onProgress, onCost, max_seconds = null } = {}) {
+export async function generateProject({
+  dir,
+  backend,
+  ids = null,
+  onProgress,
+  onCost,
+  max_seconds = null,
+  takes = 1,
+} = {}) {
   const made = assertBackend(backend);
+  if (!Number.isInteger(takes) || takes < 1) {
+    throw new TypeError(`takes is a whole number of shootings of a scene, at least 1, not ${show(takes)}`);
+  }
+
   const loaded = readProject(dir);
 
   if (loaded.storyboard === null) {
@@ -455,10 +474,26 @@ export async function generateProject({ dir, backend, ids = null, onProgress, on
       updateScene(loaded.dir, scene.id, { 'visual.status': 'generating' });
 
       try {
-        const asset = await made.run({ scene, settings: settingsFor(loaded.project, scene) }, { onProgress });
+        const shots = [];
+        for (let take = 1; take <= takes; take += 1) {
+          const settings = settingsFor(loaded.project, scene);
+          if (takes > 1) settings.take = take;
+          shots.push(await made.run({ scene, settings }, { onProgress }));
+        }
 
-        updateScene(loaded.dir, scene.id, { 'visual.status': 'ready', 'visual.source': asset.path });
-        report.scenes.push({ id: scene.id, status: 'ready', path: asset.path, bytes: asset.bytes, reason: null });
+        // The scene ends ready on its first take: the rest are the comparison it is kept beside,
+        // each already on disk under its own number, none of them deleted for nobody having
+        // watched it yet. `approve` is the verb that names the one, and it moves the source.
+        const first = shots[0];
+        updateScene(loaded.dir, scene.id, { 'visual.status': 'ready', 'visual.source': first.path });
+        report.scenes.push({
+          id: scene.id,
+          status: 'ready',
+          path: first.path,
+          bytes: first.bytes,
+          reason: null,
+          ...(takes > 1 ? { takes: shots.map((shot, at) => ({ take: at + 1, path: shot.path, bytes: shot.bytes })) } : {}),
+        });
       } catch (error) {
         if (error instanceof CancelledError) {
           // Nothing ran, so nothing failed: the scene and everything behind it go back to the state

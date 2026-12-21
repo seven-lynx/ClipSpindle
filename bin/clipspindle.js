@@ -49,7 +49,7 @@ import {
 } from '../src/export.js';
 import { BudgetError, GenerationError } from '../src/generate.js';
 import { InitError, initProject } from '../src/init.js';
-import { DEFAULT_JOB, JOB_ID, JobError, readJob, runJob } from '../src/jobs.js';
+import { DEFAULT_JOB, JOB_ID, JobError, keepTake, readJob, runJob } from '../src/jobs.js';
 import { requestCancel } from '../src/jobs/cancel.js';
 import { LogError, readLog, renderLog } from '../src/logs.js';
 import { OverlayError } from '../src/overlays.js';
@@ -85,8 +85,9 @@ Commands:
   validate [dir]      Report what stands between a project and a run.
   status [dir]        Name the project, the setting that won in each layer, and each scene's asset.
   generate [dir]      Fill the scenes a job still owes, recording what produced each asset.
-  approve [dir] <scene>
-                      Approve a scene's asset: record the digest and the size of the file it names.
+  approve [dir] <scene> [--take <n>] [--job <name>]
+                      Approve a scene's asset: record the digest and the size of the file it names;
+                      --take keeps that shooting of a run that shot more than one.
   job [dir]           Read a job's record and log: its state, its steps and what it tried.
   cancel [dir]        Ask a running job to stop at its next step.
   assemble [dir]      Build edit/rough-cut.yaml from the scenes that have an asset.
@@ -808,7 +809,7 @@ const COMMANDS = {
   approve: {
     summary: "Approve a scene's asset: the file it names, recorded as the digest and the size it has.",
     run(argv) {
-      const { flags, positionals } = parseFlags(argv, [], 'approve', ['json']);
+      const { flags, positionals } = parseFlags(argv, ['take', 'job'], 'approve', ['json']);
       if (flags.help) {
         process.stdout.write(`${USAGE}\n`);
         return 0;
@@ -825,6 +826,29 @@ const COMMANDS = {
       const scene = second ?? first;
       if (scene === undefined) {
         throw new UsageError('approve takes a scene id: the scene whose asset a person has looked at');
+      }
+
+      // A number on --take is the call on a contact sheet: this take is the one, its file becomes
+      // the scene's source, the record names the number kept, and the approval below is of those
+      // bytes rather than of the first shooting the run defaulted to.
+      if (flags.take !== undefined) {
+        const take = Number(flags.take);
+        if (!Number.isInteger(take) || take < 1) {
+          throw new UsageError(`--take names a shooting by its whole number, such as 2, not ${show(flags.take)}`);
+        }
+
+        const kept = keepTake({ dir: second === undefined ? process.cwd() : first, job: jobName(flags), scene, take });
+
+        if (flags.json) {
+          process.stdout.write(`${JSON.stringify(kept, null, 2)}\n`);
+          return 0;
+        }
+
+        process.stdout.write(
+          `approved: ${kept.scene} take ${kept.take} - ${kept.path} at ${kept.approval.digest}, ` +
+            `${kept.approval.bytes} bytes\n`,
+        );
+        return 0;
       }
 
       // The write records the two numbers itself, so what is left for this verb is the one case it

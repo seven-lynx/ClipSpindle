@@ -108,7 +108,7 @@ const BRANDS = 'Brands';
  * `stepEntry` in `src/jobs.js` names this list itself and drops the ones that say nothing, so the
  * doc's "takes no line when absent" is a claim about that order rather than a shape invented here.
  */
-const STEP_KEYS = ['backend', 'model', 'software', 'path', 'bytes', 'reason', 'settings'];
+const STEP_KEYS = ['backend', 'model', 'software', 'path', 'bytes', 'reason', 'settings', 'takes', 'kept'];
 
 /** The text of one `## ` section, up to the next one. */
 function section(heading) {

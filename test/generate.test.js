@@ -823,6 +823,102 @@ test('a camera or a style outside the closed list is refused naming the ones the
   assert.equal(stated('style', 'film_35mm').style, 'film_35mm');
 });
 
+// A take is one shooting of one scene: the run asks the backend once per shooting, numbers the ask,
+// and lets the scene end on the first one - the rest are the comparison a person keeps a take out
+// of later, written beside it rather than over it. A single-shot run asks once and adds nothing.
+test('a run that shoots takes asks once per shooting, numbered, and ends the scene on the first', async (t) => {
+  const dir = planned(t);
+  const seen = [];
+  const { backend, calls } = staged({
+    run: (task) => {
+      seen.push(task.settings);
+      return {
+        scene: task.scene.id,
+        type: task.scene.visual.type,
+        path: `assets/generated/${task.scene.id}.${task.settings.take}.mp4`,
+        bytes: 10 + seen.length,
+        settings: task.settings,
+      };
+    },
+  });
+
+  const report = await generateProject({ dir, backend, ids: ['scene-01'], takes: 3 });
+
+  assert.deepEqual(seen.map((settings) => settings.take), [1, 2, 3], 'one ask per take, numbered, in order');
+  assert.deepEqual(calls.filter((name) => name === 'run scene-01').length, 3, 'the same scene, asked three times');
+  assert.equal(report.scenes[0].path, 'assets/generated/scene-01.1.mp4', 'the scene ends on its first take');
+  assert.deepEqual(
+    report.scenes[0].takes.map((entry) => [entry.take, entry.path]),
+    [
+      [1, 'assets/generated/scene-01.1.mp4'],
+      [2, 'assets/generated/scene-01.2.mp4'],
+      [3, 'assets/generated/scene-01.3.mp4'],
+    ],
+    'and the report names every shooting beside it',
+  );
+  assert.equal(
+    scene(dir, 'scene-01').visual.source,
+    'assets/generated/scene-01.1.mp4',
+    'the storyboard points at the default candidate, which approve --take may move',
+  );
+});
+
+test('one take is the run as it always was: no leaf, no numbered path, no list', async (t) => {
+  const dir = planned(t);
+  const seen = [];
+  const { backend } = staged({
+    run: (task) => {
+      seen.push(task.settings);
+      return {
+        scene: task.scene.id,
+        type: task.scene.visual.type,
+        path: `assets/generated/${task.scene.id}.mp4`,
+        bytes: 0,
+        settings: task.settings,
+      };
+    },
+  });
+
+  const report = await generateProject({ dir, backend, ids: ['scene-01'] });
+
+  assert.equal(seen.length, 1, 'one scene is one ask');
+  assert.ok(!Object.hasOwn(seen[0], 'take'), 'the task carries no take leaf');
+  assert.equal(report.scenes[0].takes, undefined, 'and the report holds no list');
+});
+
+test('a cancel between takes puts the scene back and keeps what was already shot', async (t) => {
+  const dir = planned(t);
+  const written = [];
+  const { backend } = staged({
+    run: (task) => {
+      if (task.settings.take === 2) throw new CancelledError('cancelled: scene-01 at 50% - nothing was written');
+      written.push(task.settings.take);
+      return {
+        scene: task.scene.id,
+        type: task.scene.visual.type,
+        path: `assets/generated/${task.scene.id}.${task.settings.take}.mp4`,
+        bytes: 4,
+        settings: task.settings,
+      };
+    },
+  });
+
+  const report = await generateProject({ dir, backend, ids: ['scene-01'], takes: 4 });
+
+  assert.equal(report.cancelled, true);
+  assert.deepEqual(written, [1], 'the first shooting landed, the second stopped');
+  assert.equal(scene(dir, 'scene-01').visual.status, 'planned', 'the scene went back where the run found it');
+});
+
+test('a take count that is not a whole shooting of at least one scene is a caller bug', async (t) => {
+  const dir = planned(t);
+  const { backend } = staged({});
+
+  for (const takes of [0, 1.5, 'three', null, Number.NaN]) {
+    await assert.rejects(() => generateProject({ dir, backend, takes }), TypeError);
+  }
+});
+
 test('a leaf a shot does not state is null rather than a default, and a shot that is not a block is no shot', () => {
   const settings = settingsFor(
     { output: { resolution: '832x480' } },

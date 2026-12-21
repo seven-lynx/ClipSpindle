@@ -16,7 +16,23 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A scene states a shot — a prompt is one sentence and a shot is six
+- **pending** · 2026-12-21 · Three takes and one is kept — a quality run now shoots each scene four
+  times instead of rolling it once: `takes` joins the profile's bundle (`src/profiles.js`),
+  `generateProject` asks the backend once per shooting with a numbered `take` leaf,
+  `src/backends/mock.js` and `src/backends/local.js` land each clip beside the others under its
+  number, and the job record's step names every take - seed, file, size, seconds - until
+  `keepTake` (`src/jobs.js`) and `approve --take` (`bin/clipspindle.js`) say which one the film
+  answers to; the rest stay on disk as the comparison. Take one is the shot a run without takes
+  asked for before, seed and path unchanged, and `docs/formats.md` states the record lines, the
+  profile row and the leaf. This commit also folds the badge disagreement #22 re-prices on every
+  record: `docs/platforms.json` now states `live` in the `states` key beside the entry's own,
+  agreeing, with `docs/badges/cli.svg` rendered from it. Carried by `src/profiles.js`,
+  `src/generate.js`, `src/jobs.js`, `src/backends/mock.js`, `src/backends/local.js`,
+  `bin/clipspindle.js`, `docs/formats.md`, `docs/platforms.json`, `docs/badges/cli.svg`,
+  `test/generate.test.js`, `test/jobs.test.js` and `test/formats.test.js`. Proved by
+  `test/jobs.test.js` and `test/generate.test.js`.
+
+- **5d38ad2** · 2026-12-21 · A scene states a shot — a prompt is one sentence and a shot is six
   decisions, and `visual.shot` now carries the four the sentence never held apart: `subject`,
   `action`, `camera` and `style` reach the settings a backend is handed beside the leaves it already
   read, and `camera` and `style` are names from the two closed lists `SHOT_CAMERAS` and

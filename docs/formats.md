@@ -649,11 +649,23 @@ steps:
     backend: mock
     model: mock-video-1
     software: unspecified
-    path: assets/generated/scene-01.mp4
+    path: assets/generated/scene-01.1.mp4
     bytes: 48213
     settings:
       duration_seconds: 5
-      seed: 2205112432
+      seed: 2111853099
+    takes:
+      - take: 1
+        seed: 2111853099
+        path: assets/generated/scene-01.1.mp4
+        bytes: 48213
+        seconds: 344.6
+      - take: 2
+        seed: 4129282650
+        path: assets/generated/scene-01.2.mp4
+        bytes: 47112
+        seconds: 341.2
+    kept: 1
   - id: scene-02
     state: pending
 ```
@@ -671,6 +683,14 @@ step above is two lines. An absent value is therefore absent rather than `null`:
 - `settings` - the block the backend was handed, seed included. The seed is not typed in: it is the
   job's name and the scene's id hashed together, so the same pair asks for the same asset on any
   machine, and a new idea is a new job name rather than a number to remember.
+- `takes` - one line per shooting of the scene, for a run that shot it more than once: the number,
+  the seed the take asked for with (the same hash with `/2` and onward on the id), the file it
+  wrote, the size it landed at and the seconds it spent. A take that was not kept is not deleted:
+  it is the comparison the next prompt is judged against, and the seconds are what a night was
+  spent on.
+- `kept` - the take `approve --take` named, the number whose file the scene's source now points at
+  and whose bytes the approval digests. Absent until a person has chosen; the step names its first
+  take until then, which is the shooting a run defaults to.
 
 A job is named with a bare word, because the name is a file name: `generate` for a run of the whole
 project, and `take-2` for a second attempt that should not overwrite the first. A `done` step whose
@@ -956,6 +976,12 @@ A leaf the scene does not state is `null` rather than an invented default, this 
 absent, so a driver reads `null` as "nobody said" instead of a value somebody chose. A scene that
 states no shot carries no leaf of one at all, so a project written before shots existed produces the
 task it always did, leaf for leaf.
+
+A run that shoots a scene more than once adds one more leaf to the task, `take`: the number of this
+shooting, from 1. The `output` path already carries the same number (`scene-02.2.mp4` is take two of
+scene two), so the takes land beside one another rather than over one another, and a program that
+names its own files has the number to put in them. A single-shot run writes no `take` leaf and no
+numbered path: one shooting is the task exactly as it was before takes.
 
 ### A driver
 
@@ -1269,18 +1295,29 @@ a project that states none is read as, at the value `init` writes.
 
 ### The settings
 
-Each name is a bundle of three settings, and the project wins over two of them:
+Each name is a bundle of four settings, and the project wins over three of them:
 
 | Setting | `low-memory` | `balanced` | `quality` |
 |---|---|---|---|
 | `max_parallel_jobs` | 1 | 1 | 1 |
 | `attempts` | 2 | 3 | 4 |
+| `takes` | 1 | 1 | 4 |
 | `unload_model_after_job` | true | false | false |
 
-A `project.yaml` that states `max_parallel_jobs` or `unload_model_after_job` gets what it states, and
-one that states neither inherits the profile's. `attempts` is not a project setting: a retry is the
-run's promise about a failed step rather than a value a file carries, and a step that was cancelled is
-never retried - a person asking a job to stop gets a stopped job, not one with another attempt to go.
+A `project.yaml` that states `max_parallel_jobs`, `unload_model_after_job` or `takes` gets what it
+states, and one that states neither inherits the profile's. `attempts` is not a project setting: a
+retry is the run's promise about a failed step rather than a value a file carries, and a step that
+was cancelled is never retried - a person asking a job to stop gets a stopped job, not one with
+another attempt to go.
+
+A `takes` is how many times one scene is shot in one run. A small model is a lottery on one
+sentence - the same prompt gives a robot on one seed and a soup on the next - so one shooting is a
+roll rather than a comparison, and `quality` is the profile that shoots: four seeds a scene, filed
+beside one another in the record, for the night a batch runs in. Take one is the shot a run without
+takes would have asked for, seed and all, and the takes after it are the same hash of the scene's
+id with `/2` and onward - so the same prompt and take count reproduce the same clips, on any
+machine and in any morning. The person watching the contact sheet names the kept one with
+`approve --take`, and the rest stay on disk as the comparison the next prompt is judged against.
 
 ### The lock file
 
