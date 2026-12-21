@@ -108,7 +108,7 @@ export function writeStoryboard(dir, data) {
   const { schema_version: version, ...rest } = data ?? {};
   const ordered = {
     ...(version === undefined ? {} : { schema_version: version }),
-    [REVISION_KEY]: bumpedRevision(heldRevision(path)),
+    [REVISION_KEY]: bumpedRevision(heldData(path)),
     ...rest,
   };
 
@@ -116,10 +116,10 @@ export function writeStoryboard(dir, data) {
   return { dir: root, path, relative: STORYBOARD_FILE };
 }
 
-/** The revision the storyboard at `path` states, or `null` when it is not there or will not read. */
-function heldRevision(path) {
+/** The data the storyboard at `path` states, or `null` when it is not there or will not read. */
+function heldData(path) {
   try {
-    return revisionOf(toValue(parse(readFileSync(path, 'utf8'))));
+    return toValue(parse(readFileSync(path, 'utf8')));
   } catch {
     return null;
   }

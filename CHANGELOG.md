@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
+- **pending** · 2026-12-21 · Stamp a replan’s revision one past the writing it replaces — `plan`
+  `--overwrite` handed the number it had just read to `bumpedRevision`, which takes the file’s data
+  and reads `revision` off it, so every replan stamped `revision: 1` and an edit read before it - a
+  page left open, a script that read the board before a replan - was accepted rather than refused.
+  `src/storyboard.js` now hands `writeStoryboard` the data it read, the way `updateScene` already
+  did, and the file `docs/formats.md` describes is the file the tool writes. Proved by
+  `test/planner.test.js`.
+
+- **7cf0105** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
   for the merge carried a title the check could not hold against the commit's subject, so `d9c4f3e`
   read as unrecorded with its entry sitting beside it. The agreement this file promises is between a
   hash and a sentence that repeats the subject's own words, and that sentence now says what the
