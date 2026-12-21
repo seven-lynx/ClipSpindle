@@ -1027,7 +1027,7 @@ numbered path: one shooting is the task exactly as it was before takes.
 
 A kit that states a `look` composes before the task is written: the prompt a scene that names no
 style of its own is handed is the kit's prefix and the scene's sentence as one, the `style` leaf is
-the kit's name where the scene states none, and `grade` joins the block as the leaf a colour-grading
+the kit's name where the scene states none, and `grade` joins the block as the leaf a color-grading
 driver reads - so the prompt the record holds is the whole prompt the driver was given, prefix
 included, and a re-run off the record is the same shot. A project whose kit states no look hands the
 task it always did.

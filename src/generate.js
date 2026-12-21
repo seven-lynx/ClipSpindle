@@ -209,7 +209,7 @@ function shotFor(scene) {
  * style inherits the kit's name, the prompt of every scene that states no style of its own carries
  * the kit's prefix - composed here, once, so the prompt the record holds is the whole prompt the
  * driver was given and a re-run off the record is the same shot - and a stated `grade` rides the
- * task as the leaf a colour-grading driver reads. A kit that states no look adds no leaf: the film
+ * task as the leaf a color-grading driver reads. A kit that states no look adds no leaf: the film
  * is the film it was before looks existed, leaf for leaf.
  */
 export function settingsFor(project, scene, look = null) {

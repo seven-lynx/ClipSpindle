@@ -281,7 +281,7 @@ function checked(relative, kit) {
  * `generate` reads this once per run and hands it to `settingsFor`, so one look reaches every shot
  * the film shoots without every scene restating it: a project that wrote no kit has none - not an
  * empty directory, and not a fault - and a kit that states no `look` block is the same absence
- * written in a file that draws colours.
+ * written in a file that draws colors.
  */
 export function kitLook({ dir } = {}) {
   if (!listBrandKits({ dir }).includes(DEFAULT_KIT)) return null;

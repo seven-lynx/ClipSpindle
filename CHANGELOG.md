@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Agree the badge keys before the images they render — the record verb
+- **pending** · 2026-12-21 · Keep the American spelling in the lines this segment added — the house
+  ruling is `color`, `behavior`, `license`, and step 04 wrote three sentences that did not keep
+  it: a `colour-grading` driver in `docs/formats.md` and `src/generate.js`, and a file that draws
+  `colours` in the `kitLook` comment of `src/brand.js`. The corpus written before the ruling stands
+  until a step converts it, so only these lines move; comments and prose change and no behavior
+  does. Proved by `test/formats.test.js`, which keeps the doc and the module halves of each list
+  agreed.
+
+- **5756005** · 2026-12-21 · Agree the badge keys before the images they render — the record verb
   wrote `states: {cli: building}` back into `docs/platforms.json` and rendered `docs/badges/cli.svg`
   from it while the entry beside it states `live` - #22's standing disagreement, paid again on this
   segment's every record. The keys are written to agree on `live` - the entry's own word, which
