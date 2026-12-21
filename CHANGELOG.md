@@ -16,7 +16,16 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Keep the American spelling in the lines this segment added — the house
+- **pending** · 2026-12-21 · Keep the derived state in the badge cache and the published one in the
+  entry — the earlier agreement settled the images and left the check one key short:
+  `test/package.test.js` reads `docs/badges/cli.svg` against the entry, the ship check reads
+  `docs/platforms.json:states.cli` against what the tree derives, and both hold only with the cache
+  carrying the derived `building` while entry and image stay `live` together. `docs/platforms.json`
+  is written that way; the image, the count and every test are unchanged. #22 stays open - this is
+  the shape that answers both readers until the owner rules which key goes. No source or test
+  moved. Proved by `test/package.test.js`.
+
+- **ef6baa7** · 2026-12-21 · Keep the American spelling in the lines this segment added — the house
   ruling is `color`, `behavior`, `license`, and step 04 wrote three sentences that did not keep
   it: a `colour-grading` driver in `docs/formats.md` and `src/generate.js`, and a file that draws
   `colours` in the `kitLook` comment of `src/brand.js`. The corpus written before the ruling stands
