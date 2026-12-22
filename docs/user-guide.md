@@ -242,8 +242,9 @@ feature-guide sets output aspect_ratio 16:9, resolution 1280x720, and target 60
 (src/templates/index.js:71-96); product-ad keeps the defaults and target 30.
 
 Environment variables: the tool itself reads none. The bundled example driver
-(scripts/comfy_driver.py in docs/formats.md) reads COMFY_URL, COMFY_MODEL, COMFY_CLIP, COMFY_VAE,
-COMFY_STEPS, COMFY_CFG, but those belong to the driver, not to ClipSpindle.
+(scripts/comfy_driver.py in docs/formats.md) reads COMFY_URL, COMFY_TOKEN, COMFY_MODEL, COMFY_CLIP,
+COMFY_VAE, COMFY_STEPS, COMFY_CFG, COMFY_PRICE_PER_HOUR and COMFY_CURRENCY, but those belong to the
+driver, not to ClipSpindle.
 
 Precedence: a command-line flag wins over project.yaml for that one run; a run option wins over the
 project field whole (docs/formats.md project.yaml). The winning value is printed rather than assumed
