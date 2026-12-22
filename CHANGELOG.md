@@ -16,7 +16,12 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A render says what it cost — a job record's step now keeps `seconds`
+- **pending** · 2026-12-21 · Wrap the changelog line the render segment added — the entry for
+  `9583fc2` ran to 102 columns and `test/changelog.test.js` refused it at the gate; the line is
+  wrapped at the house width and the entry's words are unchanged. Proved by
+  `test/changelog.test.js`.
+
+- **ecb7cd3** · 2026-12-21 · A render says what it cost — a job record's step now keeps `seconds`
   (the wall seconds its takes spent), `frames` (the shot's stated frames, else the scene at the
   project rate, one for a still), `steps`, `size` and `refine` beside the `takes` it made and the
   `kept` take; `describeStep` (`src/jobs.js`) turns them into one line a person reads and `job`
@@ -33,8 +38,8 @@ promotes the heading below to a version and a date.
   take. `docs/formats.md` states the four leaves the driver is handed. Proved by
   `test/generate.test.js`.
 
-- **9583fc2** · 2026-12-21 · The quality profile states its knobs — `takes`, `steps`, `size`, `refine`
-  and `interpolation` join `RESOURCE_PROFILES` as five numbers stated per backend
+- **9583fc2** · 2026-12-21 · The quality profile states its knobs — `takes`, `steps`, `size`,
+  `refine` and `interpolation` join `RESOURCE_PROFILES` as five numbers stated per backend
   (`src/profiles.js`), `quality` maximising them (four takes, 50 steps, 704x1280, a refine pass,
   interpolation 2) and `low-memory` keeping its own (one take, 25 steps, 480x848, no refine,
   interpolation 1). `resolveProfile` and `profileFor` resolve the bundle for the project's
