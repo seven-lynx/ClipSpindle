@@ -22,10 +22,10 @@
 //                             nothing: a pack going somewhere this build has never heard of has no
 //                             cap to be held to, and inventing one would be discarding words the
 //                             person may have wanted.
-//   provenance, not a licence this tree records where an asset came from and records no licence or
-//                             author, so the credits say what each file is and which scene uses it.
-//                             A person adds the name their terms ask for; a file that claimed one
-//                             would be the tool inventing a fact about somebody else's work.
+//   what the scene states      a scene may state `visual.author` and `visual.license` beside the
+//                             file it uses, and the credits print them when they are there. A scene
+//                             that states neither keeps the file, its type and the scene and no
+//                             invented attribution is added for somebody else's work.
 //
 // `docs/formats.md` states the file, its sections and which of them are cut, under `## Exports`.
 
@@ -260,11 +260,11 @@ function countScenes(loaded) {
 }
 
 /**
- * One line per asset the film uses: what the file is, and the scene that names it.
+ * One line per asset the film uses: what the file is, the scene that names it, and the `author` and
+ * `license` the scene's visual states for it.
  *
- * Provenance rather than attribution, because this tree records no licence and no author on an asset -
- * so the pack says where each file came from and a person adds the name their terms ask for. A line
- * here claiming an author would be this tool inventing a fact about somebody else's work.
+ * A field the scene does not state prints nothing, because a line claiming an author nobody recorded
+ * would be this tool inventing a fact about somebody else's work.
  */
 function creditLines({ loaded }) {
   const scenes = Array.isArray(loaded?.storyboard?.scenes) ? loaded.storyboard.scenes : [];
@@ -276,9 +276,24 @@ function creditLines({ loaded }) {
     if (typeof source !== 'string' || source === '' || seen.has(source)) continue;
     seen.add(source);
     const type = scene?.visual?.type ?? 'asset';
-    lines.push(`- ${source} - ${String(type).replace(/_/g, ' ')}, ${scene?.id ?? 'a scene'}`);
+    const attribution = attributionOf(scene?.visual);
+    lines.push(
+      `- ${source} - ${String(type).replace(/_/g, ' ')}, ${scene?.id ?? 'a scene'}${attribution}`,
+    );
   }
 
   return lines.length === 0 ? ['- every scene is words, and no file is used'] : lines;
+}
+
+/** The author and license a scene's visual states, or '' when it states neither. */
+function attributionOf(visual) {
+  const parts = [];
+  if (typeof visual?.author === 'string' && visual.author !== '') {
+    parts.push(`author: ${visual.author}`);
+  }
+  if (typeof visual?.license === 'string' && visual.license !== '') {
+    parts.push(`license: ${visual.license}`);
+  }
+  return parts.length === 0 ? '' : `, ${parts.join(', ')}`;
 }
 

@@ -266,6 +266,31 @@ test('a delivery writes the copy a person pastes, beside the film and its record
   assert.doesNotMatch(text, /^Platform: /m, 'and there is no platform block to be wrong about');
 });
 
+// The credits are where an upload form takes attribution: the fields a scene states for its file
+// reach the copy, and a file whose scene states neither is not given a credit nobody wrote.
+test('the credits print the author and license a scene states, and invent none', async (t) => {
+  const dir = cut(t);
+  updateScene(dir, 'scene-01', {
+    'visual.author': 'Mara Voss',
+    'visual.license': 'CC-BY-4.0',
+  });
+
+  const exported = await exportProject({ dir, renderer: program(dir) });
+  const text = copyOf(dir, exported.name);
+
+  assert.match(
+    text,
+    /- assets\/generated\/scene-01\.mp4 - generated video, scene-01, author: Mara Voss, license: CC-BY-4\.0/,
+    'the credits name the author and license the scene states',
+  );
+  assert.match(
+    text,
+    /- assets\/generated\/scene-02\.mp4 - generated video, scene-02(?:\r?\n|$)/,
+    'a clip that states neither prints only the file, type and scene',
+  );
+  assert.doesNotMatch(text, /scene-02.*author/, 'and no author is invented for it');
+});
+
 // A named platform is what a cap comes from: the long title is cut to its sentence, the tag list to
 // its count, and the file says both numbers rather than discarding words quietly.
 test('a named platform cuts the titles and the tags, and the file says how many were lost', async (t) => {
@@ -346,7 +371,7 @@ test('the titles and the tags come from the project, not from a caller', () => {
 });
 
 // The doc is the surface a person reads before pasting, so every section the file holds is stated
-// there, with the two things a person could be surprised by: the tag limit and the missing licence.
+// there, with the two things a person could be surprised by: the tag limit and the attribution.
 test('the doc states the pack, its sections and what is cut', () => {
   const doc = read('docs/formats.md');
   const start = doc.indexOf('### The pack');
@@ -361,7 +386,7 @@ test('the doc states the pack, its sections and what is cut', () => {
     assert.ok(text.includes(`**${heading}`), `the doc names the ${heading} section`);
   }
   assert.ok(text.includes(`at most ${PUBLISH_TAG_LIMIT}`), 'the tag limit is stated');
-  assert.match(text, /records no licence and no author/, 'and the one thing the pack cannot state');
+  assert.match(text, /the `author` and `license` the scene's visual states/, 'and where the credits come from');
   assert.match(text, /nothing in this tree uploads it/, 'and that nothing leaves the machine');
 });
 

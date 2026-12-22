@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · A line names a picture, a move and a take —
+- **pending** · 2026-12-22 · Print the author and license a scene states in the pack credits —
+  `storyboard.yaml` scenes may state `visual.author` and `visual.license` as optional leaves under
+  `visual`, so `SCHEMA_VERSION` stays `2`; the pack's credits line names each beside the file, its
+  type and scene when it is there, and never invents one. `docs/formats.md` states both fields and
+  the pack's credits. Proved by `test/publish.test.js`.
+
+- **6f878a5** · 2026-12-22 · 39-a-script-writes-a-shot: A script writes a shot (#42) —
   a script scene may state `move`, `join` and `cue` beside its visual and narration: `move` reaches
   `visual.shot.camera` and `join` reaches `transition_in`, each refused with its line number and the
   names this build draws before a file is written, and `cue` reaches the scene's `cue` unchanged.

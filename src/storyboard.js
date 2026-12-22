@@ -38,6 +38,8 @@ export const EDITABLE_SCENE_FIELDS = Object.freeze([
   'visual.type',
   'visual.prompt',
   'visual.source',
+  'visual.author',
+  'visual.license',
   'visual.status',
 ]);
 
