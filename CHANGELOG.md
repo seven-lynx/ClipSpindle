@@ -103,7 +103,7 @@ promotes the heading below to a version and a date.
   `test/quality.test.js`, with `test/render.test.js` holding the report to the same no-clock rule as
   the record.
 
-- **pending** · 2026-12-21 · Write a dotted key quoted so the writer records what
+- **b866a74** · 2026-12-21 · Write a dotted key quoted so the writer records what
   checkPatch accepts — `docs/formats.md` lists `visual.prompt` as a field a variant may change
   and `checkPatch` agrees, but `fromValue` in `src/yaml.js` refused every key that was not a bare
   word, so `variant --record` passed the field check and then tripped on the write (#29). A key the
