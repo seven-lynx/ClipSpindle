@@ -330,6 +330,34 @@ that is gone is not approved either. A `ready` line carrying no approval at all 
 because a value a person typed is not a fact about bytes; the next write that sets the scene `ready`
 records the two numbers, and until then a reader is told nobody has said they looked.
 
+### A clip's window
+
+A scene whose visual is a moving clip may state `visual.clip` to choose the window it cuts from and
+how it fills a beat longer than the clip:
+
+```yaml
+    visual:
+      type: generated_video
+      source: "assets/generated/scene-01.mp4"
+      status: ready
+      clip:
+        in_point_seconds: 1.5
+        slow_down: 0.5
+        hold: true
+```
+
+| Key | What it states |
+|---|---|
+| `in_point_seconds` | Where playback starts in the clip, in seconds from the first frame. Default `0`: the clip plays from its beginning. |
+| `slow_down` | The playback rate, a positive number. `1` plays at normal speed, `0.5` plays at half speed (twice as long), and the default is `1`. |
+| `hold` | Whether a clip shorter than the scene holds its last frame (`tpad` cloning the stop frame) rather than ending before the scene does. Default `true`. |
+
+The window belongs to the scene rather than to the file: two scenes naming one clip may cut two
+different in-points and slow-downs from it, and the render graph states each window with its own
+`trim` and `setpts` filters. `hold` is always applied for a moving clip so a short clip fills its
+scene rather than ending the join early; the `trim=duration` that closes the chain keeps the scene
+at exactly the length the cut placed.
+
 ## edit/rough-cut.yaml
 
 The edit decisions, kept apart from the storyboard so that revising one does not mean revising the

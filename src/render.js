@@ -71,7 +71,7 @@ import { dirname, extname, resolve } from 'node:path';
 
 import { DRAWN_TYPES } from './assemble.js';
 import { DEFAULT_KIT, BrandError, applyBrand, listBrandKits, readBrandKit } from './brand.js';
-import { framesOf, sceneFrames, secondsOf, shownSeconds, startFrames } from './formats.js';
+import { CLIP_DEFAULTS, framesOf, sceneFrames, secondsOf, shownSeconds, startFrames } from './formats.js';
 import { OverlayError, fontFile, overlayFrame, planOverlays } from './overlays.js';
 import {
   PROJECT_FILE,
@@ -194,6 +194,29 @@ function statedSeconds(value) {
 function durationOf(scene) {
   const value = statedSeconds(scene?.duration_seconds);
   return value !== null && value > 0 ? value : null;
+}
+
+/**
+ * The window a scene cuts from its clip: where playback starts, how fast it runs and whether the
+ * last frame is held.
+ *
+ * Read from `visual.clip` on the scene rather than from the cut, because the window belongs to the
+ * scene that names the clip - two scenes may name one file and cut two windows from it. Absent or
+ * malformed values fall back to `CLIP_DEFAULTS`; the graph is built from the normalized object below
+ * so a missing block produces the same chain a project with no windows always drew.
+ */
+function clipOf(scene) {
+  const clip = scene?.visual?.clip;
+  if (clip === null || typeof clip !== 'object' || Array.isArray(clip)) return { ...CLIP_DEFAULTS };
+
+  const inPoint = statedSeconds(clip.in_point_seconds);
+  const slowDown = statedSeconds(clip.slow_down);
+
+  return {
+    in_point_seconds: inPoint !== null && inPoint >= 0 ? round(inPoint) : CLIP_DEFAULTS.in_point_seconds,
+    slow_down: slowDown !== null && slowDown > 0 ? slowDown : CLIP_DEFAULTS.slow_down,
+    hold: clip.hold !== false,
+  };
 }
 
 /** Seconds as a timeline places them, so `0.1 + 0.2` is `0.3` and not `0.30000000000000004`. */
@@ -532,6 +555,8 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
       duration_seconds: shownSeconds(frames, fitted.fps),
       transition_in: transition === 'fade' ? 'fade' : 'cut',
       drawn,
+      still: !drawn && imageInput(named),
+      clip: clipOf(scene),
       path: drawn ? null : named,
       absolute: drawn ? null : resolve(loaded.dir, named),
     });
@@ -921,10 +946,32 @@ export function filterText(plan) {
       `pad=${frame.width}:${frame.height}:(ow-iw)/2:(oh-ih)/2`,
       'setsar=1',
       `fps=${frame.fps}`,
-      `trim=duration=${scene.duration_seconds}`,
-      'setpts=PTS-STARTPTS',
-      'format=yuv420p',
     ];
+
+    // A moving clip is cut from its window rather than played from its first frame: trim selects the
+    // in-point, a slow-down states its rate in `setpts`, `tpad` clones the last frame when the clip
+    // is shorter than its beat, and the final trim closes the output at the scene's own length. A
+    // still or a drawn scene is already its scene's length, so it keeps the shorter chain.
+    if (!scene.drawn && !scene.still) {
+      const clip = scene.clip ?? CLIP_DEFAULTS;
+      chain.push(
+        clip.in_point_seconds > 0
+          ? `trim=start=${clip.in_point_seconds}:duration=${scene.duration_seconds}`
+          : `trim=duration=${scene.duration_seconds}`,
+      );
+      chain.push(
+        clip.slow_down === 1
+          ? 'setpts=PTS-STARTPTS'
+          : `setpts=(PTS-STARTPTS)/${clip.slow_down}`,
+      );
+      if (clip.hold) chain.push(`tpad=stop_mode=clone:stop_duration=${scene.duration_seconds}`);
+      if (clip.in_point_seconds > 0 || clip.slow_down !== 1 || clip.hold) {
+        chain.push(`trim=duration=${scene.duration_seconds}`);
+      }
+    } else {
+      chain.push(`trim=duration=${scene.duration_seconds}`, 'setpts=PTS-STARTPTS');
+    }
+    chain.push('format=yuv420p');
 
     const card = cards.get(scene.id);
     if (card !== undefined) chain.push(...drawtexts(card, { color: layerColor(plan, card), font }));

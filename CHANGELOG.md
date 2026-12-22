@@ -16,11 +16,22 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A beat is told in several shots — `product-ad` now seeds twelve
+- **pending** · 2026-12-21 · A clip has a window — a scene may state `visual.clip` with
+  `in_point_seconds`, `slow_down` and `hold`, and the render graph cuts that window with `trim`,
+  stretches it at the stated playback rate with `setpts`, and holds the last frame with `tpad`
+  when the clip is shorter than its beat rather than ending early. Two scenes naming one clip
+  produce two different windows in the argv. `docs/formats.md` states the three keys and the
+  slow-down rate. Proved by `test/render.test.js`.
+
+- **a4ca31e** · 2026-12-21 · A beat is told in several shots — `product-ad` now seeds twelve
   shot-length scenes and `feature-guide` fourteen, each with its own purpose and every word marked
   `TODO:`, while both durations still add up to their stated length exactly; `repo-tour` and
   `repo-short` keep their repository beats. `docs/formats.md` describes the shot beats. Proved by
   `test/templates.test.js`.
+
+- **f6ee8bb** · 2026-12-21 · Merge pull request #36 from seven-lynx/feat/34-a-night-of-shots — the
+  merge that put the night-of-shots segment on `main`, with `b4c397e` and `217a469` in its branch.
+  Proved by `test/changelog.test.js`.
 
 - **217a469** · 2026-12-21 · The morning report — `job` prints each scene as takes made, the kept
   take and the refused takes with its seconds, and closes with the total seconds spent and the
