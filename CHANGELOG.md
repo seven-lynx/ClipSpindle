@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · The cost is printed before the night — `costOf` and `priceRun`
+- **pending** · 2026-12-21 · A render says what it cost — a job record's step now keeps `seconds`
+  (the wall seconds its takes spent), `frames` (the shot's stated frames, else the scene at the
+  project rate, one for a still), `steps`, `size` and `refine` beside the `takes` it made and the
+  `kept` take; `describeStep` (`src/jobs.js`) turns them into one line a person reads and `job`
+  prints it under the step rather than the block. `docs/formats.md` states the record's new leaves
+  and how two profiles compare leaf by leaf. Proved by `test/jobs.test.js` (and the job line by
+  `test/cli.test.js`).
+
+- **39b8127** · 2026-12-21 · The cost is printed before the night — `costOf` and `priceRun`
   (`src/generate.js`) take the run's `takes` and fold each scene's estimate that many times, the
   answer states the count, and `generateProject`, `runJob` and the printed cost line carry it, so a
   `quality` queue is priced at its four shootings and a budget below them refuses before the first

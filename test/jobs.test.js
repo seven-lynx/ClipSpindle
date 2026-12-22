@@ -23,6 +23,7 @@ import {
   JOB_STATES,
   JobError,
   STEP_STATES,
+  describeStep,
   keepTake,
   nextSteps,
   openJob,
@@ -591,4 +592,84 @@ test('keepTake refuses a take the run never wrote, a scene the job never held, a
   );
 
   assert.throws(() => keepTake({ dir, scene: 'scene-01', take: 1.5 }), TypeError, 'a half take is a caller bug');
+});
+
+// What a render spent and what it bought is a per-step record: seconds, the frames that came out,
+// and the profile's steps, size and refine - so tomorrow's decision reads a measurement rather
+// than a memory of one.
+test('the record states what a render cost: seconds, frames, steps, size and refine', async (t) => {
+  const dir = planned(t);
+  const { project } = readProject(dir);
+  await runJob({ dir, backend: createMockBackend({ dir }) });
+
+  const record = readJob({ dir, job: 'generate' });
+  const { storyboard } = readProject(dir);
+  for (const step of record.steps) {
+    const scene = storyboard.scenes.find((each) => each.id === step.id);
+    assert.equal(typeof step.seconds, 'number', 'seconds spent is a measurement');
+    assert.ok(step.seconds >= 0);
+    assert.equal(
+      step.frames,
+      Math.round(scene.duration_seconds * project.output.fps),
+      'frames are the scene at the project rate',
+    );
+    assert.equal(step.steps, 25, 'low-memory states its 25 steps');
+    assert.equal(step.size, '480x848', 'and its frame size');
+    assert.equal(step.refine, false, 'and that no refine pass ran');
+    assert.equal(step.takes, undefined, 'one shooting is not a takes list');
+    assert.equal(step.kept, undefined, 'and nothing was kept out of one');
+  }
+});
+
+test('two runs under different profiles compare leaf by leaf in the record', async (t) => {
+  const low = planned(t);
+  const high = quality(t);
+  await runJob({ dir: low, backend: createMockBackend({ dir: low }) });
+  await runJob({ dir: high, backend: createMockBackend({ dir: high }) });
+
+  const [once] = readJob({ dir: low, job: 'generate' }).steps;
+  const [four] = readJob({ dir: high, job: 'generate' }).steps;
+
+  assert.equal(once.steps, 25);
+  assert.equal(four.steps, 50);
+  assert.equal(once.size, '480x848');
+  assert.equal(four.size, '704x1280');
+  assert.equal(once.refine, false);
+  assert.equal(four.refine, true);
+  assert.equal(once.settings.interpolation, 1);
+  assert.equal(four.settings.interpolation, 2);
+
+  assert.equal(once.takes, undefined, 'low-memory shot one take, recorded as the single shot');
+  assert.deepEqual(four.takes.map((entry) => entry.take), [1, 2, 3, 4], 'quality shot four');
+  assert.equal(four.kept, undefined, 'the first take is the default until a person chooses');
+  assert.equal(
+    four.seconds,
+    Math.round(four.takes.reduce((sum, entry) => sum + entry.seconds, 0) * 10) / 10,
+    'the step seconds are the sum of the takes it made',
+  );
+  assert.ok(once.seconds >= 0 && four.seconds >= 0);
+  assert.equal(once.frames, four.frames, 'the same scene at the same rate runs the same frame count');
+
+  keepTake({ dir: high, scene: 'scene-01', take: 2 });
+  const [kept] = readJob({ dir: high, job: 'generate' }).steps;
+  assert.equal(kept.kept, 2, 'the record keeps the take a person chose');
+  assert.equal(kept.takes.length, 4, 'beside every take made');
+});
+
+test('a step prints as one line of what it cost rather than its block', () => {
+  const line = describeStep({
+    id: 'scene-01',
+    state: 'done',
+    seconds: 2.4,
+    frames: 61,
+    steps: 50,
+    size: '704x1280',
+    refine: true,
+    takes: [{ take: 1 }, { take: 2 }, { take: 3 }, { take: 4 }],
+    kept: 2,
+  });
+
+  assert.equal(line, '2.4s, 4 takes, kept 2, 50 steps, 704x1280, refined, 61 frames');
+  assert.equal(describeStep({ id: 'scene-02', state: 'pending' }), null, 'an untouched step adds no line');
+  assert.equal(describeStep(null), null, 'and nothing is not a step');
 });

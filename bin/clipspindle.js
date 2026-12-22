@@ -50,7 +50,7 @@ import {
 } from '../src/export.js';
 import { BudgetError, GenerationError } from '../src/generate.js';
 import { InitError, initProject } from '../src/init.js';
-import { DEFAULT_JOB, JOB_ID, JobError, keepTake, readJob, runJob } from '../src/jobs.js';
+import { DEFAULT_JOB, JOB_ID, JobError, describeStep, keepTake, readJob, runJob } from '../src/jobs.js';
 import { requestCancel } from '../src/jobs/cancel.js';
 import { LogError, readLog, renderLog } from '../src/logs.js';
 import { OverlayError } from '../src/overlays.js';
@@ -924,7 +924,11 @@ const COMMANDS = {
           state.record === null
             ? `${job}: no run yet`
             : `${job}: ${state.record.state} - ${made} of ${steps.length} ${count} made`,
-          ...steps.map((step) => `  ${line(step.id, step.state, step.backend, step.model, step.reason)}`),
+          ...steps.flatMap((step) => {
+            const heading = `  ${line(step.id, step.state, step.backend, step.model, step.reason)}`;
+            const described = describeStep(step);
+            return described === null ? [heading] : [heading, `    ${described}`];
+          }),
           ...(state.log.length === 0 ? [] : ['', renderLog(state.log).trimEnd()]),
           '',
         ].join('\n'),

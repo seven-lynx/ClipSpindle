@@ -689,9 +689,19 @@ steps:
     software: unspecified
     path: assets/generated/scene-01.1.mp4
     bytes: 48213
+    seconds: 685.8
+    frames: 120
+    steps: 50
+    size: "704x1280"
+    refine: true
     settings:
       duration_seconds: 5
+      fps: 24
       seed: 2111853099
+      steps: 50
+      size: "704x1280"
+      refine: true
+      interpolation: 2
     takes:
       - take: 1
         seed: 2111853099
@@ -717,6 +727,12 @@ step above is two lines. An absent value is therefore absent rather than `null`:
 - `backend`, `model` and `software` - what made the asset, recorded per step rather than per job,
   because a run that was cut short may be resumed under something else.
 - `path` and `bytes` - the file the step wrote, project-relative, and how large it is.
+- `seconds` - the wall seconds the step spent, summed across its takes: what the render cost. A
+  single-shot run has no `takes` list and states the one shooting's seconds here.
+- `frames` - the frame count the clip came out at: the shot's stated `frames` where it has one,
+  else the scene's `duration_seconds` at the project's `fps`, and one for a generated still.
+- `steps`, `size` and `refine` - the profile's numbers the step ran at: how many sampling steps
+  one shooting ran, the `width x height` it generated, and whether a refining pass followed.
 - `reason` - the backend's own words for a step that failed.
 - `settings` - the block the backend was handed, seed included. The seed is not typed in: it is the
   job's name and the scene's id hashed together, so the same pair asks for the same asset on any
@@ -729,6 +745,12 @@ step above is two lines. An absent value is therefore absent rather than `null`:
 - `kept` - the take `approve --take` named, the number whose file the scene's source now points at
   and whose bytes the approval digests. Absent until a person has chosen; the step names its first
   take until then, which is the shooting a run defaults to.
+
+Two runs of the same project under different profiles compare leaf by leaf: `steps`, `size`,
+`refine`, `takes` and `seconds` differ between `quality` and `low-memory`, while `backend`,
+`frames` and the first take's seed agree. `job` prints each step's line - takes made and kept,
+seconds, size, steps, refine and frames - rather than the block, so a night's cost reads without
+opening the YAML.
 
 A job is named with a bare word, because the name is a file name: `generate` for a run of the whole
 project, and `take-2` for a second attempt that should not overwrite the first. A `done` step whose
