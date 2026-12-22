@@ -16,7 +16,18 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Wrap the changelog lines the sound segment added — the entries for
+- **pending** · 2026-12-21 · A second program worked out — `docs/formats.md` works two voice
+  programs beside each other: `espeak-ng`, a system voice, and `piper_tts`, an offline engine with
+  a voice on disk, each with its install line, disk size, per-scene time, licence and the
+  placeholders it fills. `test/formats.test.js` holds the voice section to `VOICE_PLACEHOLDERS` and
+  speaks a scene through each worked block, and `README.md` points at both. Proved by
+  `test/formats.test.js`.
+
+- **2d28106** · 2026-12-21 · Merge pull request #38 from seven-lynx/feat/36-the-film-has-a-sound
+  — the merge that put the film-has-a-sound segment on `main`, with `13de556`, `4f7aedb` and
+  `03ea4f8` in its branch. Proved by `test/changelog.test.js`.
+
+- **cb41ff7** · 2026-12-21 · Wrap the changelog lines the sound segment added — the entries for
   `13de556`, `4f7aedb` and `03ea4f8` and the `4084617` merge ran past the house width, so they are
   wrapped at 100 columns with their words unchanged. Proved by `test/changelog.test.js`.
 

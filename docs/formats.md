@@ -1084,25 +1084,57 @@ something has to say them: `generation.voice` names the program that does, state
 that draws is - a command, the words it is handed, and the numbers that bound a run - and the block is
 read before any scene is spoken.
 
+Two programs are worked here because the choice is one line in `project.yaml` and the tree names no
+engine of its own. Both fill the two placeholders: `{text}` is the scene's words and `{output}` the
+file the program writes. The engine replaces them itself, once each, for each scene: no shell is
+started and no word is re-split, so a caption holding a quote or a semicolon reaches the program as
+one argument.
+
+A system voice, for a machine that already has one:
+
 ```text
 generation:
   voice:
     runtime:
-      command: "espeak"      # a name on PATH, or a path
+      command: "espeak-ng"
       args:
         - "-w"
         - "{output}"
         - "{text}"
-    timeout_ms: 120000       # one call, in milliseconds
-    retries: 1               # further attempts a non-zero exit gets
+    timeout_ms: 120000
+    retries: 1
 ```
 
-`{text}` is the scene's words and `{output}` the file the program writes, and the engine replaces the
-two itself, once each, for each scene: no shell is started and no word is re-split, so a caption
-holding a quote or a semicolon reaches the program as one argument. A command that names neither is
-refused when the block is read - a finding under `generation-voice-invalid`, naming
-`generation.voice.runtime.command` - because a program that cannot be told what to say would
-otherwise be started once per scene to write nothing.
+An offline engine, which runs as one binary with a voice on disk:
+
+```text
+generation:
+  voice:
+    runtime:
+      command: "python3"
+      args:
+        - "-m"
+        - "piper_tts"
+        - "-m"
+        - "en_US-ljspeech-medium"
+        - "--data-dir"
+        - "voices"
+        - "-f"
+        - "{output}"
+        - "--"
+        - "{text}"
+    timeout_ms: 120000
+    retries: 1
+```
+
+| Program | Install | On disk | A scene | Licence | Placeholders |
+|---|---|---|---|---|---|
+| `espeak-ng` (system voice) | `winget install eSpeak-NG.eSpeak-NG` on Windows, `sudo apt install espeak-ng` on Debian, or `brew install espeak-ng` on macOS | about 12 MB, the Windows installer | under a second on a desktop CPU | GPL-3.0-or-later: the program is free to use and pass on; the audio it speaks is not covered by the licence, so a film is yours to publish | `{text}`, `{output}` |
+| `piper_tts` (offline engine) | `pip install piper-tts`, then `python3 -m piper_tts.download_voices en_US-ljspeech-medium --data-dir voices` | about 98 MB: a 35 MB wheel and a 63 MB medium voice | a second or two a sentence on a desktop CPU | GPL-3.0-or-later engine; the `en_US-ljspeech-medium` voice is trained from scratch on public-domain recordings, so a published film may use its speech, and its `MODEL_CARD` travels with the voice when the voice is shipped | `{text}`, `{output}` |
+
+A command that names neither placeholder is refused when the block is read - a finding under
+`generation-voice-invalid`, naming `generation.voice.runtime.command` - because a program that
+cannot be told what to say would otherwise be started once per scene to write nothing.
 
 `timeout_ms` bounds one call and `retries` says how many further attempts a non-zero exit gets; a
 block that states neither takes the hour a generator's call is held to and makes no second attempt.
