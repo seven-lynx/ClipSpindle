@@ -16,19 +16,24 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · The delivery levels itself — an export passes its mix through
-  `loudnorm` in one pass to the `-14` LUFS target with a `-1` dBTP true-peak ceiling, and the delivery
-  record keeps the integrated loudness the finished film measured as `loudness_lufs`. A preview is
-  not levelled, so the cut as it was drawn and the delivery are never confused. `docs/formats.md`
-  states the target constant, the ceiling and the record key. Proved by `test/render.test.js` and
-  `test/formats.test.js`.
+- **pending** · 2026-12-21 · Wrap the changelog lines the sound segment added — the entries for
+  `13de556`, `4f7aedb` and `03ea4f8` and the `4084617` merge ran past the house width, so they are
+  wrapped at 100 columns with their words unchanged. Proved by `test/changelog.test.js`.
+
+- **03ea4f8** · 2026-12-21 · The delivery levels itself — an export passes its mix through
+  `loudnorm` in one pass to the `-14` LUFS target with a `-1` dBTP true-peak ceiling, and the
+  delivery record keeps the integrated loudness the finished film measured as `loudness_lufs`. A
+  preview is not levelled, so the cut as it was drawn and the delivery are never confused.
+  `docs/formats.md` states the target constant, the ceiling and the record key. Proved by
+  `test/render.test.js` and `test/formats.test.js`.
 
 - **4f7aedb** · 2026-12-21 · A cue on the cut — `edit/rough-cut.yaml` now takes an `sfx` list of
-  cues, each naming a second (`time_seconds`) or a join (`join`, the scene it opens), a project-relative
-  `file` and a `gain_db` level. The filter graph delays each cue to its resolved frame before mixing
-  it over the narration and bed, and a cue whose file is missing is an `asset-missing` finding naming
-  the cue's index. A cut with no cues renders the mix it did before. `docs/formats.md` states both
-  placements and the cue keys. Proved by `test/assemble.test.js` and `test/render.test.js`.
+  cues, each naming a second (`time_seconds`) or a join (`join`, the scene it opens), a
+  project-relative `file` and a `gain_db` level. The filter graph delays each cue to its resolved
+  frame before mixing it over the narration and bed, and a cue whose file is missing is an
+  `asset-missing` finding naming the cue's index. A cut with no cues renders the mix it did before.
+  `docs/formats.md` states both placements and the cue keys. Proved by `test/assemble.test.js` and
+  `test/render.test.js`.
 
 - **13de556** · 2026-12-21 · A bed that ducks — a cut naming narration and music now mixes the
   bed through `sidechaincompress` keyed on the voice: threshold `0.05`, ratio `8`, release `250` ms,
@@ -37,7 +42,9 @@ promotes the heading below to a version and a date.
   `docs/formats.md` states the compressor's three settings and the default level. Proved by
   `test/render.test.js` and `test/formats.test.js`.
 
-- **4084617** · 2026-12-21 · Merge pull request #37 from seven-lynx/feat/35-the-film-is-cut-not-stacked — the merge that put the film-is-cut segment on `main`, with `2551a2a` and its three steps in its branch. Proved by `test/changelog.test.js`.
+- **4084617** · 2026-12-21 · Merge pull request #37 from
+  seven-lynx/feat/35-the-film-is-cut-not-stacked — the merge that put the film-is-cut segment on
+  `main`, with `2551a2a` and its three steps in its branch. Proved by `test/changelog.test.js`.
 
 - **2551a2a** · 2026-12-21 · The shots are graded into one film — every scene in the render
   graph passes the same grade chain in frame order: color levels, contrast, a vignette, grain and an
