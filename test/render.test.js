@@ -18,8 +18,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { assembleProject } from '../src/assemble.js';
-import { applyBrand, BRAND_DIRECTORY, writeBrandKit } from '../src/brand.js';
+import { TRANSITIONS, TRANSITION_SECONDS, assembleProject } from '../src/assemble.js';
+import { DEFAULT_GRADE, applyBrand, BRAND_DIRECTORY, writeBrandKit } from '../src/brand.js';
 import {
   CAPTION_EXTENSION,
   DEFAULT_FORMAT,
@@ -35,7 +35,7 @@ import {
 import { initProject } from '../src/init.js';
 import { planOverlays } from '../src/overlays.js';
 import { planProject } from '../src/planner.js';
-import { PROJECT_FILE, ROUGH_CUT_FILE } from '../src/project.js';
+import { PROJECT_FILE, ROUGH_CUT_FILE, STORYBOARD_FILE, readProject } from '../src/project.js';
 import {
   DEFAULT_RENDERER,
   DEFAULT_RENDER_LIMIT_MS,
@@ -47,6 +47,8 @@ import {
   PREVIEW_FILE,
   PREVIEW_LONG_EDGE,
   RenderError,
+  XFADE_TRANSITIONS,
+  gradeFilters,
   filterText,
   fitFrame,
   planRender,
@@ -54,7 +56,8 @@ import {
   renderProject,
   scaleFrame,
 } from '../src/render.js';
-import { updateScene } from '../src/storyboard.js';
+import { updateScene, writeStoryboard } from '../src/storyboard.js';
+import { timelineOf, writeTimeline } from '../src/timeline.js';
 import { parse, toValue } from '../src/yaml.js';
 
 /** A temporary directory, removed when the test ends. */
@@ -115,6 +118,15 @@ function cut(t) {
   lengths(dir, [5, 7, 4]);
   updateScene(dir, 'scene-03', { on_screen_text: 'Try it today' });
   assembleProject({ dir });
+  return dir;
+}
+
+/** Put a clip window on one scene's visual, the way a person edits the storyboard. */
+function windowed(dir, id, clip) {
+  const loaded = readProject(dir);
+  const scene = loaded.storyboard.scenes.find((entry) => entry.id === id);
+  scene.visual = { ...scene.visual, clip };
+  writeStoryboard(dir, loaded.storyboard);
   return dir;
 }
 
@@ -613,6 +625,101 @@ test('a scene shorter than a fade takes half of itself instead', (t) => {
   assert.equal(plan.joins[0].overlap, 7 / 24, 'half of the shorter scene, in whole frames: 7 of 14');
 });
 
+test('each of the eight joins renders as its own transition and fade keeps its number', (t) => {
+  const filters = new Map();
+  for (const name of TRANSITIONS) {
+    const dir = cut(t);
+    const timeline = timelineOf({ dir });
+    writeTimeline({
+      dir,
+      scenes: timeline.scenes.map((scene, index) => ({
+        id: scene.id,
+        start_frame: scene.start_frame,
+        transition_in: index === 0 ? scene.transition_in : index === 1 ? name : 'cut',
+      })),
+    });
+
+    const plan = planRender({ dir });
+    assert.equal(plan.scenes[1].transition_in, name);
+    const script = filterText(plan);
+
+    if (name === 'cut') {
+      assert.ok(script.includes('[s0][s1]concat=n=2:v=1:a=0'), script);
+      continue;
+    }
+
+    const filter = XFADE_TRANSITIONS[name];
+    assert.ok(filter !== undefined && !filters.has(filter), `${name} draws as its own transition`);
+    filters.set(filter, name);
+    assert.equal(plan.joins[0].kind, name);
+    assert.equal(plan.joins[0].overlap, TRANSITION_SECONDS[name]);
+    assert.ok(
+      script.includes(`xfade=transition=${filter}:duration=${TRANSITION_SECONDS[name]}`),
+      `${name} renders as ${filter}: ${script}`,
+    );
+  }
+  assert.equal(TRANSITION_SECONDS.fade, 0.5, 'fade keeps the half second it has always had');
+});
+
+test('a join longer than half its scene is shortened rather than swallowing it', (t) => {
+  const dir = cut(t);
+  updateScene(dir, 'scene-02', { duration_seconds: 0.6 });
+  assembleProject({ dir });
+  const timeline = timelineOf({ dir });
+  writeTimeline({
+    dir,
+    scenes: timeline.scenes.map((scene, index) => ({
+      id: scene.id,
+      start_frame: scene.start_frame,
+      transition_in: index === 0 ? scene.transition_in : index === 1 ? 'dissolve' : 'cut',
+    })),
+  });
+
+  const plan = planRender({ dir });
+  assert.equal(plan.joins[0].kind, 'dissolve');
+  assert.equal(plan.joins[0].overlap, 7 / 24, 'half of the shorter scene, in whole frames: 7 of 14');
+});
+
+test('every scene passes the same grade chain, and a clip and a screenshot meet at one size', (t) => {
+  const dir = cut(t);
+  writeFileSync(join(dir, 'assets/generated/screenshot.png'), 'not really a screenshot');
+  updateScene(dir, 'scene-02', {
+    'visual.type': 'generated_image',
+    'visual.source': 'assets/generated/screenshot.png',
+  });
+
+  const plan = planRender({ dir });
+  const { args, script } = renderArgv({ plan });
+  const grade = gradeFilters(plan.frame);
+  const chains = [...script.matchAll(/\[(\d+):v\]([^\n;]+)/g)].map((match) => match[2]);
+
+  assert.equal(chains.length, 3, 'one chain per scene: clip, screenshot and drawn card');
+  for (const chain of chains) {
+    assert.ok(chain.includes(grade.join(',')), `the whole grade chain is in the chain: ${chain}`);
+  }
+  assert.ok(
+    grade.map((filter) => filter.split('=')[0]).join(',') === 'colorlevels,eq,vignette,noise,scale',
+    'levels, contrast, vignette, grain and the upscale keep that frame order',
+  );
+  assert.ok(chains[0].includes(`scale=${plan.frame.width}:${plan.frame.height}:flags=lanczos`));
+  assert.ok(chains[1].includes(`scale=${plan.frame.width}:${plan.frame.height}:flags=lanczos`));
+  assert.ok(args.includes('-loop'), 'the screenshot is held for its scene while the clip plays');
+});
+
+test('a kit may state its grade, and a project that states none gets this build\'s', (t) => {
+  const plain = cut(t);
+  assert.equal(planRender({ dir: plain }).grade, DEFAULT_GRADE);
+
+  const stated = cut(t);
+  writeBrandKit({ dir: stated, kit: { look: { grade: 'warm_print' } } });
+  assert.equal(planRender({ dir: stated }).grade, 'warm_print');
+  assert.deepEqual(
+    gradeFilters(planRender({ dir: stated }).frame),
+    gradeFilters(planRender({ dir: plain }).frame),
+    'the grade chain is the build\'s one grade, whichever name the kit gave it',
+  );
+});
+
 test('a project with nothing to draw is refused with the step that is owed', (t) => {
   const unplanned = initProject({ name: 'fresh', cwd: workspace(t) }).dir;
 
@@ -693,7 +800,9 @@ test('the graph fits every scene, joins them, and mixes the audio under both', (
   assert.ok(
     script.includes(
       '[0:v]scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,' +
-        'setsar=1,fps=24,trim=duration=5,setpts=PTS-STARTPTS,format=yuv420p,',
+        'setsar=1,fps=24,trim=duration=5,setpts=PTS-STARTPTS,' +
+        'tpad=stop_mode=clone:stop_duration=5,trim=duration=5,format=yuv420p,' +
+        `${gradeFilters(planRender({ dir: faded(withAudio(t)) }).frame).join(',')},`,
     ),
     script,
   );
@@ -703,6 +812,48 @@ test('the graph fits every scene, joins them, and mixes the audio under both', (
   assert.ok(script.includes('[3:a]aresample=48000[a0]'), script);
   assert.ok(script.includes('[4:a]aresample=48000,volume=-18dB[a1]'), script);
   assert.ok(script.includes('[a0][a1]amix=inputs=2:duration=longest[a]'), script);
+});
+
+test('a scene with an in-point starts mid-clip and the graph says so', (t) => {
+  const dir = windowed(cut(t), 'scene-01', { in_point_seconds: 1.5 });
+  const plan = planRender({ dir });
+  const { script } = renderArgv({ plan });
+
+  assert.equal(plan.scenes[0].clip.in_point_seconds, 1.5);
+  assert.ok(script.includes('trim=start=1.5:duration=5'), script);
+  assert.ok(script.includes('[0:v]'), 'the window is mapped to the scene it was cut for');
+});
+
+test('a clip shorter than its scene is held, and a slow-down states its rate', (t) => {
+  const dir = cut(t);
+  const held = filterText(planRender({ dir }));
+  assert.ok(held.includes('tpad=stop_mode=clone:stop_duration=5'), held);
+  assert.ok(held.includes('tpad=stop_mode=clone:stop_duration=5,trim=duration=5'), held);
+
+  windowed(dir, 'scene-01', { slow_down: 0.5 });
+  const slowed = filterText(planRender({ dir }));
+  assert.ok(slowed.includes('setpts=(PTS-STARTPTS)/0.5'), slowed);
+
+  const doc = readFileSync(new URL('../docs/formats.md', import.meta.url), 'utf8');
+  assert.match(doc, /slow_down/);
+  assert.match(doc, /playback rate/);
+  assert.match(doc, /0\.5/);
+});
+
+test('two scenes cut from one clip produce two different windows, proved by the argv', (t) => {
+  const dir = cut(t);
+  const source = readProject(dir).storyboard.scenes.find((scene) => scene.id === 'scene-01').visual.source;
+  updateScene(dir, 'scene-02', { 'visual.source': source });
+  windowed(dir, 'scene-01', { in_point_seconds: 0.5 });
+  windowed(dir, 'scene-02', { in_point_seconds: 2.25 });
+
+  const plan = planRender({ dir });
+  const { args, script } = renderArgv({ plan });
+  const input = join(dir, source);
+
+  assert.ok(script.includes('trim=start=0.5:duration=5'), script);
+  assert.ok(script.includes('trim=start=2.25:duration=7'), script);
+  assert.equal(args.filter((arg) => arg === input).length, 2, 'one file is the input for both scenes');
 });
 
 test('the argv names the inputs, the graph and the film, in that order', (t) => {

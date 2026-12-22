@@ -69,9 +69,9 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 
-import { DRAWN_TYPES } from './assemble.js';
-import { DEFAULT_KIT, BrandError, applyBrand, listBrandKits, readBrandKit } from './brand.js';
-import { framesOf, sceneFrames, secondsOf, shownSeconds, startFrames } from './formats.js';
+import { DRAWN_TYPES, TRANSITION_SECONDS, TRANSITIONS } from './assemble.js';
+import { DEFAULT_GRADE, DEFAULT_KIT, BrandError, applyBrand, listBrandKits, readBrandKit } from './brand.js';
+import { CLIP_DEFAULTS, framesOf, sceneFrames, secondsOf, shownSeconds, startFrames } from './formats.js';
 import { OverlayError, fontFile, overlayFrame, planOverlays } from './overlays.js';
 import {
   PROJECT_FILE,
@@ -110,7 +110,18 @@ export const PREVIEW_FILE = 'edit/preview.mp4';
 export const PREVIEW_LONG_EDGE = 480;
 
 /** How long a `fade` join lasts, before it is shortened to fit a scene shorter than it. */
-export const FADE_SECONDS = 0.5;
+export const FADE_SECONDS = TRANSITION_SECONDS.fade;
+
+/** The ffmpeg `xfade` transition each named join draws, one distinct filter per join. */
+export const XFADE_TRANSITIONS = Object.freeze({
+  fade: 'fade',
+  dissolve: 'dissolve',
+  wipe: 'wipeleft',
+  slide: 'slideleft',
+  zoom: 'zoomin',
+  circle: 'circleopen',
+  flash: 'fadewhite',
+});
 
 /**
  * The colour a drawn scene - a title card, a placeholder - is filled with when the kit states no
@@ -148,6 +159,25 @@ export const END_CARD_SCENE = 'end-card';
  * module and this is the one place that has to tell them apart.
  */
 export const IMAGE_EXTENSIONS = Object.freeze(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif']);
+
+/**
+ * The one grade every scene passes through, in frame order: levels, a little contrast, a vignette,
+ * grain and an upscale to the film's frame.
+ *
+ * The chain is the same for every scene - generated clip, screenshot, screen recording or drawn card -
+ * so four sources meet at one size and one balance rather than reading as four cuts. The grain hides
+ * the softness a small model leaves, and the final `scale` is the upscale that puts every source on
+ * the one frame the film is drawn in.
+ */
+export function gradeFilters(frame) {
+  return [
+    'colorlevels=rimin=0.02:gimin=0.02:bimin=0.02:rimax=0.98:gimax=0.98:bimax=0.98',
+    'eq=contrast=1.06:brightness=0.01:saturation=1.04',
+    'vignette=angle=PI/5',
+    'noise=alls=8:allf=t+u',
+    `scale=${frame.width}:${frame.height}:flags=lanczos`,
+  ];
+}
 
 /** The two qualities a render runs at: what a person watches, and what a person ships. */
 export const PREVIEW_QUALITY = Object.freeze({ preset: 'veryfast', crf: 30 });
@@ -196,21 +226,44 @@ function durationOf(scene) {
   return value !== null && value > 0 ? value : null;
 }
 
+/**
+ * The window a scene cuts from its clip: where playback starts, how fast it runs and whether the
+ * last frame is held.
+ *
+ * Read from `visual.clip` on the scene rather than from the cut, because the window belongs to the
+ * scene that names the clip - two scenes may name one file and cut two windows from it. Absent or
+ * malformed values fall back to `CLIP_DEFAULTS`; the graph is built from the normalized object below
+ * so a missing block produces the same chain a project with no windows always drew.
+ */
+function clipOf(scene) {
+  const clip = scene?.visual?.clip;
+  if (clip === null || typeof clip !== 'object' || Array.isArray(clip)) return { ...CLIP_DEFAULTS };
+
+  const inPoint = statedSeconds(clip.in_point_seconds);
+  const slowDown = statedSeconds(clip.slow_down);
+
+  return {
+    in_point_seconds: inPoint !== null && inPoint >= 0 ? round(inPoint) : CLIP_DEFAULTS.in_point_seconds,
+    slow_down: slowDown !== null && slowDown > 0 ? slowDown : CLIP_DEFAULTS.slow_down,
+    hold: clip.hold !== false,
+  };
+}
+
 /** Seconds as a timeline places them, so `0.1 + 0.2` is `0.3` and not `0.30000000000000004`. */
 function round(value) {
   return Math.round(value * PRECISION) / PRECISION;
 }
 
 /**
- * The frames a fade between two scenes lasts: `FADE_SECONDS` at the film's rate, and never more than
- * half of either scene.
+ * The frames a join of `kind` between two scenes lasts: that transition's default length at the
+ * film's rate, and never more than half of either scene.
  *
- * Whole frames, because a fade is a join on the same grid as the scenes it joins - a transition of
- * half a frame is one the encoder would place wherever it liked, and the total it leaves would drift
- * off the grid by a sliver at every fade in the film.
+ * Whole frames, because a join sits on the same grid as the scenes it joins - a transition of half a
+ * frame is one the encoder would place wherever it liked, and the total it leaves would drift off the
+ * grid by a sliver at every join in the film.
  */
-function fadeFrames(before, after, fps) {
-  const stated = framesOf(FADE_SECONDS, fps) ?? 0;
+function joinFrames(kind, before, after, fps) {
+  const stated = framesOf(TRANSITION_SECONDS[kind] ?? 0, fps) ?? 0;
   return Math.max(0, Math.min(stated, Math.floor(before / 2), Math.floor(after / 2)));
 }
 
@@ -530,8 +583,10 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
       frames,
       start_seconds: shownSeconds(start, fitted.fps),
       duration_seconds: shownSeconds(frames, fitted.fps),
-      transition_in: transition === 'fade' ? 'fade' : 'cut',
+      transition_in: transition !== null && TRANSITIONS.includes(transition) ? transition : 'cut',
       drawn,
+      still: !drawn && imageInput(named),
+      clip: clipOf(scene),
       path: drawn ? null : named,
       absolute: drawn ? null : resolve(loaded.dir, named),
     });
@@ -552,16 +607,16 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   scenes.forEach((scene, index) => {
     if (index === 0) return;
 
-    if (scene.transition_in !== 'fade') {
+    if (scene.transition_in === 'cut') {
       joins.push({ index, kind: 'cut' });
       at += scene.frames;
       return;
     }
 
-    const overlap = fadeFrames(scenes[index - 1].frames, scene.frames, fitted.fps);
+    const overlap = joinFrames(scene.transition_in, scenes[index - 1].frames, scene.frames, fitted.fps);
     joins.push({
       index,
-      kind: 'fade',
+      kind: scene.transition_in,
       overlap: secondsOf(overlap, fitted.fps),
       offset: secondsOf(at - overlap, fitted.fps),
     });
@@ -695,6 +750,7 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
     titles,
     captions,
     brand,
+    grade: brand?.grade ?? DEFAULT_GRADE,
     subtitles: loaded.project?.output?.subtitles === true,
     duration_seconds,
     path: absolute,
@@ -921,10 +977,32 @@ export function filterText(plan) {
       `pad=${frame.width}:${frame.height}:(ow-iw)/2:(oh-ih)/2`,
       'setsar=1',
       `fps=${frame.fps}`,
-      `trim=duration=${scene.duration_seconds}`,
-      'setpts=PTS-STARTPTS',
-      'format=yuv420p',
     ];
+
+    // A moving clip is cut from its window rather than played from its first frame: trim selects the
+    // in-point, a slow-down states its rate in `setpts`, `tpad` clones the last frame when the clip
+    // is shorter than its beat, and the final trim closes the output at the scene's own length. A
+    // still or a drawn scene is already its scene's length, so it keeps the shorter chain.
+    if (!scene.drawn && !scene.still) {
+      const clip = scene.clip ?? CLIP_DEFAULTS;
+      chain.push(
+        clip.in_point_seconds > 0
+          ? `trim=start=${clip.in_point_seconds}:duration=${scene.duration_seconds}`
+          : `trim=duration=${scene.duration_seconds}`,
+      );
+      chain.push(
+        clip.slow_down === 1
+          ? 'setpts=PTS-STARTPTS'
+          : `setpts=(PTS-STARTPTS)/${clip.slow_down}`,
+      );
+      if (clip.hold) chain.push(`tpad=stop_mode=clone:stop_duration=${scene.duration_seconds}`);
+      if (clip.in_point_seconds > 0 || clip.slow_down !== 1 || clip.hold) {
+        chain.push(`trim=duration=${scene.duration_seconds}`);
+      }
+    } else {
+      chain.push(`trim=duration=${scene.duration_seconds}`, 'setpts=PTS-STARTPTS');
+    }
+    chain.push('format=yuv420p', ...gradeFilters(frame));
 
     const card = cards.get(scene.id);
     if (card !== undefined) chain.push(...drawtexts(card, { color: layerColor(plan, card), font }));
@@ -951,9 +1029,9 @@ export function filterText(plan) {
     const out = position === plan.joins.length - 1 ? '[v]' : `[x${position + 1}]`;
     const script = `[s${join.index}]`;
     lines.push(
-      join.kind === 'fade'
-        ? `${held}${script}xfade=transition=fade:duration=${join.overlap}:offset=${join.offset}${out}`
-        : `${held}${script}concat=n=2:v=1:a=0${out}`,
+      join.kind === 'cut'
+        ? `${held}${script}concat=n=2:v=1:a=0${out}`
+        : `${held}${script}xfade=transition=${XFADE_TRANSITIONS[join.kind]}:duration=${join.overlap}:offset=${join.offset}${out}`,
     );
     held = out;
   });

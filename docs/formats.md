@@ -237,10 +237,10 @@ an opinion about the settings and about the scenes: `project.yaml` carries its l
 output shape, and `storyboard.yaml` is written already, with the scenes in the order the video tells
 them. The list is closed - a name outside it is refused with the names there are - and it holds four.
 
-- `product-ad` - a short advertisement: thirty seconds, vertical by default, and a hook, a promise,
-  the feature that keeps it, and a call to action.
-- `feature-guide` - a walk through one feature: a minute, sixteen by nine, and who the guide is for,
-  the outcome, two steps of the interface, and where to read more.
+- `product-ad` - a short advertisement: thirty seconds, vertical by default, and twelve shots from
+  the hook through the promise, the features that keep it, the proof, and the call to action.
+- `feature-guide` - a walk through one feature: a minute, sixteen by nine, and fourteen shots from
+  who the guide is for through the outcome, two steps in the interface, and where to read more.
 - `repo-tour` - a tour of a repository: forty-five seconds, sixteen by nine, and what it is, the demo,
   how to run it, and who it is for.
 - `repo-short` - the same repository at the length a post allows: eighteen seconds, vertical by
@@ -329,6 +329,34 @@ file copied over the old one is visible in the storyboard rather than hidden beh
 that is gone is not approved either. A `ready` line carrying no approval at all reads `needs_review`,
 because a value a person typed is not a fact about bytes; the next write that sets the scene `ready`
 records the two numbers, and until then a reader is told nobody has said they looked.
+
+### A clip's window
+
+A scene whose visual is a moving clip may state `visual.clip` to choose the window it cuts from and
+how it fills a beat longer than the clip:
+
+```text
+    visual:
+      type: generated_video
+      source: "assets/generated/scene-01.mp4"
+      status: ready
+      clip:
+        in_point_seconds: 1.5
+        slow_down: 0.5
+        hold: true
+```
+
+| Key | What it states |
+|---|---|
+| `in_point_seconds` | Where playback starts in the clip, in seconds from the first frame. Default `0`: the clip plays from its beginning. |
+| `slow_down` | The playback rate, a positive number. `1` plays at normal speed, `0.5` plays at half speed (twice as long), and the default is `1`. |
+| `hold` | Whether a clip shorter than the scene holds its last frame (`tpad` cloning the stop frame) rather than ending before the scene does. Default `true`. |
+
+The window belongs to the scene rather than to the file: two scenes naming one clip may cut two
+different in-points and slow-downs from it, and the render graph states each window with its own
+`trim` and `setpts` filters. `hold` is always applied for a moving clip so a short clip fills its
+scene rather than ending the join early; the `trim=duration` that closes the chain keeps the scene
+at exactly the length the cut placed.
 
 ## edit/rough-cut.yaml
 
@@ -506,10 +534,10 @@ exits 0, and `DEFAULT_KIT` is the name a caller who names none gets.
 `colors.background`, a card's words are drawn in `colors.text` and in the type `fonts` names, the
 `captions` theme draws the narration in the band it names, and the `end_card` closes the film. A project
 that wrote no kit renders as this build always has - a black drawn scene, white type, the lower third for
-a caption and no card - so a kit changes a value in one place and never the shape of the film. Two blocks
-are drawn by no renderer yet: `logo`, because no section of this doc states the corner it sits in or the
-size it is drawn at, and `look`, whose grade is written into every task now and drawn across the frames
-when the look pass arrives.
+a caption and no card - so a kit changes a value in one place and never the shape of the film. One block
+is drawn by no renderer yet: `logo`, because no section of this doc states the corner it sits in or
+the size it is drawn at. The `look` block's grade is written into every task and drawn across every
+frame by the shared grade chain stated under The look.
 
 The blocks are `colors`, `logo`, `fonts`, `end_card`, `captions` and `look`, in that order:
 `KIT_FIELDS` in `src/brand.js`, which is the order the writer prints them, with a block this build
@@ -620,11 +648,17 @@ states the colour and the margin and this build draws no radius.
 
 `look` is the film's one style, stated once where every shot answers to it: `style` is a name from
 the `Shot styles` list that a scene stating no style of its own inherits, `style_prefix` is the
-prose every prompt the film shoots carries, and `grade` is one word the frames are cut under -
-recorded on the task beside the other leaves now, and drawn across the picture when the look pass
-arrives. A look belongs to the kit rather than to the scene because ten shots from one model still
-read as ten shots without one: the light changes, the lens changes, the palette drifts, and no
-scene is at fault.
+prose every prompt the film shoots carries, and `grade` names the grade the frames are cut under -
+recorded on the task beside the other leaves and drawn across every scene. A kit that states no
+`grade` is cut under this build's grade, `house`. A look belongs to the kit rather than to the scene
+because ten shots from one model still read as ten shots without one: the light changes, the lens
+changes, the palette drifts, and no scene is at fault.
+
+The grade chain is the same for every scene, in frame order: color levels (`colorlevels`), a little
+contrast (`eq`), a vignette (`vignette`), grain (`noise`) and an upscale to the film's frame (`scale`
+with `lanczos`). Because every scene ends on that one frame, a 480p generated clip and a 720p
+screenshot in the same cut are compared at one size and one balance rather than at the sizes they
+arrived in.
 
 The composition happens at the task, not in the storyboard: the prompt a run records is the whole
 prompt the driver was given - prefix included - so a re-run off the record is the same shot even
@@ -850,14 +884,23 @@ A scene's `transition_in` is one of these and nothing else. The list is closed f
 visual types are: a transition it does not hold is one the renderer has no way to draw, so a cut that
 names one is refused rather than rendered as something else.
 
-| Transition | What it does |
-|---|---|
-| `cut` | The next scene starts where the last one ended: the transition every scene after the first joins with. |
-| `fade` | The next scene arrives over the fade length, and the two scenes overlap by it: the transition the first scene opens with, because there is nothing before it to cut from. |
+| Transition | What it does | Default join (s) |
+|---|---|---|
+| `cut` | The next scene starts where the last one ended: the transition every scene after the first joins with. | `0` |
+| `fade` | The next scene arrives over the fade length, and the two scenes overlap by it: the transition the first scene opens with, because there is nothing before it to cut from. | `0.5` |
+| `dissolve` | The two scenes mix through each other. | `0.75` |
+| `wipe` | The next scene wipes across the last from the left. | `0.5` |
+| `slide` | The next scene slides in from the left over the last. | `0.5` |
+| `zoom` | The next scene zooms in over the last. | `0.5` |
+| `circle` | The next scene opens in a circle over the last. | `0.75` |
+| `flash` | The next scene arrives through a flash to white. | `0.25` |
 
-A film with a fade in it is therefore that much shorter than the cut's start times say, which is why
-`duration_seconds` in the delivery record reports what the film really is rather than what the
-schedule promised.
+Every join except `cut` overlaps the two scenes by its default length, and a join longer than half
+of either scene is shortened to half the shorter one rather than swallowing it. The renderer maps
+each name to its own ffmpeg `xfade` transition (`fade`, `dissolve`, `wipeleft`, `slideleft`, `zoomin`,
+`circleopen`, `fadewhite`), so each join draws as itself. A film with a join in it is therefore that
+much shorter than the cut's start times say, which is why `duration_seconds` in the delivery record
+reports what the film really is rather than what the schedule promised.
 
 ## Asset states
 
@@ -1154,8 +1197,9 @@ numbered path: one shooting is the task exactly as it was before takes.
 A kit that states a `look` composes before the task is written: the prompt a scene that names no
 style of its own is handed is the kit's prefix and the scene's sentence as one, the `style` leaf is
 the kit's name where the scene states none, and `grade` joins the block as the leaf a color-grading
-driver reads - so the prompt the record holds is the whole prompt the driver was given, prefix
-included, and a re-run off the record is the same shot. A project whose kit states no look hands the
+driver reads, under this build's `house` when the kit states none - so the prompt the record holds is
+the whole prompt the driver was given, prefix included, and a re-run off the record is the same
+shot. A project whose kit states no look hands the
 task it always did.
 
 ### A driver

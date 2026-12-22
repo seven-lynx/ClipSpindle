@@ -324,3 +324,19 @@ export const SHOT_STYLES = Object.freeze([
   'neon_noir',
   'claymation',
 ]);
+
+/**
+ * The three decisions a scene's `visual.clip` states about its window into a media file, and the
+ * values it takes when it states none of them.
+ *
+ * `in_point_seconds` is where playback starts in the clip; `slow_down` is the playback rate, where `1`
+ * is normal speed and a value below `1` stretches the shot; and `hold` says whether a clip shorter
+ * than the scene holds its last frame rather than ending early. The window is a property of the
+ * scene rather than of the file, so two scenes naming one clip can cut two different windows out of
+ * it.
+ */
+export const CLIP_DEFAULTS = Object.freeze({
+  in_point_seconds: 0,
+  slow_down: 1,
+  hold: true,
+});

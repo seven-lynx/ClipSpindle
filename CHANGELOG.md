@@ -16,7 +16,42 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · The morning report — `job` prints each scene as takes made, the kept
+- **pending** · 2026-12-21 · The shots are graded into one film — every scene in the render
+  graph passes the same grade chain in frame order: color levels, contrast, a vignette, grain and an
+  upscale to the film's frame. A kit may name its grade in `look.grade`, a project that states none
+  gets this build's `house`, and the plan reports which grade was drawn. A 480p generated clip and
+  a 720p screenshot in one cut are compared at one size, and the graph shows the shared upscale.
+  `docs/formats.md` states the chain and the default. Proved by `test/render.test.js` and
+  `test/formats.test.js`.
+
+- **6a112d2** · 2026-12-21 · Eight joins — `TRANSITIONS` is now the closed list `cut`, `fade`,
+  `dissolve`, `wipe`, `slide`, `zoom`, `circle` and `flash`, each with its default length in
+  `TRANSITION_SECONDS` (`fade` keeps its `0.5`), and the renderer maps each join to its own ffmpeg
+  `xfade` transition while `cut` stays `concat`. A join longer than half of either scene is
+  shortened to half the shorter one rather than swallowing it, an unknown name is refused with the
+  eight names, and the timeline reads and writes every join. `docs/formats.md` states the table and
+  defaults.
+  Proved by `test/formats.test.js`, `test/render.test.js` and `test/timeline.test.js`.
+
+- **a877067** · 2026-12-21 · A clip has a window — a scene may state `visual.clip` with
+  `in_point_seconds`, `slow_down` and `hold`, and the render graph cuts that window with `trim`,
+  stretches it at the stated playback rate with `setpts`, and holds the last frame with `tpad`
+  when the clip is shorter than its beat rather than ending early. Two scenes naming one clip
+  produce two different windows in the argv. `docs/formats.md` states the three keys and the
+  slow-down rate. Proved by `test/render.test.js`.
+
+- **a4ca31e** · 2026-12-21 · A beat is told in several shots — `product-ad` now seeds twelve
+  shot-length scenes and `feature-guide` fourteen, each with its own purpose and every word marked
+  `TODO:`, while both durations still add up to their stated length exactly; `repo-tour` and
+  `repo-short` keep their repository beats. `docs/formats.md` describes the shot beats. Proved by
+  `test/templates.test.js`.
+
+- **f6ee8bb** · 2026-12-21 · Merge pull request #36 from seven-lynx/feat/34-a-night-of-shots
+  — the merge that put the night-of-shots segment on `main`, with `b4c397e` and `217a469` in its
+  branch.
+  Proved by `test/changelog.test.js`.
+
+- **217a469** · 2026-12-21 · The morning report — `job` prints each scene as takes made, the kept
   take and the refused takes with its seconds, and closes with the total seconds spent and the
   one command to run next (`generate` until the record is complete, then `assemble`). `job --json`
   carries the same numbers as `report` beside the record and log, the same object `GET /api/job`

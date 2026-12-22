@@ -69,6 +69,24 @@ test('the catalog is closed at the four templates the plan names, and frozen aga
   }, TypeError);
 });
 
+test('the two longest templates are cut into shot-length beats, not four cards', () => {
+  assert.ok(TEMPLATES['product-ad'].scenes.length >= 10, 'product-ad carries at least ten shots');
+  assert.ok(TEMPLATES['feature-guide'].scenes.length >= 12, 'feature-guide carries at least twelve shots');
+  for (const name of ['product-ad', 'feature-guide']) {
+    const purposes = TEMPLATES[name].scenes.map((scene) => scene.purpose);
+    assert.equal(new Set(purposes).size, purposes.length, `${name} gives every shot its own purpose`);
+    for (const scene of TEMPLATES[name].scenes) {
+      assert.ok(scene.purpose.length > 0, `${name} names every shot's purpose`);
+      assert.ok(scene.narration.startsWith(PLACEHOLDER_MARK), `${name} marks every narration`);
+      assert.ok(scene.on_screen_text.startsWith(PLACEHOLDER_MARK), `${name} marks every screen text`);
+    }
+  }
+  for (const name of ['repo-tour', 'repo-short']) {
+    assert.ok(TEMPLATES[name].scenes.length >= 2, `${name} exists with its repository beats`);
+    assert.ok(TEMPLATES[name].scenes.every((scene) => scene.purpose.length > 0), `${name} names every beat`);
+  }
+});
+
 test("a template's scenes add up to the duration it promises", () => {
   for (const [name, template] of Object.entries(TEMPLATES)) {
     const seconds = template.scenes.map((scene) => scene.duration_seconds);
@@ -95,7 +113,11 @@ test('every seeded scene is a planned placeholder whose words are marked for rep
 
     data.scenes.forEach((scene, index) => {
       const where = `${name} scene ${index + 1}`;
-      assert.equal(scene.id, `scene-0${index + 1}`, `${where} is numbered the way a storyboard numbers`);
+      assert.equal(
+        scene.id,
+        `scene-${String(index + 1).padStart(2, '0')}`,
+        `${where} is numbered the way a storyboard numbers`,
+      );
       assert.deepEqual(
         scene.visual,
         { type: 'placeholder', status: 'planned' },

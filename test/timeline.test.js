@@ -178,6 +178,25 @@ test('a reorder is written where preview and export read it', (t) => {
   );
 });
 
+test('a timeline reads and writes one of the eight joins', (t) => {
+  const dir = assembled(t);
+  const written = writeTimeline({
+    dir,
+    scenes: [
+      { id: 'scene-01' },
+      { id: 'scene-02', transition_in: 'wipe' },
+      { id: 'scene-03', transition_in: 'circle' },
+    ],
+  });
+
+  assert.deepEqual(written.scenes.map((scene) => scene.transition_in), ['fade', 'wipe', 'circle']);
+  assert.deepEqual(
+    timelineOf({ dir }).scenes.map((scene) => scene.transition_in),
+    ['fade', 'wipe', 'circle'],
+    'the joins come back from the file the timeline wrote',
+  );
+});
+
 test('a retime is where the film starts a scene, and the length stays the storyboard', (t) => {
   const dir = assembled(t);
   const before = timelineOf({ dir });
@@ -423,11 +442,11 @@ test('an edit the cut cannot hold is refused, and the file is left alone', (t) =
     },
     {
       scenes: [
-        { id: 'scene-01', transition_in: 'wipe' },
+        { id: 'scene-01', transition_in: 'spiral' },
         { id: 'scene-02' },
         { id: 'scene-03' },
       ],
-      reason: /scene-01 transition_in "wipe" is not one of cut, fade/,
+      reason: /scene-01 transition_in "spiral" is not one of cut, fade, dissolve/, 
     },
     {
       scenes: [{ start_seconds: 0 }, { id: 'scene-02' }, { id: 'scene-03' }],
