@@ -216,7 +216,11 @@ export function createMockBackend({ dir, model = 'mock-video-1', software = 'uns
     }
 
     const text = placeholderText({ id, type, settings, model, software });
-    const absolute = join(root, GENERATED_DIRECTORY, `${id}.${MOCK_TYPES[type]}`);
+    // A take run names its shooting in the leaf, and the placeholder lands beside the other takes
+    // under that number rather than over them: the four files are the comparison one of them will
+    // be approved against. No leaf, no number: the single shot writes the asset it always wrote.
+    const number = Number.isInteger(settings.take) && settings.take >= 1 ? `.${settings.take}` : '';
+    const absolute = join(root, GENERATED_DIRECTORY, `${id}${number}.${MOCK_TYPES[type]}`);
 
     inFlight = id;
     try {
