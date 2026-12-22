@@ -24,6 +24,14 @@ promotes the heading below to a version and a date.
   did, and the file `docs/formats.md` describes is the file the tool writes. Proved by
   `test/planner.test.js`.
 
+- **75a9142** · 2026-12-21 · Add the clipspindle user guide: `docs/user-guide.md` is the CLI written
+  for a person rather than a plan - organized by what you want to do, with every assertion traced
+  to a `file:line` or to a read-only command run, and the write verbs marked as documented rather
+  than re-executed. `README.md` links it beside the format contract, and the stamped entry below
+  is what `changelog.mjs --stamp` filled in when this commit touched the file. No source or test
+  file is touched. Proved by `test/changelog.test.js`, which holds every entry to a proof in the
+  tree, and by the badge and README checks, which are green on a docs-only diff.
+
 - **b866a74** · 2026-12-21 · Write a dotted key quoted so the writer records what
   checkPatch accepts — `docs/formats.md` lists `visual.prompt` as a field a variant may change
   and `checkPatch` agrees, but `fromValue` in `src/yaml.js` refused every key that was not a bare
