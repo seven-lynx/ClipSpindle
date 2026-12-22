@@ -30,7 +30,9 @@ spring-launch/
 
 `docs/formats.md` is the contract for all of that: the schema version, the files a person writes,
 the visual types and asset states the validator enforces, the closed list of aspect ratios, the
-record a job leaves, and the YAML subset the reader accepts.
+record a job leaves, and the YAML subset the reader accepts. `docs/user-guide.md` is the guide for
+the person using it: every verb, its flags and defaults, and the recipes, organized by what you
+want to do rather than by source layout.
 
 ## Requirements
 
@@ -81,7 +83,8 @@ node bin/clipspindle.js preview spring-launch
 `validate` answers `nothing to report`, `assemble` writes `edit/rough-cut.yaml` with the four scenes
 in order, and `preview` renders thirty seconds to `edit/preview.mp4` - a real film of the template's
 placeholder scenes, with no model and no imported media involved. `export spring-launch --format
-vertical` writes `exports/vertical.mp4` and the record beside it.
+vertical` writes `exports/vertical.mp4`, the record beside it, the report that says it shipped, and
+`vertical-publish.txt` - the copy a person pastes into an upload form.
 
 The scenes a template writes say `TODO:` where its opinion ends and yours begins. To plan from your
 own words instead, fill in `brief.md` (`## What this is` is the one section `plan` reads) and then:
@@ -124,12 +127,24 @@ Every action has a command, and each one is a thin verb over the engine in `src/
 | `variant [dir]` | Read the alternates `edit/variants.yaml` holds, apply one with `--name`, or record one from a patch file with `--record`. |
 | `brand [dir]` | Read the kits `brands/` holds: one row per kit with its file and the blocks it states. |
 | `preview [dir]` | Render the cut at preview size, to `edit/preview.mp4`. |
-| `export [dir]` | Render a delivery version of the cut, into `exports/`, in one of `landscape`, `vertical`, `square`, `portrait`, `classic` or `tall`. |
+| `export [dir]` | Render a delivery version of the cut, into `exports/`, in one of `landscape`, `vertical`, `square`, `portrait`, `classic` or `tall`, with `--platform` for the place it is going. |
 
 `--json` prints any report as data rather than as text, which is what a script wants. The exit codes
 keep "it did it" (`0`) apart from "the project says no" (`1`) and "you typed it wrong" (`2`), so a
 script never has to read a sentence to find out which happened. A machine another job holds is the
 one refusal there is nothing to fix: the run exits `3`, and what a script does is wait.
+
+## The pack
+
+`export` writes four things into `exports/`: the film, the record of the settings the render used, a
+report that folds every check into `pass`, `warn` or `fail`, and `<format>-publish.txt` - the title
+candidates, the tags, the label that says a model made part of what you are looking at, where each
+asset came from, and the quality lines, in the language the film is in. Naming a platform -
+`shorts`, `tiktok`, `reels`, `feed` or `wide` - cuts the copy to that place's caps and says what the
+film breaks there.
+
+Nothing is uploaded, and nothing leaves the machine: the pack is a folder you drag into a backend
+yourself, and this tool holds no key and opens no connection of its own.
 
 ## The page
 
