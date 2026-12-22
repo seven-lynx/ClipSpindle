@@ -46,7 +46,7 @@ promotes the heading below to a version and a date.
   inserts turns `cli` to `building` beside the `live` its entry states, which is #22's question
   rather than this step's answer. Proved by `test/templates.test.js`.
 
-- **pending** · 2026-12-21 · Write a dotted key quoted so the writer records what
+- **b866a74** · 2026-12-21 · Write a dotted key quoted so the writer records what
   checkPatch accepts — `docs/formats.md` lists `visual.prompt` as a field a variant may change
   and `checkPatch` agrees, but `fromValue` in `src/yaml.js` refused every key that was not a bare
   word, so `variant --record` passed the field check and then tripped on the write (#29). A key the
