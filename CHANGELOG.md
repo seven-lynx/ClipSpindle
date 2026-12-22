@@ -16,7 +16,27 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Wrap the changelog line the render segment added — the entry for
+- **pending** · 2026-12-21 · The morning report — `job` prints each scene as takes made, the kept
+  take and the refused takes with its seconds, and closes with the total seconds spent and the
+  one command to run next (`generate` until the record is complete, then `assemble`). `job --json`
+  carries the same numbers as `report` beside the record and log, the same object `GET /api/job`
+  answers with (`jobReport` in `src/jobs.js`). Proved by `test/cli.test.js`.
+
+- **b4c397e** · 2026-12-21 · The run takes every shot — a `quality` job now resumes a scene partway
+  through its takes: a take that landed stays on the step's `takes` list, the step stays `pending`
+  until the last shooting lands, and `generateProject` takes the finished takes back as `resume` so
+  the model is not asked to roll them again. A scene a killed run left `queued` or `generating` is
+  opened as work instead of being reported as nothing owed, and every run releases `jobs/gpu.lock`
+  when it ends or falls over. The retry budget still applies per take and a refused scene is
+  written down while the night continues to the next. `docs/formats.md` states the step and asset
+  states as a resume reads them. Proved by `test/jobs.test.js` and `test/generate.test.js`.
+
+- **4d2facb** · 2026-12-21 · Merge pull request #35 from
+  seven-lynx/feat/33-a-render-worth-the-wait — the merge that put the render-cost segment on
+  `main`, with `9583fc2`, `39b8127`, `ecb7cd3` and `f0c0459` in its branch. Proved by
+  `test/changelog.test.js`.
+
+- **f0c0459** · 2026-12-21 · Wrap the changelog line the render segment added — the entry for
   `9583fc2` ran to 102 columns and `test/changelog.test.js` refused it at the gate; the line is
   wrapped at the house width and the entry's words are unchanged. Proved by
   `test/changelog.test.js`.

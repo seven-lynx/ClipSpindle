@@ -50,7 +50,7 @@ import { pathToFileURL } from 'node:url';
 import { BackendError } from '../src/backends/index.js';
 import { backendFor } from '../src/backends/select.js';
 import { GenerationError } from '../src/generate.js';
-import { DEFAULT_JOB, JobError, readJob, runJob } from '../src/jobs.js';
+import { DEFAULT_JOB, JobError, jobReport, readJob, runJob } from '../src/jobs.js';
 import { requestCancel } from '../src/jobs/cancel.js';
 import { LogError, readLog } from '../src/logs.js';
 import { ProfileError } from '../src/profiles.js';
@@ -264,7 +264,8 @@ function jobOf(body, fallback) {
  * `null` record and an empty log, which is a state to report rather than a failure.
  */
 function jobState({ dir, job }) {
-  return { job, defaultJob: DEFAULT_JOB, record: readJob({ dir, job }), log: readLog({ dir, job }) };
+  const record = readJob({ dir, job });
+  return { job, defaultJob: DEFAULT_JOB, record, log: readLog({ dir, job }), report: jobReport({ record, job }) };
 }
 
 /**

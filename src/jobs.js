@@ -270,6 +270,35 @@ export function describeStep(step) {
 }
 
 /**
+ * The morning screen's numbers, read from the record rather than a second history.
+ *
+ * Per scene: how many takes were made, the take kept (take one until a person names another), how
+ * many takes were refused, and the seconds the step spent. Totals fold the same numbers, and
+ * `next` names the one command that moves the project on: a run that is not complete is resumed
+ * with `generate`, and a finished one is assembled.
+ */
+export function jobReport({ record = null, job = DEFAULT_JOB } = {}) {
+  const steps = Array.isArray(record?.steps) ? record.steps : [];
+  const scenes = steps.map((step) => {
+    const listed = Array.isArray(step.takes) ? step.takes.length : 0;
+    const made = listed > 0 ? listed : typeof step.path === 'string' && step.path !== '' ? 1 : 0;
+    const kept = made === 0 ? 0 : Number.isInteger(step.kept) && step.kept >= 1 ? step.kept : 1;
+    const refused = made === 0 ? 0 : made - 1;
+    const seconds = typeof step.seconds === 'number' && Number.isFinite(step.seconds) ? step.seconds : 0;
+    return { id: step.id, state: step.state, made, kept, refused, seconds };
+  });
+  const totals = {
+    made: scenes.reduce((sum, scene) => sum + scene.made, 0),
+    kept: scenes.filter((scene) => scene.made > 0).length,
+    refused: scenes.reduce((sum, scene) => sum + scene.refused, 0),
+    seconds: Math.round(scenes.reduce((sum, scene) => sum + scene.seconds, 0) * 10) / 10,
+  };
+  const flag = job === DEFAULT_JOB ? '' : ` --job ${job}`;
+  const next = record !== null && record.state === 'complete' ? 'clipspindle assemble' : `clipspindle generate${flag}`;
+  return { scenes, totals, next };
+}
+
+/**
  * Write the record whole.
  *
  * Whole rather than in place: a job record is a few lines, and a reader that met half of one would
@@ -441,7 +470,7 @@ function watched(options, made, signal) {
  * `signal.check` runs before each step, so a cancel asked for between two scenes costs nothing: no
  * model is asked, and the step is still `pending` when the run stops.
  */
-function recording(made, opened) {
+function recording(made, opened, totalTakes = null) {
   const { log, signal } = opened;
   let producer = {};
   const pass = (method) => async (...args) => made[method](...args);
@@ -482,25 +511,27 @@ function recording(made, opened) {
         seed: seedFor(opened.job, take === null || take <= 1 ? id : `${id}/${take}`),
       };
       const started = Date.now();
+      const prior = opened.record.steps.find((step) => step.id === id) ?? {};
 
       try {
         const asset = await made.run({ ...task, settings }, watched(options, made, signal));
-        const prior = opened.record.steps.find((step) => step.id === id) ?? {};
         const held = Array.isArray(prior.takes) ? prior.takes : [];
         const spent = Math.round((Date.now() - started) / 100) / 10;
 
         // A take run records every shooting the moment it lands, and the step itself names the
         // first: the files beside it are the comparison, and `keepTake` is the verb that says which
-        // one the film answers to. A resume restating take one starts the list again rather than
-        // appending beside the one the interrupted run left behind.
+        // one the film answers to. A take a killed process left behind is kept on the list and the
+        // step stays `pending` until the last shooting lands, so a resume knows both what is done
+        // and what is still owed.
         const takes =
           take === null
             ? null
             : [
                 ...(take === 1 ? [] : held.filter((entry) => entry.take !== take)),
                 { take, seed: settings.seed, path: asset?.path ?? null, bytes: asset?.bytes ?? null, seconds: spent },
-              ];
-        const first = take === null || take === 1 ? takes?.[0] ?? null : held[0] ?? takes[0];
+              ].sort((left, right) => left.take - right.take);
+        const complete = take === null || !Number.isInteger(totalTakes) || take >= totalTakes;
+        const first = takes === null ? null : takes[0] ?? null;
         const recorded = asset?.settings ?? settings;
         const seconds =
           takes === null
@@ -511,7 +542,7 @@ function recording(made, opened) {
 
         saveStep(opened, {
           id,
-          state: 'done',
+          state: complete ? 'done' : 'pending',
           ...producer,
           path: first?.path ?? asset?.path ?? null,
           bytes: first?.bytes ?? asset?.bytes ?? null,
@@ -531,10 +562,13 @@ function recording(made, opened) {
         return asset;
       } catch (error) {
         if (error instanceof CancelledError) {
-          saveStep(opened, { id, state: 'pending' });
+          saveStep(opened, {
+            id,
+            state: 'pending',
+            ...(Array.isArray(prior.takes) && prior.takes.length > 0 ? { takes: prior.takes } : {}),
+          });
           log.append('cancelled', { subject: id, detail: error.message });
         } else if (error instanceof BackendError) {
-          const prior = opened.record.steps.find((step) => step.id === id) ?? {};
           // The takes that landed are kept in the record even beside a failed step: a scene whose
           // third shooting fell over still has two shootings a person can judge, and the point of
           // the list is that none of them is deleted.
@@ -705,7 +739,7 @@ export async function runJob({ dir, backend, job = DEFAULT_JOB, onCost = null, m
 
     const report = await generateProject({
       dir: opened.dir,
-      backend: recording(retrying(made, { profile, log }), opened),
+      backend: recording(retrying(made, { profile, log }), opened, profile.takes),
       ids: owed.map((step) => step.id),
       onCost,
       max_seconds,
@@ -716,6 +750,7 @@ export async function runJob({ dir, backend, job = DEFAULT_JOB, onCost = null, m
       cancel: signal,
       onVoice: (event) => log.append(event.event, { subject: event.subject, detail: event.detail ?? null }),
       takes: profile.takes,
+      resume: resumedTakes(owed, planned.dir, profile.takes),
     });
 
     record.state = report.cancelled ? 'cancelled' : closed(record);
@@ -727,6 +762,33 @@ export async function runJob({ dir, backend, job = DEFAULT_JOB, onCost = null, m
     slot?.release();
     signal.clear();
   }
+}
+
+/**
+ * The takes a killed process already landed, keyed by scene id, for `generateProject` to skip.
+ *
+ * A take counts only when its file is still on disk: the record is the claim and the tree is the
+ * fact, the same rule `nextSteps` holds a done step to. A step that never ran, or whose takes are
+ * all gone, contributes nothing and its scene is shot from take one.
+ */
+function resumedTakes(steps, dir, takes) {
+  const resume = {};
+
+  for (const step of steps) {
+    const landed = (Array.isArray(step.takes) ? step.takes : [])
+      .filter(
+        (entry) =>
+          Number.isInteger(entry?.take) &&
+          entry.take >= 1 &&
+          entry.take <= takes &&
+          present({ path: entry.path }, dir),
+      )
+      .map((entry) => ({ take: entry.take, path: entry.path, bytes: entry.bytes ?? null }));
+
+    if (landed.length > 0) resume[step.id] = landed;
+  }
+
+  return Object.keys(resume).length === 0 ? null : resume;
 }
 
 /**

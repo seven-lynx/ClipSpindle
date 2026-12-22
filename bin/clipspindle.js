@@ -50,7 +50,7 @@ import {
 } from '../src/export.js';
 import { BudgetError, GenerationError } from '../src/generate.js';
 import { InitError, initProject } from '../src/init.js';
-import { DEFAULT_JOB, JOB_ID, JobError, describeStep, keepTake, readJob, runJob } from '../src/jobs.js';
+import { DEFAULT_JOB, JOB_ID, JobError, describeStep, jobReport, keepTake, readJob, runJob } from '../src/jobs.js';
 import { requestCancel } from '../src/jobs/cancel.js';
 import { LogError, readLog, renderLog } from '../src/logs.js';
 import { OverlayError } from '../src/overlays.js';
@@ -903,11 +903,13 @@ const COMMANDS = {
       // the one `GET /api/job` answers with, so the two surfaces describe a run the same way.
       const loaded = readProject(positionals[0] ?? process.cwd());
       const job = jobName(flags);
+      const record = readJob({ dir: loaded.dir, job });
       const state = {
         job,
         defaultJob: DEFAULT_JOB,
-        record: readJob({ dir: loaded.dir, job }),
+        record,
         log: readLog({ dir: loaded.dir, job }),
+        report: jobReport({ record, job }),
       };
 
       if (flags.json) {
@@ -918,18 +920,27 @@ const COMMANDS = {
       const steps = Array.isArray(state.record?.steps) ? state.record.steps : [];
       const made = steps.filter((step) => step.state === 'done').length;
       const count = steps.length === 1 ? 'step' : 'steps';
+      const takeCount = state.report.totals.made === 1 ? 'take' : 'takes';
 
       process.stdout.write(
         [
           state.record === null
             ? `${job}: no run yet`
             : `${job}: ${state.record.state} - ${made} of ${steps.length} ${count} made`,
-          ...steps.flatMap((step) => {
+          ...steps.flatMap((step, index) => {
+            const scene = state.report.scenes[index];
             const heading = `  ${line(step.id, step.state, step.backend, step.model, step.reason)}`;
+            const counts =
+              `    ${scene.made} take${scene.made === 1 ? '' : 's'} made, kept ${scene.kept}, ` +
+              `${scene.refused} refused, ${seconds(scene.seconds)}`;
             const described = describeStep(step);
-            return described === null ? [heading] : [heading, `    ${described}`];
+            return described === null ? [heading, counts] : [heading, counts, `    ${described}`];
           }),
           ...(state.log.length === 0 ? [] : ['', renderLog(state.log).trimEnd()]),
+          '',
+          `  total ${state.report.totals.made} ${takeCount} made, ${state.report.totals.kept} kept, ` +
+            `${state.report.totals.refused} refused, ${seconds(state.report.totals.seconds)} spent - ` +
+            `next: ${state.report.next}`,
           '',
         ].join('\n'),
       );

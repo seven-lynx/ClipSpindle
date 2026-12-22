@@ -226,7 +226,11 @@ test('the types a run fills are the two a model makes, and the work states are t
   assert.deepEqual(GENERATED_TYPES, ['generated_video', 'generated_image']);
   assert.deepEqual(Object.keys(MOCK_TYPES), GENERATED_TYPES, 'the mock makes the same two');
   assert.deepEqual(Object.keys(LOCAL_TYPES), GENERATED_TYPES, 'and so does the local backend');
-  assert.deepEqual(WORK_STATES, ['planned', 'stale'], 'the states a generate run treats as work');
+  assert.deepEqual(
+    WORK_STATES,
+    ['planned', 'stale', 'queued', 'generating'],
+    'the states a generate run treats as work, including the two a killed run leaves open',
+  );
 });
 
 test('a scene the run cannot fill is skipped with its reason, not failed', () => {
@@ -611,6 +615,25 @@ test('ready is not work, stale is, and a named scene runs in whatever state it i
     'a failed scene is retried on its own',
   );
   assert.equal(scene(dir, 'scene-01').visual.status, 'ready', 'and its neighbour is untouched');
+});
+
+test('a scene a killed run left queued or generating is re-opened as work', async (t) => {
+  const dir = planned(t);
+  updateScene(dir, 'scene-01', { 'visual.status': 'generating' });
+  updateScene(dir, 'scene-02', { 'visual.status': 'queued' });
+  const { backend, calls } = recorded(createMockBackend({ dir }));
+
+  const report = await generateProject({ dir, backend });
+
+  assert.deepEqual(
+    report.scenes.map((each) => [each.id, each.status]),
+    [
+      ['scene-01', 'ready'],
+      ['scene-02', 'ready'],
+    ],
+    'the states a killed process leaves are work rather than nothing owed',
+  );
+  assert.equal(calls.filter((call) => call === 'run').length, 2, 'both left-open scenes were shot again');
 });
 
 test('a backend that cannot run refuses the whole run before a scene moves', async (t) => {
@@ -1024,6 +1047,39 @@ test('a cancel between takes puts the scene back and keeps what was already shot
   assert.equal(report.cancelled, true);
   assert.deepEqual(written, [1], 'the first shooting landed, the second stopped');
   assert.equal(scene(dir, 'scene-01').visual.status, 'planned', 'the scene went back where the run found it');
+});
+
+test('a resumed scene asks only for the takes the record does not hold', async (t) => {
+  const dir = planned(t);
+  const seen = [];
+  const { backend } = staged({
+    run: (task) => {
+      seen.push(`${task.scene.id}/${task.settings.take}`);
+      return {
+        scene: task.scene.id,
+        type: task.scene.visual.type,
+        path: `assets/generated/${task.scene.id}.${task.settings.take}.mp4`,
+        bytes: 7,
+        settings: task.settings,
+      };
+    },
+  });
+
+  const report = await generateProject({
+    dir,
+    backend,
+    ids: ['scene-01'],
+    takes: 4,
+    resume: { 'scene-01': [{ take: 1, path: 'assets/generated/scene-01.1.mp4', bytes: 5 }] },
+  });
+
+  assert.deepEqual(seen, ['scene-01/2', 'scene-01/3', 'scene-01/4'], 'take one is not shot a second time');
+  assert.deepEqual(
+    report.scenes[0].takes.map((entry) => entry.take),
+    [1, 2, 3, 4],
+    'and the report still names every take',
+  );
+  assert.equal(report.scenes[0].path, 'assets/generated/scene-01.1.mp4', 'the first take stays the default');
 });
 
 test('a take count that is not a whole shooting of at least one scene is a caller bug', async (t) => {

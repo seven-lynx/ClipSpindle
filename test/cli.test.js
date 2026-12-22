@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 import { assembleProject } from '../src/assemble.js';
 import { backendFor } from '../src/backends/select.js';
 import { BRAND_DIRECTORY, applyBrand, listBrandKits, readBrandKit, writeBrandKit } from '../src/brand.js';
-import { DEFAULT_JOB, openJob, readJob, runJob } from '../src/jobs.js';
+import { DEFAULT_JOB, jobReport, openJob, readJob, runJob } from '../src/jobs.js';
 import { readLog } from '../src/logs.js';
 import { readProject } from '../src/project.js';
 import { status } from '../src/status.js';
@@ -287,6 +287,7 @@ test('a script drives a whole project, and every read is the report the engine m
       defaultJob: DEFAULT_JOB,
       record: readJob({ dir, job: DEFAULT_JOB }),
       log: readLog({ dir, job: DEFAULT_JOB }),
+      report: jobReport({ record: readJob({ dir, job: DEFAULT_JOB }), job: DEFAULT_JOB }),
     },
     'job --json is the object GET /api/job answers with',
   );
@@ -1040,14 +1041,79 @@ test('job prints the record and the log, and cancel asks a run to stop', (t) => 
   assert.match(state.stdout, /^01  opened/m, 'the log line the run wrote first');
   assert.match(
     state.stdout,
+    /^ {4}1 take made, kept 1, 0 refused, \d+(\.\d+)?s$/m,
+    'each scene says what it made, the take kept and the takes refused',
+  );
+  assert.match(
+    state.stdout,
     /^ {4}\d+(\.\d+)?s, 25 steps, 480x848, \d+ frames$/m,
     'and each step prints one line of what it spent and bought, not the record block',
+  );
+  assert.match(
+    state.stdout,
+    /^ {2}total 2 takes made, 2 kept, 0 refused, \d+(\.\d+)?s spent - next: clipspindle assemble$/m,
+    'a closing line totals the seconds and names the command to run next',
   );
 
   const stopped = clipspindle(['cancel', '--job', 'take-2'], dir);
   assert.equal(stopped.status, 0, stopped.stderr);
   assert.equal(stopped.stdout.trim(), 'jobs/take-2.cancel written - the run stops at its next step');
   assert.equal(existsSync(join(dir, 'jobs', 'take-2.cancel')), true, 'the marker a run asks about');
+});
+
+test('job prints the takes made, the one kept and the takes refused, and --json carries the same numbers', (t) => {
+  const dir = planned(t);
+  const file = join(dir, 'project.yaml');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('low-memory', 'quality'));
+
+  const run = clipspindle(['generate'], dir);
+  assert.equal(run.status, 0, run.stderr);
+  const kept = clipspindle(['approve', 'scene-01', '--take', '2'], dir);
+  assert.equal(kept.status, 0, kept.stderr);
+
+  const text = clipspindle(['job'], dir);
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, /^ {4}4 takes made, kept 2, 3 refused, \d+(\.\d+)?s$/m);
+  assert.match(text.stdout, /^ {4}4 takes made, kept 1, 3 refused, \d+(\.\d+)?s$/m);
+  assert.match(
+    text.stdout,
+    /^ {2}total 8 takes made, 2 kept, 6 refused, \d+(\.\d+)?s spent - next: clipspindle assemble$/m,
+  );
+
+  const data = clipspindle(['job', '--json'], dir);
+  assert.equal(data.status, 0, data.stderr);
+  const held = JSON.parse(data.stdout);
+  assert.deepEqual(
+    held.report.scenes.map((scene) => [scene.id, scene.made, scene.kept, scene.refused]),
+    [
+      ['scene-01', 4, 2, 3],
+      ['scene-02', 4, 1, 3],
+    ],
+    'the numbers the text printed are the numbers the data carries',
+  );
+  assert.deepEqual(
+    [held.report.totals.made, held.report.totals.kept, held.report.totals.refused],
+    [8, 2, 6],
+  );
+  assert.equal(
+    held.report.totals.seconds,
+    Math.round(held.record.steps.reduce((sum, step) => sum + step.seconds, 0) * 10) / 10,
+    'the seconds total is the sum of the steps',
+  );
+  assert.equal(held.report.next, 'clipspindle assemble');
+});
+
+test('job names the next command for a project with no run and for a named job', (t) => {
+  const dir = planned(t);
+
+  const none = clipspindle(['job'], dir);
+  assert.equal(none.status, 0, none.stderr);
+  assert.match(none.stdout, /^generate: no run yet$/m);
+  assert.match(none.stdout, /next: clipspindle generate$/m);
+
+  const named = clipspindle(['job', '--job', 'take-2'], dir);
+  assert.equal(named.status, 0, named.stderr);
+  assert.match(named.stdout, /next: clipspindle generate --job take-2$/m, 'the job flag travels with the command');
 });
 
 test('a verb that cannot do its work refuses in the engine words and exits 1', (t) => {
