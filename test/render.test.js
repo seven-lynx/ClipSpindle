@@ -19,7 +19,14 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { TRANSITIONS, TRANSITION_SECONDS, assembleProject } from '../src/assemble.js';
-import { DEFAULT_GRADE, applyBrand, BRAND_DIRECTORY, writeBrandKit } from '../src/brand.js';
+import {
+  DEFAULT_GRADE,
+  LOGO_CORNERS,
+  LOGO_DEFAULTS,
+  applyBrand,
+  BRAND_DIRECTORY,
+  writeBrandKit,
+} from '../src/brand.js';
 import {
   CAPTION_EXTENSION,
   DEFAULT_FORMAT,
@@ -33,7 +40,7 @@ import {
   srtText,
 } from '../src/export.js';
 import { initProject } from '../src/init.js';
-import { planOverlays } from '../src/overlays.js';
+import { LOWER_THIRD_SECONDS, planOverlays } from '../src/overlays.js';
 import { planProject } from '../src/planner.js';
 import { PROJECT_FILE, ROUGH_CUT_FILE, STORYBOARD_FILE, readProject } from '../src/project.js';
 import {
@@ -48,6 +55,7 @@ import {
   END_CARD_SCENE,
   FADE_SECONDS,
   IMAGE_EXTENSIONS,
+  LOGO_MARGIN,
   PREVIEW_FILE,
   PREVIEW_LONG_EDGE,
   RenderError,
@@ -167,6 +175,14 @@ function fontFile(dir) {
   const relative = 'assets/graphics/brand/inter.ttf';
   mkdirSync(join(dir, 'assets/graphics/brand'), { recursive: true });
   writeFileSync(join(dir, relative), 'not really a font');
+  return relative;
+}
+
+/** A logo file in the project, at the project-relative path a kit names its mark by. */
+function logoFile(dir) {
+  const relative = 'assets/graphics/brand/logo.png';
+  mkdirSync(join(dir, 'assets/graphics/brand'), { recursive: true });
+  writeFileSync(join(dir, relative), 'not really a logo');
   return relative;
 }
 
@@ -1077,6 +1093,167 @@ test('a card states its words in the rectangle the overlays measured', (t) => {
       `fontsize=${card.rect.height}:fontcolor=${KIT.colors.text}:x=${card.rect.x}:y=${card.rect.y}:expansion=none`,
     ),
     'the size, the colour and the corner are the ones the plan measured rather than constants',
+  );
+});
+
+test('a kit draws its logo on every frame at the corner, size and opacity it states', (t) => {
+  const dir = cut(t);
+  const path = logoFile(dir);
+  writeBrandKit({
+    dir,
+    kit: {
+      ...KIT,
+      logo: { path, corner: 'bottom-left', size: 0.2, opacity: 0.75 },
+    },
+  });
+
+  const plan = planRender({ dir });
+  const { args } = renderArgv({ plan });
+  const script = filterText(plan);
+  const width = Math.round(plan.frame.width * 0.2);
+  const margin = Math.round(Math.min(plan.frame.width, plan.frame.height) * LOGO_MARGIN);
+  const input = plan.scenes.length;
+
+  assert.deepEqual(plan.findings, []);
+  assert.deepEqual(plan.brand.logo, {
+    path,
+    presence: 'present',
+    corner: 'bottom-left',
+    size: 0.2,
+    opacity: 0.75,
+  });
+  assert.ok(args.includes(join(dir, path)), 'the logo is an input by its project path');
+  assert.ok(
+    script.includes(`[${input}:v]scale=${width}:-1,format=rgba,colorchannelmixer=aa=0.75[logo]`),
+    script,
+  );
+  assert.ok(
+    script.includes(`[vraw][logo]overlay=x=${margin}:y=main_h-overlay_h-${margin}:format=auto[v]`),
+    script,
+  );
+  assert.equal(script.includes('enable='), false, 'and every frame of the film carries it');
+});
+
+test('a logo may sit in each corner the kit names', (t) => {
+  const dir = cut(t);
+  const path = logoFile(dir);
+  const margin = Math.round(Math.min(planRender({ dir }).frame.width, planRender({ dir }).frame.height) * LOGO_MARGIN);
+  const left = String(margin);
+  const top = String(margin);
+  const right = `main_w-overlay_w-${margin}`;
+  const bottom = `main_h-overlay_h-${margin}`;
+  const expected = {
+    'top-left': [left, top],
+    'top-right': [right, top],
+    'bottom-left': [left, bottom],
+    'bottom-right': [right, bottom],
+  };
+
+  for (const corner of LOGO_CORNERS) {
+    writeBrandKit({ dir, kit: { ...KIT, logo: { path, corner, size: 0.1, opacity: 1 } } });
+    const script = filterText(planRender({ dir }));
+    assert.ok(
+      script.includes(`[vraw][logo]overlay=x=${expected[corner][0]}:y=${expected[corner][1]}:format=auto[v]`),
+      `${corner}: ${script}`,
+    );
+  }
+});
+
+test('a logo path without placement draws at the default corner, size and opacity', (t) => {
+  const dir = cut(t);
+  const path = logoFile(dir);
+  writeBrandKit({ dir, kit: { ...KIT, logo: path } });
+
+  const plan = planRender({ dir });
+  const script = filterText(plan);
+  const width = Math.round(plan.frame.width * LOGO_DEFAULTS.size);
+  const margin = Math.round(Math.min(plan.frame.width, plan.frame.height) * LOGO_MARGIN);
+
+  assert.equal(plan.brand.logo.corner, LOGO_DEFAULTS.corner);
+  assert.equal(plan.brand.logo.size, LOGO_DEFAULTS.size);
+  assert.equal(plan.brand.logo.opacity, LOGO_DEFAULTS.opacity);
+  assert.ok(
+    script.includes(
+      `scale=${width}:-1,format=rgba,colorchannelmixer=aa=${LOGO_DEFAULTS.opacity}[logo]`,
+    ),
+    script,
+  );
+  assert.ok(
+    script.includes(`overlay=x=main_w-overlay_w-${margin}:y=${margin}:format=auto[v]`),
+    script,
+  );
+});
+
+test('a kit that states no logo draws no overlay and renders as it did', (t) => {
+  const plan = planRender({ dir: kitted(t) });
+  const { args } = renderArgv({ plan });
+  const script = filterText(plan);
+
+  assert.equal(plan.brand.logo, null);
+  assert.equal(script.includes('overlay='), false);
+  assert.equal(script.includes('[logo]'), false);
+  assert.equal(args.includes(join(plan.dir, 'assets/graphics/brand/logo.png')), false);
+  assert.equal(script.includes('[vraw]'), false, 'the film still ends on the same label');
+});
+
+test('a missing logo is reported once for the whole film', (t) => {
+  const dir = cut(t);
+  const path = logoFile(dir);
+  writeBrandKit({ dir, kit: { ...KIT, logo: path } });
+  rmSync(join(dir, path));
+
+  const plan = planRender({ dir });
+  const missing = plan.findings.filter((finding) => finding.field === 'logo');
+
+  assert.equal(missing.length, 1);
+  assert.equal(missing[0].code, 'asset-missing');
+  assert.equal(missing[0].message, `brands/default.yaml: logo "${path}" is not a file`);
+  assert.equal(plan.brand.logo.presence, 'missing');
+  assert.equal(filterText(plan).includes('overlay='), false, 'and there is no logo to draw');
+});
+
+test('a kit lower third is drawn as an accent band with the name and title in the kit type', (t) => {
+  const dir = cut(t);
+  const path = fontFile(dir);
+  writeBrandKit({
+    dir,
+    kit: {
+      ...KIT,
+      fonts: [{ family: 'Inter', path }],
+      lower_third: { founder: { name: 'Maya Chen', title: 'Founder, Acme' } },
+    },
+  });
+  updateScene(dir, 'scene-01', { lower_third: 'founder' });
+
+  const plan = planRender({ dir });
+  const lower = plan.lower_thirds.find((layer) => layer.scene === 'scene-01');
+  const script = filterText(plan);
+
+  assert.ok(lower, 'the scene names the lower third it draws');
+  assert.equal(lower.start_seconds, 0);
+  assert.equal(lower.end_seconds, LOWER_THIRD_SECONDS, 'up for three seconds');
+  assert.deepEqual(lower.lines, ['Maya Chen', 'Founder, Acme']);
+  assert.deepEqual(plan.brand.lower_third, {
+    founder: { name: 'Maya Chen', title: 'Founder, Acme' },
+  });
+  assert.ok(
+    script.includes(
+      `drawbox=x=${lower.rect.x}:y=${lower.rect.y}:w=${lower.rect.width}:h=${lower.rect.height}:` +
+        `color=${KIT.colors.accent}:t=fill:enable=between(t\\,0\\,${LOWER_THIRD_SECONDS})`,
+    ),
+    script,
+  );
+  assert.ok(script.includes('drawtext=text=Maya Chen:fontfile='), script);
+  assert.ok(script.includes('inter.ttf'), 'the kit type draws the name');
+  assert.ok(script.includes('text=Founder\\, Acme'), 'and the title is drawn beside it');
+  assert.ok(script.includes(`fontcolor=${KIT.colors.background}`), 'on the accent band');
+
+  const preview = planRender({ dir, longEdge: PREVIEW_LONG_EDGE });
+  const scaled = preview.lower_thirds.find((layer) => layer.scene === 'scene-01');
+  assert.ok(scaled.rect.width < lower.rect.width, 'a preview draws the same lower third smaller');
+  assert.ok(
+    Math.abs(scaled.rect.y / preview.frame.height - lower.rect.y / plan.frame.height) < 0.01,
+    'at the same place in the picture',
   );
 });
 

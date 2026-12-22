@@ -26,6 +26,7 @@ import test from 'node:test';
 import { openSync } from 'fontkit';
 
 import { assembleProject } from '../src/assemble.js';
+import { applyBrand, writeBrandKit } from '../src/brand.js';
 import { initProject } from '../src/init.js';
 import {
   CAPTION_ADVANCE,
@@ -36,6 +37,9 @@ import {
   CAPTION_MIN_CHARS,
   CARD_BANDS,
   FONT_SAMPLE,
+  LOWER_THIRD_BAND,
+  LOWER_THIRD_BANDS,
+  LOWER_THIRD_SECONDS,
   OVERFLOW_REASONS,
   OVERLAY_PRESENCE,
   OverlayError,
@@ -43,6 +47,7 @@ import {
   captionBand,
   cardBand,
   fontFile,
+  lowerThirdBand,
   measureAdvance,
   overlayFrame,
   overlayTextWidth,
@@ -221,6 +226,17 @@ test('the words and the geometry a placement is made of are the closed lists it 
   assert.ok(CAPTION_MAX_CHARS > CAPTION_MIN_CHARS, 'and there is a ceiling above the floor to state the range');
   assert.ok(FONT_SAMPLE.length > 1 && FONT_SAMPLE.includes(' '), 'the sample is letters and the space between them');
   assert.equal(new Set(FONT_SAMPLE).size, FONT_SAMPLE.length, 'and no character of it is measured twice');
+
+  assert.equal(LOWER_THIRD_SECONDS, 3, 'a lower third is up for three seconds');
+  assert.ok(Object.isFrozen(LOWER_THIRD_BAND), 'its band is a fact, not a setting');
+  for (const [position, band] of Object.entries(CAPTION_BANDS)) {
+    const place = LOWER_THIRD_BANDS[position];
+    assert.ok(
+      place.bottom <= band.top || place.top >= band.bottom,
+      `${position}: the lower third band ${place.top}-${place.bottom} does not overlap the caption band`,
+    );
+  }
+  assert.deepEqual(LOWER_THIRD_BANDS.none, LOWER_THIRD_BAND);
 });
 
 test('the frame is the picture the project\'s shape is drawn in, and the line budget the safe area holds', (t) => {
@@ -669,6 +685,109 @@ test('a card keeps out of the caption band it is derived from', () => {
   }
 
   assert.deepEqual(CARD_BANDS.none, { top: 0.06, bottom: 0.9 }, 'a film with no caption gives the card the safe area');
+});
+
+test('a scene naming a lower third draws its name and title for three seconds, clear of the caption band', (t) => {
+  const dir = cut(t);
+  edit(dir, 'captions:\n  enabled: true\n');
+  updateScene(dir, 'scene-01', { lower_third: 'founder' });
+
+  const report = planOverlays({
+    dir,
+    lowerThirds: { founder: { name: 'Maya Chen', title: 'Founder, Acme' } },
+  });
+  const lower = report.lower_thirds[0];
+  const cue = report.captions.cues.find((row) => row.scene === 'scene-01');
+  const band = lowerThirdBand(report.frame.height, 'bottom');
+
+  assert.equal(report.lower_thirds.length, 1);
+  assert.equal(lower.scene, 'scene-01');
+  assert.equal(lower.name, 'Maya Chen');
+  assert.equal(lower.title, 'Founder, Acme');
+  assert.deepEqual(lower.lines, ['Maya Chen', 'Founder, Acme']);
+  assert.equal(lower.start_seconds, 0);
+  assert.equal(lower.end_seconds, LOWER_THIRD_SECONDS, 'up for three seconds, not the whole scene');
+  assert.ok(lower.rect.y >= band.top && lower.rect.y + lower.rect.height <= band.bottom);
+  assert.ok(lower.rect.y + lower.rect.height <= cue.rect.y, 'clear of the bottom caption band');
+  assert.deepEqual(codes(report), []);
+});
+
+test('a card, a caption and a lower third share one frame without overlapping', (t) => {
+  const dir = cut(t);
+  edit(dir, 'captions:\n  enabled: true\n');
+  updateScene(dir, 'scene-03', { lower_third: 'founder' });
+
+  const report = planOverlays({
+    dir,
+    lowerThirds: { founder: { name: 'Maya Chen', title: 'Founder, Acme' } },
+  });
+  const card = report.titles.find((row) => row.scene === 'scene-03');
+  const cue = report.captions.cues.find((row) => row.scene === 'scene-03');
+  const lower = report.lower_thirds[0];
+  const overlap = (a, b) =>
+    a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+  assert.ok(card && cue && lower);
+  assert.equal(overlap(card.rect, cue.rect), false, 'the card and the caption keep their rooms');
+  assert.equal(overlap(card.rect, lower.rect), false, 'the card and the lower third keep theirs');
+  assert.equal(overlap(cue.rect, lower.rect), false, 'and so do the caption and the lower third');
+  assert.ok(card.rect.y + card.rect.height <= lower.rect.y, 'the card sits above the lower third');
+  assert.ok(lower.rect.y + lower.rect.height <= cue.rect.y, 'and the lower third above the caption');
+  assert.deepEqual(codes(report), []);
+});
+
+test('a scene naming a lower third the kit does not state is reported', (t) => {
+  const dir = cut(t);
+  updateScene(dir, 'scene-01', { lower_third: 'founder' });
+
+  const report = planOverlays({
+    dir,
+    lowerThirds: { guest: { name: 'Sam Rivera', title: 'Guest' } },
+  });
+
+  assert.deepEqual(codes(report), ['lower-third-missing']);
+  assert.equal(report.findings[0].field, 'lower_third');
+  assert.match(report.findings[0].message, /lower thirds it states are guest/);
+  assert.deepEqual(report.lower_thirds, []);
+});
+
+test('a lower third too long for its band is reported, not cropped', (t) => {
+  const dir = cut(t);
+  updateScene(dir, 'scene-01', { lower_third: 'founder' });
+  const long = Array.from({ length: 12 }, () => 'Maya Chen and the whole founding team').join(' ');
+
+  const report = planOverlays({
+    dir,
+    lowerThirds: { founder: { name: long, title: long } },
+  });
+
+  assert.deepEqual(codes(report), ['overlay-overflow']);
+  assert.equal(report.findings[0].field, 'lower_third');
+  assert.match(report.findings[0].message, /lower third is reported rather than cropped/);
+  assert.equal(report.lower_thirds[0].placed, false);
+  assert.equal(report.lower_thirds[0].rect, null);
+});
+
+test('a lower third block a kit cannot draw is refused naming the field', (t) => {
+  const dir = cut(t);
+
+  assert.throws(
+    () => writeBrandKit({ dir, kit: { lower_third: 'founder' } }),
+    /lower_third is not a block/,
+  );
+  assert.throws(
+    () => writeBrandKit({ dir, kit: { lower_third: { founder: { name: 'Maya', title: 'Founder', role: 'x' } } } }),
+    /lower_third\.founder\.role is not a field of a lower third/,
+  );
+  assert.throws(
+    () => writeBrandKit({ dir, kit: { lower_third: { founder: { name: 'Maya' } } } }),
+    /lower_third\.founder\.title is not a sentence/,
+  );
+
+  writeBrandKit({ dir, kit: { lower_third: { founder: { name: 'Maya', title: 'Founder' } } } });
+  assert.deepEqual(applyBrand({ dir }).lower_third, {
+    founder: { name: 'Maya', title: 'Founder' },
+  });
 });
 
 /** A caption theme as a kit resolves one, with the box margin a test wants to try. */

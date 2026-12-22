@@ -169,6 +169,14 @@ export const DRAWN_BACKGROUND = 'black';
 export const DRAWN_TEXT = 'white';
 
 /**
+ * The margin a logo keeps from its corner, as a fraction of the frame's shorter edge.
+ *
+ * One proportion for every shape, so a mark that clears the edge on a landscape frame also clears it
+ * on a portrait one and a preview keeps the same distance at its smaller pixels.
+ */
+export const LOGO_MARGIN = 0.04;
+
+/**
  * The id of the segment a film ends on when the kit states an end card.
  *
  * A name rather than a position, because the card is the film's last segment wherever it is read: the
@@ -749,7 +757,12 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   // for its own frame, the way a card's rectangle is scaled rather than placed twice.
   let overlays;
   try {
-    overlays = planOverlays({ dir: loaded.dir, font: typeFile, theme: brand?.captions ?? null });
+    overlays = planOverlays({
+      dir: loaded.dir,
+      font: typeFile,
+      theme: brand?.captions ?? null,
+      lowerThirds: brand?.lower_third ?? null,
+    });
   } catch (error) {
     if (error instanceof OverlayError) throw new RenderError(error.message, error);
     throw error;
@@ -764,6 +777,14 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   // `src/overlays.js` measured against the project's resolution is that module's answer, and
   // `filterText` draws it rather than measuring the words a second time.
   const titles = overlays.titles.map((layer) => ({
+    ...layer,
+    rect: layer.rect === null ? null : scaleRect(layer.rect, overlays.frame, frame),
+    line_height: scalePixels(layer.line_height, overlays.frame, frame),
+    row_height: scalePixels(layer.row_height, overlays.frame, frame),
+  }));
+
+  // The lower thirds ride the report the same way, moved into the frame this film is drawn in.
+  const lower_thirds = overlays.lower_thirds.map((layer) => ({
     ...layer,
     rect: layer.rect === null ? null : scaleRect(layer.rect, overlays.frame, frame),
     line_height: scalePixels(layer.line_height, overlays.frame, frame),
@@ -792,7 +813,12 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   // names fonts yet neither a file nor a family is the only way to reach it. Reported once, here, so a
   // film with three cards says `overlay-font-missing` once rather than once per card.
   const font = titleFont(brand);
-  if (font === null && brand !== null && brand.fonts.length > 0 && titles.some((layer) => layer.placed)) {
+  if (
+    font === null &&
+    brand !== null &&
+    brand.fonts.length > 0 &&
+    (titles.some((layer) => layer.placed) || lower_thirds.some((layer) => layer.placed))
+  ) {
     addFinding(missingFont(brand.relative));
   }
 
@@ -825,6 +851,7 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
     audio,
     sfx,
     titles,
+    lower_thirds,
     captions,
     brand,
     grade: brand?.grade ?? DEFAULT_GRADE,
@@ -1035,6 +1062,61 @@ function drawtexts(layer, { color, font, theme = null, enable = null }) {
   );
 }
 
+/** The filled rectangle an accent shape becomes, with the same enable window as its words. */
+function drawbox(rect, { color, enable = null }) {
+  return [
+    `drawbox=x=${rect.x}`,
+    `y=${rect.y}`,
+    `w=${rect.width}`,
+    `h=${rect.height}`,
+    `color=${escapeGraph(color)}`,
+    't=fill',
+    ...(enable === null ? [] : [`enable=${escapeGraph(`between(t,${enable.from},${enable.to})`)}`]),
+  ].join(':');
+}
+
+/**
+ * The two colours a lower third is drawn in: the kit's accent fills the band, and the words take the
+ * kit's background role on it. A kit with no accent falls back to a black band and its text role, so
+ * the text is never black on black.
+ */
+function lowerThirdColors(plan) {
+  const accent = plan.brand?.colors?.accent;
+  const stated = typeof accent === 'string' && accent !== '';
+  return {
+    shape: stated ? accent : DRAWN_BACKGROUND,
+    text: stated ? brandColor(plan, 'background', DRAWN_BACKGROUND) : brandColor(plan, 'text', DRAWN_TEXT),
+  };
+}
+
+/** The logo a plan draws, or `null` when the kit states none or its file is not there. */
+function placedLogo(plan) {
+  const logo = plan.brand?.logo ?? null;
+  return logo !== null && logo.presence === 'present' ? logo : null;
+}
+
+/**
+ * The filter chain that draws the logo over the finished film: one input, scaled to the fraction of
+ * the frame's width the kit states, drawn at its opacity, and placed in the corner it names.
+ *
+ * The overlay sits after the joins rather than on every scene, so every frame carries one mark and
+ * a logo missing from disk is reported once rather than once per scene.
+ */
+function logoFilter(plan, logo, input) {
+  const width = Math.max(2, Math.round(plan.frame.width * logo.size));
+  const margin = Math.max(
+    0,
+    Math.round(Math.min(plan.frame.width, plan.frame.height) * LOGO_MARGIN),
+  );
+  const x = logo.corner.endsWith('left') ? String(margin) : `main_w-overlay_w-${margin}`;
+  const y = logo.corner.startsWith('top') ? String(margin) : `main_h-overlay_h-${margin}`;
+
+  return [
+    `[${input}:v]scale=${width}:-1,format=rgba,colorchannelmixer=aa=${logo.opacity}[logo]`,
+    `[vraw][logo]overlay=x=${x}:y=${y}:format=auto[v]`,
+  ];
+}
+
 /**
  * The filter graph a plan is drawn by: one chain per scene, the joins between them, and the audio mix.
  *
@@ -1049,14 +1131,20 @@ function drawtexts(layer, { color, font, theme = null, enable = null }) {
  * its own for the same reason: the words are up for exactly the seconds the card is held, and the
  * segment that holds them is the one `duration_seconds` counts. A caption rides the scene it captions
  * on the same fact - a cue's window is its scene's, so a line is up for exactly the seconds that scene
- * is in the film, at whatever size the theme draws it.
+ * is in the film, at whatever size the theme draws it. A kit's logo is the exception: it is overlaid
+ * once after the joins, so one mark sits on every frame rather than one copy per scene.
  */
 export function filterText(plan) {
   const { frame } = plan;
   const lines = [];
   const font = titleFont(plan.brand);
+  const tracks = audioTracks(plan);
+  const soundCues = sfxCues(plan);
+  const logo = placedLogo(plan);
+  const logoInput = plan.scenes.length + tracks.length + soundCues.length;
   const cards = new Map();
   const cues = new Map();
+  const lowerThirds = new Map();
 
   // One card per scene: a drawn scene states one `on_screen_text`, and a layer that did not fit keeps
   // no rectangle to be drawn in - its `overlay-overflow` finding is the whole of what it says.
@@ -1073,6 +1161,14 @@ export function filterText(plan) {
     if (layer.placed && layer.rect !== null) {
       if (!cues.has(layer.scene)) cues.set(layer.scene, []);
       cues.get(layer.scene).push(layer);
+    }
+  }
+
+  // One lower third per scene: a scene names one in the storyboard, and a layer whose words did not
+  // fit keeps no rectangle to be drawn in.
+  for (const layer of plan.lower_thirds ?? []) {
+    if (layer.placed && layer.rect !== null && !lowerThirds.has(layer.scene)) {
+      lowerThirds.set(layer.scene, layer);
     }
   }
 
@@ -1112,6 +1208,15 @@ export function filterText(plan) {
     const card = cards.get(scene.id);
     if (card !== undefined) chain.push(...drawtexts(card, { color: layerColor(plan, card), font }));
 
+    const lower = lowerThirds.get(scene.id);
+    if (lower !== undefined) {
+      const local = (seconds) => Math.max(0, Math.round((seconds - scene.start_seconds) * 1000) / 1000);
+      const enable = { from: local(lower.start_seconds), to: local(lower.end_seconds) };
+      const colors = lowerThirdColors(plan);
+      chain.push(drawbox(lower.rect, { color: colors.shape, enable }));
+      chain.push(...drawtexts(lower, { color: colors.text, font, enable }));
+    }
+
     const sceneCues = cues.get(scene.id) ?? [];
     if (sceneCues.length > 0) {
       // The theme's colour where it names one, and then the film's text role and this build's constant -
@@ -1134,11 +1239,12 @@ export function filterText(plan) {
     lines.push(`[${index}:v]${chain.join(',')}[s${index}]`);
   });
 
-  if (plan.joins.length === 0) lines.push('[s0]null[v]');
+  const finalVideo = logo === null ? 'v' : 'vraw';
+  if (plan.joins.length === 0) lines.push(`[s0]null[${finalVideo}]`);
 
   let held = '[s0]';
   plan.joins.forEach((join, position) => {
-    const out = position === plan.joins.length - 1 ? '[v]' : `[x${position + 1}]`;
+    const out = position === plan.joins.length - 1 ? `[${finalVideo}]` : `[x${position + 1}]`;
     const script = `[s${join.index}]`;
     lines.push(
       join.kind === 'cut'
@@ -1148,10 +1254,10 @@ export function filterText(plan) {
     held = out;
   });
 
-  const tracks = audioTracks(plan);
+  if (logo !== null) lines.push(...logoFilter(plan, logo, logoInput));
+
   const narration = tracks.find((track) => track.role === 'narration');
   const music = tracks.find((track) => track.role === 'music');
-  const soundCues = sfxCues(plan);
   const hasAudio = tracks.length > 0 || soundCues.length > 0;
   const levelled = plan.leveled === true && hasAudio;
   const finalLabel = levelled ? 'pre' : 'a';
@@ -1265,6 +1371,7 @@ function layerColor(plan, layer) {
 export function renderArgv({ plan, renderer = DEFAULT_RENDERER, quality = DELIVERY_QUALITY } = {}) {
   const program = programOf(renderer);
   const tracks = audioTracks(plan);
+  const soundCues = sfxCues(plan);
   const args = ['-y', '-hide_banner', '-loglevel', 'error'];
 
   for (const scene of plan.scenes) {
@@ -1285,11 +1392,18 @@ export function renderArgv({ plan, renderer = DEFAULT_RENDERER, quality = DELIVE
   }
 
   for (const track of tracks) args.push('-i', track.absolute);
-  for (const cue of sfxCues(plan)) args.push('-i', cue.absolute);
+  for (const cue of soundCues) args.push('-i', cue.absolute);
+
+  const logo = placedLogo(plan);
+  if (logo !== null) {
+    const absolute = resolve(plan.dir, logo.path);
+    if (imageInput(absolute)) args.push('-loop', '1');
+    args.push('-i', absolute);
+  }
 
   const script = filterText(plan);
   args.push('-filter_complex', script, '-map', '[v]');
-  if (tracks.length === 0 && sfxCues(plan).length === 0) args.push('-an');
+  if (tracks.length === 0 && soundCues.length === 0) args.push('-an');
   else args.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
 
   args.push(

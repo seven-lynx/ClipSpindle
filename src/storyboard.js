@@ -34,6 +34,7 @@ export const EDITABLE_SCENE_FIELDS = Object.freeze([
   'purpose',
   'narration',
   'on_screen_text',
+  'lower_third',
   'visual.type',
   'visual.prompt',
   'visual.source',

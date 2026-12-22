@@ -47,7 +47,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative as relativeTo, resolve } from 'node:path';
 
-import { SHOT_STYLES } from './formats.js';
+import { DEFAULT_GRADE, GRADES, SHOT_CAMERAS, SHOT_STYLES, TRANSITIONS } from './formats.js';
 import {
   CAPTION_POSITIONS,
   OVERLAY_PRESENCE,
@@ -87,17 +87,76 @@ export const COLOR_ROLES = Object.freeze(['background', 'text', 'accent']);
 export const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 /** The blocks a kit is written in, in the order the file prints them. */
-const KIT_FIELDS = Object.freeze(['colors', 'logo', 'fonts', 'end_card', 'captions', 'look']);
+const KIT_FIELDS = Object.freeze([
+  'colors',
+  'logo',
+  'fonts',
+  'end_card',
+  'captions',
+  'look',
+  'motion',
+  'lower_third',
+]);
+
+export { DEFAULT_GRADE };
+
+/**
+ * The corners a logo may sit in, in the order `docs/formats.md` lists them.
+ *
+ * Closed for the reason `COLOR_ROLES` is: the renderer places a mark in a corner it knows, and a
+ * corner outside this list would be a logo nobody sees or one drawn somewhere the kit never named.
+ */
+export const LOGO_CORNERS = Object.freeze(['top-left', 'top-right', 'bottom-left', 'bottom-right']);
+
+/** The keys a `logo` block states, in the order `docs/formats.md` prints them. */
+const LOGO_KEYS = Object.freeze(['path', 'corner', 'size', 'opacity']);
+
+/** What a logo that names no placement is drawn as: the corner and size this build has always used. */
+export const LOGO_DEFAULTS = Object.freeze({
+  corner: 'top-right',
+  size: 0.12,
+  opacity: 1,
+});
+
+/**
+ * The range each logo number is held to, by the field a report names it by.
+ *
+ * `size` is a fraction of the frame's width, so a preview draws the same mark at the same place,
+ * and `opacity` is the alpha the mark is drawn at. A size under a fiftieth of the frame is a mark
+ * nobody can see and one over half is a mark that stops being a corner logo; opacity is inside zero
+ * and one because that is the whole of what an alpha is.
+ */
+export const LOGO_RANGES = Object.freeze({
+  size: Object.freeze({ min: 0.02, max: 0.5 }),
+  opacity: Object.freeze({ min: 0, max: 1 }),
+});
 
 /**
  * The fields a `look` block states, in the order `docs/formats.md` prints them.
  *
  * A look belongs to the film rather than to the scene: `style` is the name from `SHOT_STYLES` a
  * scene that states none inherits, `style_prefix` is the prose every prompt the film shoots
- * carries, and `grade` is the word the frames pass through - recorded on the task now, drawn by
- * the renderer when the look pass arrives.
+ * carries, and `grade` is the older place a kit could name the grade the frames pass through -
+ * later motion blocks state it as their own.
  */
 const LOOK_KEYS = Object.freeze(['style', 'style_prefix', 'grade']);
+
+/**
+ * The fields a `motion` block states, in the order `docs/formats.md` prints them.
+ *
+ * Motion is the film's default movement: `move` is a camera move a scene states none of inherits,
+ * `join` is the transition between scenes that states none of inherits, and `grade` is the grade
+ * the plan and task record. Each answers to a closed list from `src/formats.js`.
+ */
+const MOTION_KEYS = Object.freeze(['move', 'join', 'grade']);
+
+/**
+ * The fields a named lower third states, in the order `docs/formats.md` prints them.
+ *
+ * A lower third is a name and a title on a band the kit's accent fills. The block holds named entries
+ * so a scene names which one it draws rather than carrying its typography.
+ */
+const LOWER_THIRD_KEYS = Object.freeze(['name', 'title']);
 
 /** The keys a `captions` block states, in the order `docs/formats.md` prints them. */
 const CAPTION_KEYS = Object.freeze(['position', 'scale', 'color', 'stroke', 'background']);
@@ -130,9 +189,6 @@ export const CAPTION_RANGES = Object.freeze({
 
 /** A kit name is a word: a file name under `brands/`, and a key a caller can type. */
 const WORD = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-
-/** The grade name a film is cut under when its kit states none: this build's own. */
-export const DEFAULT_GRADE = 'house';
 
 /**
  * The three words a report says about a file, taken from `src/overlays.js` rather than spelled again:
@@ -238,8 +294,25 @@ function checked(relative, kit) {
     }
   }
 
-  if (kit.logo !== undefined && typeof kit.logo !== 'string') {
-    throw new BrandError(`${relative}: logo is not a path`);
+  if (kit.logo !== undefined) {
+    if (typeof kit.logo === 'string') {
+      // A bare path is the shorthand for a logo with no placement stated; `logoLayer` fills in defaults.
+    } else if (isBlock(kit.logo)) {
+      for (const field of Object.keys(kit.logo)) {
+        if (!LOGO_KEYS.includes(field)) {
+          throw new BrandError(
+            `${relative}: logo.${field} is not a field of a logo - logo states ${LOGO_KEYS.join(', ')}`,
+          );
+        }
+      }
+      if (typeof kit.logo.path !== 'string') {
+        throw new BrandError(`${relative}: logo.path is not a path`);
+      }
+    } else {
+      throw new BrandError(
+        `${relative}: logo is not a path or a block - logo names path, corner, size and opacity`,
+      );
+    }
   }
 
   if (kit.fonts !== undefined && (!Array.isArray(kit.fonts) || kit.fonts.some((font) => !isBlock(font)))) {
@@ -271,8 +344,73 @@ function checked(relative, kit) {
     throw new BrandError(`${relative}: look.style_prefix is not a sentence - it states the prose every prompt carries`);
   }
 
-  if (kit.look?.grade !== undefined && (typeof kit.look.grade !== 'string' || !WORD.test(kit.look.grade))) {
-    throw new BrandError(`${relative}: look.grade is not a word - it names one grade the film is cut under`);
+  if (kit.look?.grade !== undefined && (typeof kit.look.grade !== 'string' || !GRADES.includes(kit.look.grade))) {
+    throw new BrandError(
+      `${relative}: look.grade ${show(kit.look.grade)} is not a grade this build draws - ` +
+        `the grades there are ${GRADES.join(', ')}`,
+    );
+  }
+
+  if (kit.motion !== undefined && !isBlock(kit.motion)) {
+    throw new BrandError(`${relative}: motion is not a block - motion names a move, a join and a grade`);
+  }
+
+  for (const field of Object.keys(kit.motion ?? {})) {
+    if (!MOTION_KEYS.includes(field)) {
+      throw new BrandError(
+        `${relative}: motion.${field} is not a field of a motion - motion states ${MOTION_KEYS.join(', ')}`,
+      );
+    }
+  }
+
+  for (const [field, list, kind] of [
+    ['move', SHOT_CAMERAS, 'move'],
+    ['join', TRANSITIONS, 'join'],
+    ['grade', GRADES, 'grade'],
+  ]) {
+    const value = kit.motion?.[field];
+    if (value === undefined) continue;
+    if (typeof value !== 'string' || !list.includes(value)) {
+      throw new BrandError(
+        `${relative}: motion.${field} ${show(value)} is not a ${kind} this build draws - ` +
+          `the ${kind}s there are ${list.join(', ')}`,
+      );
+    }
+  }
+
+  if (kit.lower_third !== undefined) {
+    if (!isBlock(kit.lower_third)) {
+      throw new BrandError(`${relative}: lower_third is not a block - lower_third names entries by name`);
+    }
+
+    for (const [name, entry] of Object.entries(kit.lower_third)) {
+      if (!WORD.test(name)) {
+        throw new BrandError(
+          `${relative}: lower_third key ${show(name)} is not a name - a lower third is a word`,
+        );
+      }
+      if (!isBlock(entry)) {
+        throw new BrandError(
+          `${relative}: lower_third.${name} is not a block - it names a name and a title`,
+        );
+      }
+      for (const field of Object.keys(entry)) {
+        if (!LOWER_THIRD_KEYS.includes(field)) {
+          throw new BrandError(
+            `${relative}: lower_third.${name}.${field} is not a field of a lower third - ` +
+              `lower_third states ${LOWER_THIRD_KEYS.join(', ')}`,
+          );
+        }
+      }
+      for (const field of LOWER_THIRD_KEYS) {
+        if (typeof entry[field] !== 'string' || entry[field].trim() === '') {
+          throw new BrandError(
+            `${relative}: lower_third.${name}.${field} is not a sentence - ` +
+              'a lower third states a name and a title',
+          );
+        }
+      }
+    }
   }
 
   return kit;
@@ -289,6 +427,18 @@ function checked(relative, kit) {
 export function kitLook({ dir } = {}) {
   if (!listBrandKits({ dir }).includes(DEFAULT_KIT)) return null;
   return readBrandKit({ dir, name: DEFAULT_KIT }).kit?.look ?? null;
+}
+
+/**
+ * The motion the project's default kit states, or `null` when it states none.
+ *
+ * A scene that states no camera, a cut entry that states no transition, and the film's grade read
+ * this once: a project that wrote no kit has none - not an empty directory, and not a fault - and
+ * a kit that states no `motion` block is the same absence written in a file that draws colors.
+ */
+export function kitMotion({ dir } = {}) {
+  if (!listBrandKits({ dir }).includes(DEFAULT_KIT)) return null;
+  return readBrandKit({ dir, name: DEFAULT_KIT }).kit?.motion ?? null;
 }
 
 /** Every kit the project holds, by name, in the order a listing gives them. */
@@ -453,10 +603,81 @@ function referenced(dir, relative, field, path, findings) {
   return { path, presence };
 }
 
-/** The logo a kit names, or `null` when it names none. */
+/** The finding that says a logo's placement cannot be drawn, in the field the kit states it in. */
+function logoFinding({ relative, field, value, message }) {
+  return {
+    code: 'brand-logo-invalid',
+    file: relative,
+    scene: null,
+    field: `logo.${field}`,
+    value: value ?? null,
+    message,
+  };
+}
+
+/** The corner a logo sits in, or this build's corner with the finding that says why not. */
+function logoCorner(value, relative, findings) {
+  if (value === undefined) return LOGO_DEFAULTS.corner;
+  if (typeof value === 'string' && LOGO_CORNERS.includes(value)) return value;
+
+  findings.push(
+    logoFinding({
+      relative,
+      field: 'corner',
+      value,
+      message:
+        `${relative}: logo.corner ${show(value)} is not a corner this build draws - ` +
+        `the corners there are ${LOGO_CORNERS.join(', ')}`,
+    }),
+  );
+  return LOGO_DEFAULTS.corner;
+}
+
+/** A logo number inside its range, or the fallback with the finding that says why not. */
+function logoNumber(value, { relative, field, fallback, findings }) {
+  if (value === undefined) return fallback;
+
+  const range = LOGO_RANGES[field];
+  if (typeof value === 'number' && Number.isFinite(value) && value >= range.min && value <= range.max) {
+    return value;
+  }
+
+  findings.push(
+    logoFinding({
+      relative,
+      field,
+      value,
+      message: `${relative}: logo.${field} ${show(value)} is not a number between ${range.min} and ${range.max}`,
+    }),
+  );
+  return fallback;
+}
+
+/**
+ * The logo a kit names, or `null` when it names none.
+ *
+ * A bare path is the shorthand for the defaults; a block states the corner, size and opacity the film
+ * draws it at, and each value that is not one this build knows is reported rather than drawn.
+ */
 function logoLayer(dir, kit, relative, findings) {
-  const path = statedText(kit.logo);
-  return path === null ? null : referenced(dir, relative, 'logo', path, findings);
+  if (kit.logo === undefined) return null;
+
+  const stated = typeof kit.logo === 'string' ? { path: kit.logo } : kit.logo;
+  const path = statedText(stated.path);
+  if (path === null) return null;
+
+  const file = referenced(dir, relative, 'logo', path, findings);
+  return {
+    ...file,
+    corner: logoCorner(stated.corner, relative, findings),
+    size: logoNumber(stated.size, { relative, field: 'size', fallback: LOGO_DEFAULTS.size, findings }),
+    opacity: logoNumber(stated.opacity, {
+      relative,
+      field: 'opacity',
+      fallback: LOGO_DEFAULTS.opacity,
+      findings,
+    }),
+  };
 }
 
 /**
@@ -754,12 +975,13 @@ function summarise({ name, colors, logo, fonts, end_card, findings }) {
 /**
  * Apply the kit the project holds under `name` to a frame.
  *
- * Returns `{ dir, name, relative, colors, logo, fonts, end_card, captions, findings, ok, summary }`:
- * the colours the kit states by role, the logo and the fonts with where each file is, the end card
- * placed in the frame, the caption theme resolved against that same frame, and every fault that keeps
- * one of them from being drawn. Nothing is written and nothing is copied - one kit, applied at whichever
- * frame a caller is drawing, which is what "by name across exports" buys: a second format asks again
- * rather than making a second kit.
+ * Returns `{ dir, name, relative, colors, logo, fonts, end_card, captions, look, motion, lower_third,
+ * grade, findings, ok, summary }`: the colours the kit states by role, the logo and the fonts with
+ * where each file is, the end card placed in the frame, the caption theme resolved against that same
+ * frame, the stated look, motion and named lower thirds, the grade the film is cut under, and every
+ * fault that keeps one of them from being drawn. Nothing is written and nothing is copied - one kit,
+ * applied at whichever frame a caller is drawing, which is what "by name across exports" buys: a
+ * second format asks again rather than making a second kit.
  *
  * The frame is the project's own `output.resolution` unless a caller passes one, so an export that
  * renders a different size draws the same kit rather than a kit of its own.
@@ -800,7 +1022,9 @@ export function applyBrand({ dir, name = DEFAULT_KIT, frame = null } = {}) {
     end_card,
     captions,
     look: kit.look ?? null,
-    grade: kit.look?.grade ?? DEFAULT_GRADE,
+    motion: kit.motion ?? null,
+    lower_third: kit.lower_third ?? null,
+    grade: kit.motion?.grade ?? kit.look?.grade ?? DEFAULT_GRADE,
     findings,
     ok: findings.length === 0,
     summary: summarise({ name, colors, logo, fonts, end_card, findings }),

@@ -326,6 +326,44 @@ export const SHOT_STYLES = Object.freeze([
 ]);
 
 /**
+ * What a film's grade may be named, in the order `docs/formats.md` lists them.
+ *
+ * A grade is a name the plan and the task record rather than a second chain of filters: every scene
+ * passes the same shared grade chain, and the name says which grade the film was cut under.
+ */
+export const GRADES = Object.freeze(['house', 'warm_print']);
+
+/** The grade name a film is cut under when its kit states none: this build's own. */
+export const DEFAULT_GRADE = GRADES[0];
+
+/**
+ * The transitions a cut may name.
+ *
+ * Closed for the reason `ASPECT_RATIOS` in `src/project.js` is: a transition this list does not hold
+ * is one the renderer has no way to draw. `docs/formats.md` shows both in its rough-cut example and
+ * states the closed list under `## Transition types`, beside the visual types it is shaped after -
+ * `test/formats.test.js` holds that section and this list to the same names in the same order.
+ */
+export const TRANSITION_SECONDS = Object.freeze({
+  cut: 0,
+  fade: 0.5,
+  dissolve: 0.75,
+  wipe: 0.5,
+  slide: 0.5,
+  zoom: 0.5,
+  circle: 0.75,
+  flash: 0.25,
+});
+
+export const TRANSITIONS = Object.freeze(Object.keys(TRANSITION_SECONDS));
+
+/** The transition the first scene of a cut opens with: out of nothing, so a fade rather than a cut. */
+export const OPENING_TRANSITION = 'fade';
+
+/** The transition every later scene joins with: a cut, until a person or a kit says otherwise. */
+export const CUT_TRANSITION = 'cut';
+
+/**
  * The three decisions a scene's `visual.clip` states about its window into a media file, and the
  * values it takes when it states none of them.
  *

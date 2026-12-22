@@ -265,6 +265,9 @@ one `visual`.
 A scene is a unit of work on its own: regenerating one does not touch its neighbours, and a scene
 can be replaced without rebuilding the project.
 
+A scene may name a lower third the kit states in `lower_third`: the key under the kit's
+`lower_third` block whose name and title are drawn for its first three seconds.
+
 ```yaml
 schema_version: 2
 revision: 2
@@ -504,6 +507,7 @@ so a variant changes exactly what `updateScene` changes and a field outside the 
 | `purpose` | What the scene is for. |
 | `narration` | The words that are said. |
 | `on_screen_text` | The words that are shown. |
+| `lower_third` | The lower third this scene names from the kit. |
 | `visual.type` | Which of the visual types the scene is. |
 | `visual.prompt` | What a model is asked for. |
 | `visual.source` | The footage the scene points at, by project-relative path. |
@@ -556,21 +560,24 @@ that has written no kit has none - not an empty directory, and not a fault - so 
 exits 0, and `DEFAULT_KIT` is the name a caller who names none gets.
 
 `preview` and `export` draw that frame rather than a brand of their own: a drawn scene stands on
-`colors.background`, a card's words are drawn in `colors.text` and in the type `fonts` names, the
-`captions` theme draws the narration in the band it names, and the `end_card` closes the film. A project
-that wrote no kit renders as this build always has - a black drawn scene, white type, the lower third for
-a caption and no card - so a kit changes a value in one place and never the shape of the film. One block
-is drawn by no renderer yet: `logo`, because no section of this doc states the corner it sits in or
-the size it is drawn at. The `look` block's grade is written into every task and drawn across every
-frame by the shared grade chain stated under The look.
+`colors.background`, the kit's `logo` is overlaid on every frame in the corner, size and opacity it
+names, a card's words are drawn in `colors.text` and in the type `fonts` names, the `captions` theme
+draws the narration in the band it names, and the `end_card` closes the film. A project that wrote no
+kit renders as this build always has - a black drawn scene, white type, the lower third for a caption
+and no card - so a kit changes a value in one place and never the shape of the film. The `look` block
+states the style every shot inherits and the prose every prompt carries, and the `motion` block
+supplies the film's default move, default join and grade, drawn across every frame by the shared
+grade chain stated under The look.
 
-The blocks are `colors`, `logo`, `fonts`, `end_card`, `captions` and `look`, in that order:
-`KIT_FIELDS` in `src/brand.js`, which is the order the writer prints them, with a block this build
-does not know following rather than dropped. A kit that states only some of them sets only those -
-nothing is filled in with a value the file did not state, so a kit that names no accent has no
-accent, one that names no end card ends without one, one that states no `captions` block draws
-captions the way this build always has, and one that states no `look` shoots each scene with the
-words the scene itself wrote.
+The blocks are `colors`, `logo`, `fonts`, `end_card`, `captions`, `look`, `motion` and `lower_third`,
+in that order: `KIT_FIELDS` in `src/brand.js`, which is the order the writer prints them, with a block
+this build does not know following rather than dropped. A kit that states only some of them sets only
+those - nothing is filled in with a value the file did not state, so a kit that names no accent has
+no accent, one that names no end card ends without one, one that states no `captions` block draws
+captions the way this build always has, one that states no `look` shoots each scene with the words
+the scene itself wrote, and one that states no `lower_third` draws no lower third. A kit that states
+no `motion` leaves the film's camera leaves, joins and grade to the defaults the scene and this build
+already use.
 
 ### The colours
 
@@ -585,13 +592,30 @@ the same finding, and the message says which of the two went wrong.
 
 ### The logo and the fonts
 
-`logo` is one path and `fonts` is a list of them, each font naming the `family` it is drawn in and the
-`path` its file is at. Both are project-relative, the rule the storyboard's footage follows: media is
-named by path and never carried in a structured file, so a kit travels with the project and a moved
-project still points at its own logo.
+`logo` is the mark a film draws over every frame, and `fonts` is a list of them, each font naming the
+`family` it is drawn in and the `path` its file is at. Both are project-relative, the rule the
+storyboard's footage follows: media is named by path and never carried in a structured file, so a kit
+travels with the project and a moved project still points at its own logo.
+
+A logo is either one path or a block with the placement the film draws it at:
+
+| Key | What it states |
+|---|---|
+| `path` | The media file, as a project-relative path. |
+| `corner` | Where the mark sits: one of `LOGO_CORNERS` - `top-left`, `top-right`, `bottom-left`, `bottom-right`. |
+| `size` | The mark's width as a fraction of the frame's width, held to `LOGO_RANGES.size` from `0.02` to `0.5`. |
+| `opacity` | The alpha it is drawn at, held to `LOGO_RANGES.opacity` from `0` to `1`. |
+
+A bare path is shorthand for the defaults `LOGO_DEFAULTS` states: `top-right`, size `0.12` and opacity
+`1`. The logo is overlaid once after the cut joins, so every frame carries one mark rather than a copy
+per scene; it keeps `LOGO_MARGIN` - `0.04` of the frame's shorter edge - from the corner it names. A
+corner outside `LOGO_CORNERS`, or a `size` or `opacity` outside `LOGO_RANGES`, is `brand-logo-invalid`,
+naming the field and the values this build knows; the rest of the kit still applies. A logo the kit
+does not state draws nothing and leaves the graph as it was.
 
 A path that is not on disk is `asset-missing` and one that leaves the project is
-`asset-outside-project`, in the sentences a scene's media gets. A font that names a family and no path
+`asset-outside-project`, in the sentences a scene's media gets. A missing logo is reported once for the
+film rather than once per frame, and no overlay is drawn for it. A font that names a family and no path
 is a family the renderer may already have, which is not a fault.
 
 ### The end card
@@ -673,11 +697,11 @@ states the colour and the margin and this build draws no radius.
 
 `look` is the film's one style, stated once where every shot answers to it: `style` is a name from
 the `Shot styles` list that a scene stating no style of its own inherits, `style_prefix` is the
-prose every prompt the film shoots carries, and `grade` names the grade the frames are cut under -
-recorded on the task beside the other leaves and drawn across every scene. A kit that states no
-`grade` is cut under this build's grade, `house`. A look belongs to the kit rather than to the scene
-because ten shots from one model still read as ten shots without one: the light changes, the lens
-changes, the palette drifts, and no scene is at fault.
+prose every prompt the film shoots carries. A kit may still state `look.grade` as the older place a
+grade was named; it is used when `motion.grade` names none, and a kit that states neither is cut under
+this build's grade, `house`. A look belongs to the kit rather than to the scene because ten shots from
+one model still read as ten shots without one: the light changes, the lens changes, the palette
+drifts, and no scene is at fault.
 
 The grade chain is the same for every scene, in frame order: color levels (`colorlevels`), a little
 contrast (`eq`), a vignette (`vignette`), grain (`noise`) and an upscale to the film's frame (`scale`
@@ -691,8 +715,38 @@ after the kit moves, and a scene that states its own `visual.shot.style` is shot
 alone, unprefixed, because a scene that named its own style chose one over the film's.
 
 A `look` that is not a block, a field a look does not hold, a `style` no shot style list carries, a
-prefix that is not a sentence and a `grade` that is not a bare word are each refused naming the
-file and the field, the way a block of a kit is refused when it is not a block.
+prefix that is not a sentence and a `grade` outside `GRADES` are each refused naming the file and
+the field, the way a block of a kit is refused when it is not a block.
+
+### The motion
+
+`motion` is the film's default movement, stated once in the kit: `move` is a name from
+`SHOT_CAMERAS` that a scene stating no `visual.shot.camera` inherits, `join` is a name from
+`TRANSITIONS` that a cut entry stating no `transition_in` inherits after the opening scene, and
+`grade` is a name from `GRADES` that the plan and task record. A motion block that states no field
+leaves that field as it was: a scene without a camera gets no camera leaf, a cut entry without a
+transition gets `cut`, and a film without a grade gets `house` - or `look.grade` when the kit states
+one. A scene's own camera, a cut entry's own transition and the task's own leaves win over the kit's
+defaults.
+
+A `motion` that is not a block, a field a motion does not hold, a `move` outside `SHOT_CAMERAS`, a
+`join` outside `TRANSITIONS` and a `grade` outside `GRADES` are each refused naming the file and the
+field - a move this build cannot draw is never silently ignored.
+
+### The lower third
+
+`lower_third` is a block of named lower thirds: each key is a word a scene writes in its own
+`lower_third` field, and each entry states `name` and `title`. A scene that names one draws those two
+lines for `LOWER_THIRD_SECONDS` - `3` seconds from the start of the scene, or the whole scene when it
+is shorter - in a band of its own. `LOWER_THIRD_BANDS` keys that band to the caption's place:
+`LOWER_THIRD_BAND` is the bottom of the safe area when the caption is at the top, center or off, and
+a bottom caption puts the lower third just above its own band. The kit's `accent` fills the rectangle
+and its `background` role draws the name and title in the kit's type.
+
+The band is reserved from the card's room as well, so a card, a caption and a lower third never
+overlap in one frame. A scene naming an entry the kit does not state is reported `lower-third-missing`
+with the names the kit holds; words that do not fit the band are `overlay-overflow` under the field
+`lower_third` with every word kept and no rectangle to draw in.
 
 ### The file
 
@@ -721,13 +775,23 @@ captions:
 look:
   style: cinematic
   style_prefix: "low light, held close, 35 mm"
+motion:
+  move: push_in
+  join: fade
   grade: warm_print
+lower_third:
+  founder:
+    name: "Maya Chen"
+    title: Founder
 ```
 
 One kit, with every block a kit of this build holds: three colours by role, a logo and a font the
 project holds, the card it ends on, the theme its captions are drawn in, and the look its shots are
-graded toward. Written to `brands/default.yaml` by `brand --write default --file`, it is the
-`default` kit `brand` draws without being asked a name.
+graded toward, the motion its shots and joins inherit, and the lower third a scene may name. Written
+to `brands/default.yaml` by
+`brand --write default --file`, it is the `default` kit `brand` draws without being asked a name. The
+logo is the bare path shorthand for the default corner, size and opacity; its block form is stated
+under The logo and the fonts.
 
 ## Job record
 
@@ -932,6 +996,17 @@ each name to its own ffmpeg `xfade` transition (`fade`, `dissolve`, `wipeleft`, 
 `circleopen`, `fadewhite`), so each join draws as itself. A film with a join in it is therefore that
 much shorter than the cut's start times say, which is why `duration_seconds` in the delivery record
 reports what the film really is rather than what the schedule promised.
+
+## Grades
+
+A kit's `motion.grade` - or the older `look.grade` - is one of these and nothing else. The names are
+what the plan and task record, and every scene is drawn through the shared grade chain stated under
+The look.
+
+| Grade | What it names |
+|---|---|
+| `house` | This build's own grade, and the default when a kit states none. |
+| `warm_print` | The warmer print grade a kit may ask the film to be cut under. |
 
 ## Asset states
 

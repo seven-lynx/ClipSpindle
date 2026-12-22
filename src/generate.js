@@ -51,7 +51,7 @@
 // the CLI is one caller of it, and a future GUI is a second caller rather than a second pipeline.
 
 import { BackendError, CancelledError, SCENE_ID, assertBackend } from './backends/index.js';
-import { kitLook } from './brand.js';
+import { kitLook, kitMotion } from './brand.js';
 import { SHOT_CAMERAS, SHOT_STYLES } from './formats.js';
 import { profileFor } from './profiles.js';
 import { STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
@@ -226,10 +226,12 @@ function shotFor(scene) {
  * style inherits the kit's name, the prompt of every scene that states no style of its own carries
  * the kit's prefix - composed here, once, so the prompt the record holds is the whole prompt the
  * driver was given and a re-run off the record is the same shot - and a stated `grade` rides the
- * task as the leaf a color-grading driver reads. A kit that states no look adds no leaf: the film
- * is the film it was before looks existed, leaf for leaf.
+ * task as the leaf a color-grading driver reads. `motion` is the kit's default movement: a scene
+ * that states no camera inherits its `move`, and its `grade` wins over the look's when both state
+ * one. A kit that states no look or motion adds no leaf: the film is the film it was before looks
+ * existed, leaf for leaf.
  */
-export function settingsFor(project, scene, look = null) {
+export function settingsFor(project, scene, look = null, motion = null) {
   const output = project?.output ?? {};
   const generation = project?.generation ?? {};
   // The five numbers the profile states are what the backend is asked for when the project names
@@ -243,6 +245,7 @@ export function settingsFor(project, scene, look = null) {
   const own = shot !== null ? word(shot.style) : null;
   const prefix = own === null ? word(look?.style_prefix) : null;
   const base = word(scene?.visual?.prompt);
+  const defaultMove = word(motion?.move);
 
   const settings = {
     prompt: prefix === null || base === null ? base : `${prefix}, ${base}`,
@@ -257,21 +260,25 @@ export function settingsFor(project, scene, look = null) {
     interpolation: profile === null ? null : profile.interpolation,
   };
 
-  const grade = word(look?.grade);
+  const grade = word(motion?.grade) ?? word(look?.grade);
   const stated = word(look?.style);
 
   if (shot === null) {
     const fallback = word(generation.reference);
-    if (fallback === null && prefix === null && grade === null && stated === null) return settings;
+    if (fallback === null && prefix === null && grade === null && stated === null && defaultMove === null) {
+      return settings;
+    }
     return {
       ...settings,
       ...(stated !== null ? { style: stated } : {}),
+      ...(defaultMove !== null ? { camera: defaultMove } : {}),
       ...(fallback !== null ? { reference: fallback } : {}),
       ...(grade !== null ? { grade } : {}),
     };
   }
 
   const leaves = { ...shot };
+  if (leaves.camera === null && defaultMove !== null) leaves.camera = defaultMove;
   if (leaves.style === null && stated !== null) leaves.style = stated;
   if (leaves.reference === null) leaves.reference = word(generation.reference);
 
@@ -381,7 +388,14 @@ const statedCost = (value) => (typeof value === 'number' && Number.isFinite(valu
  * rather than after eleven of them, and `TypeError` for a `takes` that is not a whole number of
  * shootings.
  */
-export async function costOf({ backend, project = null, scenes = [], takes = 1, look = null } = {}) {
+export async function costOf({
+  backend,
+  project = null,
+  scenes = [],
+  takes = 1,
+  look = null,
+  motion = null,
+} = {}) {
   const made = assertBackend(backend);
   if (!Array.isArray(scenes)) {
     throw new TypeError(`scenes is the list of scenes a run will fill, not ${show(scenes)}`);
@@ -395,7 +409,7 @@ export async function costOf({ backend, project = null, scenes = [], takes = 1, 
   let memory = null;
 
   for (const [index, scene] of scenes.entries()) {
-    const stated = await made.estimate({ scene, settings: settingsFor(project, scene, look) });
+    const stated = await made.estimate({ scene, settings: settingsFor(project, scene, look, motion) });
     ids.push(sceneLabel(scene, index));
 
     const spent = statedCost(stated?.duration_seconds);
@@ -430,12 +444,13 @@ export async function priceRun({
   max_seconds = null,
   takes = 1,
   look = null,
+  motion = null,
 } = {}) {
   if (max_seconds !== null && (!Number.isInteger(max_seconds) || max_seconds < 0)) {
     throw new TypeError(`max_seconds is a whole number of seconds, or null for no budget, not ${show(max_seconds)}`);
   }
 
-  const cost = await costOf({ backend, project, scenes, takes, look });
+  const cost = await costOf({ backend, project, scenes, takes, look, motion });
   if (max_seconds !== null && cost.duration_seconds !== null && cost.duration_seconds > max_seconds) {
     throw new BudgetError({ duration_seconds: cost.duration_seconds, max_seconds });
   }
@@ -538,6 +553,7 @@ export async function generateProject({
   // into the record too, so a re-run off the record asks the driver for the whole prompt it was
   // given rather than for a sentence plus a kit that may have moved since.
   const look = kitLook({ dir: loaded.dir });
+  const motion = kitMotion({ dir: loaded.dir });
 
   const report = {
     dir: loaded.dir,
@@ -626,7 +642,15 @@ export async function generateProject({
   // The last question asked before anything moves, and the one that can still be answered with no
   // consequence: `estimate` loads nothing, so a run whose cost cannot be folded - or whose total the
   // budget will not cover - has queued no scene and left nothing to put back.
-  report.cost = await priceRun({ backend: made, project: loaded.project, scenes: work, max_seconds, takes, look });
+  report.cost = await priceRun({
+    backend: made,
+    project: loaded.project,
+    scenes: work,
+    max_seconds,
+    takes,
+    look,
+    motion,
+  });
   report.budget =
     max_seconds === null
       ? null
@@ -673,7 +697,7 @@ export async function generateProject({
             shots.push({ take, path: entry.path, bytes: entry.bytes ?? null });
             continue;
           }
-          const settings = settingsFor(loaded.project, scene, look);
+          const settings = settingsFor(loaded.project, scene, look, motion);
           if (takes > 1) settings.take = take;
           shots.push(await made.run({ scene, settings }, { onProgress }));
         }
