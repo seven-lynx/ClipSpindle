@@ -221,8 +221,9 @@ export function parse(text) {
       fail(line, 'a flow collection is outside the subset');
     }
     // The dash line carries either the item itself (`- 1`) or the first key of a mapping whose column
-    // starts two characters in (`- id: scene-01`). A quoted first key would be read as a scalar and
-    // refused for the content after it, which is the one thing a quoted key buys and nothing needs.
+    // starts two characters in (`- id: scene-01`). A quoted first key is read as a scalar and refused
+    // for the content after it, and the writer never produces one: `fromValue` starts such a mapping
+    // as a block under the dash.
     if (!ENTRY_HEAD.test(rest)) {
       index += 1;
       return { kind: 'item', inline: true, lead, value: parseScalar(rest, line), line: line.line };
@@ -516,7 +517,8 @@ export function toValue(node) {
 /**
  * The other direction, for the files ClipSpindle writes itself: `init` creates a `project.yaml` and
  * a planner writes a `storyboard.yaml`, and both start from data rather than from text. The style
- * chosen here is the one `docs/formats.md` demonstrates.
+ * chosen here is the one `docs/formats.md` demonstrates: a key that is not a bare word is quoted,
+ * the way the Variants table promises a dotted field like `visual.prompt` is written.
  *
  * @param {unknown} value a plain value
  * @param {number} [indent] the column the value starts at
@@ -537,7 +539,9 @@ export function fromValue(value, indent = 0) {
     if (value.length === 0) throw new TypeError('an empty sequence has no form in the subset');
     const items = value.map((item) => {
       const child = fromValue(item, indent + 2);
-      const inline = child.kind !== 'seq';
+      // The dash carries a mapping's first key, and the reader only reads a bare word there, so a
+      // mapping that opens on a quoted key starts a block under the dash instead of after it.
+      const inline = child.kind !== 'seq' && !opensQuoted(child);
       return { kind: 'item', inline, lead: [], value: child, line: 0 };
     });
     return { kind: 'seq', indent, items, lead: [], trail: [], line: 0 };
@@ -546,15 +550,21 @@ export function fromValue(value, indent = 0) {
     const pairs = Object.entries(value);
     if (pairs.length === 0) throw new TypeError('an empty mapping has no form in the subset');
     const entries = pairs.map(([key, child]) => {
-      if (!WORD.test(key)) {
-        throw new TypeError(`"${key}" is not a bare-word key, so it has to be quoted`);
+      if (key === '') {
+        throw new TypeError('an empty key has no form in the subset, quoted or not');
       }
-      const node = stringNode(key, 'plain', 0);
+      const style = WORD.test(key) ? 'plain' : 'double';
+      const node = stringNode(key, style, 0);
       return { kind: 'entry', key: node, value: fromValue(child, indent + 2), lead: [], line: 0 };
     });
     return { kind: 'map', indent, entries, lead: [], trail: [], line: 0 };
   }
   throw new TypeError('null and undefined have no form in the subset');
+}
+
+/** Whether a mapping opens on a key that has to be quoted, so the dash cannot carry it. */
+function opensQuoted(node) {
+  return node.kind === 'map' && node.entries[0].key.style !== 'plain';
 }
 
 /** A string is quoted unless a bare word would be read back as the same string. */

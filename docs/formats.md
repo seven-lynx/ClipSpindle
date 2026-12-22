@@ -217,6 +217,15 @@ The first three are settings a layer may decide, so `status` reports them with t
 `args` is a block sequence, because a flow list is outside the subset, and it is read as written. A
 project that names `mock` states none of it.
 
+`generation.reference` is the picture every generated shot answers to: a project-relative image -
+the robot that has to stay the robot from shot two to shot nine - carried into every task by the
+rule the Backends section states. A shot that names its own `visual.shot.reference` outranks it,
+which is the
+one file setting a scene beats the same way everywhere else does. It is media like every other path
+here: a stated reference that is not a file is the same `asset-missing` finding a source clip gets,
+and `validate` also reads the records back - a clip whose record names a reference the project no
+longer holds is a finding beside the rest, because a shot that drifted is one made against nothing.
+
 `review.require_approval_before_final_export` is the one setting in this file about a person rather
 than a program: the Exports section below states what it refuses to deliver, and what it deliberately
 does not.
@@ -497,16 +506,18 @@ exits 0, and `DEFAULT_KIT` is the name a caller who names none gets.
 `colors.background`, a card's words are drawn in `colors.text` and in the type `fonts` names, the
 `captions` theme draws the narration in the band it names, and the `end_card` closes the film. A project
 that wrote no kit renders as this build always has - a black drawn scene, white type, the lower third for
-a caption and no card - so a kit changes a value in one place and never the shape of the film. One block
-is drawn by no renderer yet: `logo`, because no section of this doc states the corner it sits in or the
-size it is drawn at.
+a caption and no card - so a kit changes a value in one place and never the shape of the film. Two blocks
+are drawn by no renderer yet: `logo`, because no section of this doc states the corner it sits in or the
+size it is drawn at, and `look`, whose grade is written into every task now and drawn across the frames
+when the look pass arrives.
 
-The blocks are `colors`, `logo`, `fonts`, `end_card` and `captions`, in that order: `KIT_FIELDS` in
-`src/brand.js`, which is the order the writer prints them, with a block this build does not know
-following rather than dropped. A kit that states only some of them sets only those - nothing is filled
-in with a value the file did not state, so a kit that names no accent has no accent, one that names
-no end card ends without one, and one that states no `captions` block draws captions the way this build
-always has.
+The blocks are `colors`, `logo`, `fonts`, `end_card`, `captions` and `look`, in that order:
+`KIT_FIELDS` in `src/brand.js`, which is the order the writer prints them, with a block this build
+does not know following rather than dropped. A kit that states only some of them sets only those -
+nothing is filled in with a value the file did not state, so a kit that names no accent has no
+accent, one that names no end card ends without one, one that states no `captions` block draws
+captions the way this build always has, and one that states no `look` shoots each scene with the
+words the scene itself wrote.
 
 ### The colours
 
@@ -605,6 +616,25 @@ a project that never wrote a theme plans today.
 The box `drawtext` draws is a rectangle. A rounded card is not something a filter can express, so a theme
 states the colour and the margin and this build draws no radius.
 
+### The look
+
+`look` is the film's one style, stated once where every shot answers to it: `style` is a name from
+the `Shot styles` list that a scene stating no style of its own inherits, `style_prefix` is the
+prose every prompt the film shoots carries, and `grade` is one word the frames are cut under -
+recorded on the task beside the other leaves now, and drawn across the picture when the look pass
+arrives. A look belongs to the kit rather than to the scene because ten shots from one model still
+read as ten shots without one: the light changes, the lens changes, the palette drifts, and no
+scene is at fault.
+
+The composition happens at the task, not in the storyboard: the prompt a run records is the whole
+prompt the driver was given - prefix included - so a re-run off the record is the same shot even
+after the kit moves, and a scene that states its own `visual.shot.style` is shot under that look
+alone, unprefixed, because a scene that named its own style chose one over the film's.
+
+A `look` that is not a block, a field a look does not hold, a `style` no shot style list carries, a
+prefix that is not a sentence and a `grade` that is not a bare word are each refused naming the
+file and the field, the way a block of a kit is refused when it is not a block.
+
 ### The file
 
 ```yaml
@@ -629,12 +659,16 @@ captions:
   background:
     color: background
     margin: 0.4
+look:
+  style: cinematic
+  style_prefix: "low light, held close, 35 mm"
+  grade: warm_print
 ```
 
 One kit, with every block a kit of this build holds: three colours by role, a logo and a font the
-project holds, the card it ends on, and the theme its captions are drawn in. Written to
-`brands/default.yaml` by `brand --write default --file`, it is the `default` kit `brand` draws without
-being asked a name.
+project holds, the card it ends on, the theme its captions are drawn in, and the look its shots are
+graded toward. Written to `brands/default.yaml` by `brand --write default --file`, it is the
+`default` kit `brand` draws without being asked a name.
 
 ## Job record
 
@@ -653,11 +687,23 @@ steps:
     backend: mock
     model: mock-video-1
     software: unspecified
-    path: assets/generated/scene-01.mp4
+    path: assets/generated/scene-01.1.mp4
     bytes: 48213
     settings:
       duration_seconds: 5
-      seed: 2205112432
+      seed: 2111853099
+    takes:
+      - take: 1
+        seed: 2111853099
+        path: assets/generated/scene-01.1.mp4
+        bytes: 48213
+        seconds: 344.6
+      - take: 2
+        seed: 4129282650
+        path: assets/generated/scene-01.2.mp4
+        bytes: 47112
+        seconds: 341.2
+    kept: 1
   - id: scene-02
     state: pending
 ```
@@ -675,12 +721,26 @@ step above is two lines. An absent value is therefore absent rather than `null`:
 - `settings` - the block the backend was handed, seed included. The seed is not typed in: it is the
   job's name and the scene's id hashed together, so the same pair asks for the same asset on any
   machine, and a new idea is a new job name rather than a number to remember.
+- `takes` - one line per shooting of the scene, for a run that shot it more than once: the number,
+  the seed the take asked for with (the same hash with `/2` and onward on the id), the file it
+  wrote, the size it landed at and the seconds it spent. A take that was not kept is not deleted:
+  it is the comparison the next prompt is judged against, and the seconds are what a night was
+  spent on.
+- `kept` - the take `approve --take` named, the number whose file the scene's source now points at
+  and whose bytes the approval digests. Absent until a person has chosen; the step names its first
+  take until then, which is the shooting a run defaults to.
 
 A job is named with a bare word, because the name is a file name: `generate` for a run of the whole
 project, and `take-2` for a second attempt that should not overwrite the first. A `done` step whose
 file is no longer on disk is work again - the record says what a run did, and the tree says what is
 left of it. A run that filled no step writes no record at all, which is what keeps `jobs/` absent in
 a project nobody has generated for.
+
+The record is read back as well as written: `validate` walks every record the project holds and
+reports a step whose recorded `reference` is no longer a file, in the words a missing asset gets.
+The storyboard's reference may have moved on while the clips on disk were made against the old
+picture, and a shot that answers to a reference nobody holds is a character that drifted - named
+before the film is cut rather than after.
 
 ## Step states
 
@@ -720,6 +780,44 @@ than guessed at.
 | `title_card` | Type on a background, drawn at assembly time, with no media file behind it. |
 | `graphic` | A logo, a diagram or an overlay the user supplied, usually layered over another scene. |
 | `placeholder` | The deliberately empty scene: it renders its on-screen text and carries no media yet. |
+
+## Camera moves
+
+A shot's `visual.shot.camera` is one of these and nothing else. The list is closed for the reason the
+visual types are: a driver phrases the moves it knows, and a camera it has never been told to ask
+for is answered with a shot nobody asked for - so a scene naming one is refused with the moves there
+are before a run starts, rather than generated as something else. It is written in the order the
+module holds it, so the doc and the refusal name the same eight.
+
+| Move | What the camera does |
+|---|---|
+| `static` | Holds still: the frame the subject moves inside, and the only move a cut cannot get wrong. |
+| `push_in` | Moves toward the subject, slowly: the move that asks the eye to lean in. |
+| `pull_out` | Moves away from the subject: what reveals the room a shot was standing in. |
+| `pan` | Turns sideways from a fixed point: what follows a subject across a corridor. |
+| `tilt` | Turns up or down from a fixed point: what climbs a building or a person. |
+| `handheld` | Holds by a shaking shoulder: motion with a person in it, and the move a small model forgives. |
+| `orbit` | Walks around the subject: the move that costs the most and forgives the least drift. |
+| `aerial` | Looks down from above: the establishing shot, and the one a corridor cannot hold. |
+
+## Shot styles
+
+A shot's `visual.shot.style` is one of these and nothing else, refused the same way and for the same
+reason. A style is the look one shot is graded toward - the look a whole film wears is the kit's
+`look` block rather than a leaf here, so a scene that states none still arrives inside the film's
+one style. It is written in the order the module holds it, so the doc and the refusal name the same
+eight.
+
+| Style | What the picture looks like |
+|---|---|
+| `photoreal` | A camera photographed it and nothing was added: the default claim of a product shot. |
+| `documentary` | A camera happened to be there: available light, slightly wrong framing, kept. |
+| `cinematic` | Wide, lit on purpose, shallow behind the subject: the look an ad borrows from a film. |
+| `film_35mm` | Grain and a color science from before sensors: warmth with texture in it. |
+| `cold_fluorescent` | Tube light in an unloved room: corridors, offices, the blue-green of a night shift. |
+| `overcast` | One vast soft source and no shadows to disagree with: the weather a face reads worst in. |
+| `neon_noir` | Night, wet street, the sign lighting the face it is selling: color as the whole palette. |
+| `claymation` | Shaped by hand and lit one frame at a time: fingerprints kept on purpose. |
 
 ## Transition types
 
@@ -887,7 +985,7 @@ For a scene that states only a prompt, `settings` is the six leaves a card is de
 `prompt`, the scene's `duration_seconds`, the `resolution`, `aspect_ratio` and `fps` the project
 settles for every scene, and the `profile` the run is under.
 
-A scene that states a shot adds five leaves, and nothing else in the task changes:
+A scene that states a shot adds nine leaves, and nothing else in the task changes:
 
 ```json
 "settings": {
@@ -897,6 +995,10 @@ A scene that states a shot adds five leaves, and nothing else in the task change
   "aspect_ratio": "16:9",
   "fps": 16,
   "profile": "low-memory",
+  "subject": "a robot, in a corridor",
+  "action": "it turns its head and keeps walking",
+  "camera": "push_in",
+  "style": "cold_fluorescent",
   "negative": "text, watermark, blurred limbs",
   "seconds": 4,
   "frames": 64,
@@ -905,16 +1007,34 @@ A scene that states a shot adds five leaves, and nothing else in the task change
 }
 ```
 
-`negative` is what the picture must not contain, `seconds` how long the shot runs, `frames` the same
-length as the window a model counts in, `seed` the seed it is asked for with so a take can be
-repeated, and `reference` the picture the shot must stay, as a project path. The block is the scene's
+`subject` is what the picture is of and `action` is what it does - the two no sentence guarantees
+separately; `camera` is a move from `## Camera moves` and `style` a look from `## Shot styles`, the
+lists a value outside either is refused with; `negative` is what the picture must not contain,
+`seconds` how long the shot runs, `frames` the same length as the window a model counts in, `seed`
+the seed it is asked for with so a take can be repeated, and `reference` the picture the shot must
+stay, as a project path - the scene's own, or the project's `generation.reference` where the shot
+names none, so one character holds across every shot a film asks for. The block is the scene's
 `visual.shot`: a scene with no shot is written with none, and a card is one - which is why the six
-leaves remain the whole of what a card asks a backend for.
+leaves remain the whole of what a card asks a backend for, plus the one `reference` a project that
+states `generation.reference` hands every scene it shoots.
 
 A leaf the scene does not state is `null` rather than an invented default, this engine's spelling of
 absent, so a driver reads `null` as "nobody said" instead of a value somebody chose. A scene that
 states no shot carries no leaf of one at all, so a project written before shots existed produces the
 task it always did, leaf for leaf.
+
+A run that shoots a scene more than once adds one more leaf to the task, `take`: the number of this
+shooting, from 1. The `output` path already carries the same number (`scene-02.2.mp4` is take two of
+scene two), so the takes land beside one another rather than over one another, and a program that
+names its own files has the number to put in them. A single-shot run writes no `take` leaf and no
+numbered path: one shooting is the task exactly as it was before takes.
+
+A kit that states a `look` composes before the task is written: the prompt a scene that names no
+style of its own is handed is the kit's prefix and the scene's sentence as one, the `style` leaf is
+the kit's name where the scene states none, and `grade` joins the block as the leaf a color-grading
+driver reads - so the prompt the record holds is the whole prompt the driver was given, prefix
+included, and a re-run off the record is the same shot. A project whose kit states no look hands the
+task it always did.
 
 ### A driver
 
@@ -928,8 +1048,10 @@ line, `{"fraction": 0.5}`, and anything else it prints is its own words - kept, 
 fails. It writes the clip to the `output` path the task names and exits 0; any other exit is the run's
 sentence, `scene-01: the program exited 1 - <the lines it printed>`.
 
-The leaves it reads are the task's own: `prompt` and `negative`, the `seconds` or `frames` the shot
-runs, the `fps` those frames are counted at, the `resolution` or `aspect_ratio` the picture is drawn at,
+The leaves it reads are the task's own: `prompt` and the shot's `subject`, `action`, `camera` and
+`style` - the move from `## Camera moves` and the look from `## Shot styles` it is asked to phrase -
+and `negative`, the `seconds` or `frames` the shot runs, the `fps` those frames are counted at, the
+`resolution` or `aspect_ratio` the picture is drawn at,
 the `seed` it is asked for with, the `reference` it must stay, the `duration_seconds` a scene plays and
 the `profile` the run is under. Every one of them arrives for every scene, so a card and a shot reach
 the same program through one contract.
@@ -1226,18 +1348,29 @@ a project that states none is read as, at the value `init` writes.
 
 ### The settings
 
-Each name is a bundle of three settings, and the project wins over two of them:
+Each name is a bundle of four settings, and the project wins over three of them:
 
 | Setting | `low-memory` | `balanced` | `quality` |
 |---|---|---|---|
 | `max_parallel_jobs` | 1 | 1 | 1 |
 | `attempts` | 2 | 3 | 4 |
+| `takes` | 1 | 1 | 4 |
 | `unload_model_after_job` | true | false | false |
 
-A `project.yaml` that states `max_parallel_jobs` or `unload_model_after_job` gets what it states, and
-one that states neither inherits the profile's. `attempts` is not a project setting: a retry is the
-run's promise about a failed step rather than a value a file carries, and a step that was cancelled is
-never retried - a person asking a job to stop gets a stopped job, not one with another attempt to go.
+A `project.yaml` that states `max_parallel_jobs`, `unload_model_after_job` or `takes` gets what it
+states, and one that states neither inherits the profile's. `attempts` is not a project setting: a
+retry is the run's promise about a failed step rather than a value a file carries, and a step that
+was cancelled is never retried - a person asking a job to stop gets a stopped job, not one with
+another attempt to go.
+
+A `takes` is how many times one scene is shot in one run. A small model is a lottery on one
+sentence - the same prompt gives a robot on one seed and a soup on the next - so one shooting is a
+roll rather than a comparison, and `quality` is the profile that shoots: four seeds a scene, filed
+beside one another in the record, for the night a batch runs in. Take one is the shot a run without
+takes would have asked for, seed and all, and the takes after it are the same hash of the scene's
+id with `/2` and onward - so the same prompt and take count reproduce the same clips, on any
+machine and in any morning. The person watching the contact sheet names the kept one with
+`approve --take`, and the rest stay on disk as the comparison the next prompt is judged against.
 
 ### The lock file
 

@@ -47,6 +47,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative as relativeTo, resolve } from 'node:path';
 
+import { SHOT_STYLES } from './formats.js';
 import {
   CAPTION_POSITIONS,
   OVERLAY_PRESENCE,
@@ -86,7 +87,17 @@ export const COLOR_ROLES = Object.freeze(['background', 'text', 'accent']);
 export const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 /** The blocks a kit is written in, in the order the file prints them. */
-const KIT_FIELDS = Object.freeze(['colors', 'logo', 'fonts', 'end_card', 'captions']);
+const KIT_FIELDS = Object.freeze(['colors', 'logo', 'fonts', 'end_card', 'captions', 'look']);
+
+/**
+ * The fields a `look` block states, in the order `docs/formats.md` prints them.
+ *
+ * A look belongs to the film rather than to the scene: `style` is the name from `SHOT_STYLES` a
+ * scene that states none inherits, `style_prefix` is the prose every prompt the film shoots
+ * carries, and `grade` is the word the frames pass through - recorded on the task now, drawn by
+ * the renderer when the look pass arrives.
+ */
+const LOOK_KEYS = Object.freeze(['style', 'style_prefix', 'grade']);
 
 /** The keys a `captions` block states, in the order `docs/formats.md` prints them. */
 const CAPTION_KEYS = Object.freeze(['position', 'scale', 'color', 'stroke', 'background']);
@@ -232,7 +243,49 @@ function checked(relative, kit) {
     throw new BrandError(`${relative}: fonts is not a list of fonts - each font names a family and a path`);
   }
 
+  if (kit.look !== undefined && !isBlock(kit.look)) {
+    throw new BrandError(`${relative}: look is not a block - look names a style, a prefix and a grade`);
+  }
+
+  for (const field of Object.keys(kit.look ?? {})) {
+    if (!LOOK_KEYS.includes(field)) {
+      throw new BrandError(`${relative}: look.${field} is not a field of a look - look states ${LOOK_KEYS.join(', ')}`);
+    }
+  }
+
+  if (typeof kit.look?.style === 'string' && !SHOT_STYLES.includes(kit.look.style)) {
+    throw new BrandError(
+      `${relative}: look.style ${JSON.stringify(kit.look.style)} is not a style this build draws - ` +
+        `the styles there are ${SHOT_STYLES.join(', ')}`,
+    );
+  }
+
+  if (kit.look?.style !== undefined && typeof kit.look.style !== 'string') {
+    throw new BrandError(`${relative}: look.style is not a name - it states one of the shot styles`);
+  }
+
+  if (kit.look?.style_prefix !== undefined && (typeof kit.look.style_prefix !== 'string' || kit.look.style_prefix === '')) {
+    throw new BrandError(`${relative}: look.style_prefix is not a sentence - it states the prose every prompt carries`);
+  }
+
+  if (kit.look?.grade !== undefined && (typeof kit.look.grade !== 'string' || !WORD.test(kit.look.grade))) {
+    throw new BrandError(`${relative}: look.grade is not a word - it names one grade the film is cut under`);
+  }
+
   return kit;
+}
+
+/**
+ * The look the project's default kit states, or `null` when it states none.
+ *
+ * `generate` reads this once per run and hands it to `settingsFor`, so one look reaches every shot
+ * the film shoots without every scene restating it: a project that wrote no kit has none - not an
+ * empty directory, and not a fault - and a kit that states no `look` block is the same absence
+ * written in a file that draws colors.
+ */
+export function kitLook({ dir } = {}) {
+  if (!listBrandKits({ dir }).includes(DEFAULT_KIT)) return null;
+  return readBrandKit({ dir, name: DEFAULT_KIT }).kit?.look ?? null;
 }
 
 /** Every kit the project holds, by name, in the order a listing gives them. */
