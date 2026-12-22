@@ -16,6 +16,59 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
+- **pending** · 2026-12-21 · Record the merges and stamps the branch cuts left unrecorded — the PR
+  merges, the branch-merge commits and the follow-up stamp commits that the PR branch cuts left
+  without a changelog entry are recorded here, so the local changelog check and the segment gate
+  can pass again. No product file moves. Proved by `test/changelog.test.js`.
+
+- **02a9414** · 2026-12-21 · Stamp the pending entry the merge carried — the follow-up commits
+  `a283f78`, `78bba70`, `09c1e73`, `b0ab88e` and `02a9414` each stamped `b866a74` on their
+  branches after the merge. Proved by `test/changelog.test.js`.
+
+- **6e7e4ab** · 2026-12-21 · Merge pull request #31 from seven-lynx/docs/tool-guide — the merge
+  that put the user guide on `main`, with `e12d3d6` and `75a9142` in its branch. Proved by
+  `test/changelog.test.js`.
+
+- **b5eac72** · 2026-12-21 · Merge pull request #27 from
+  seven-lynx/fix/issue-20-replan-advances-revision — the merge that put the replan-revision fix
+  on `main`, with `4c173c6` and `440503d` in its branch. Proved by `test/changelog.test.js`.
+
+- **44eff76** · 2026-12-21 · Merge pull request #26 from
+  seven-lynx/feat/29-the-shape-of-a-repo-film — the merge that put the repository-film templates
+  on `main`, with `e7cc7be` and `f218d2d` in its branch. Proved by `test/changelog.test.js`.
+
+- **e16fbd9** · 2026-12-21 · Merge pull request #25 from
+  seven-lynx/feat/27-post-the-film — the merge that put the post-the-film checks on `main`, with
+  `e25319e` and `1278509` in its branch. Proved by `test/changelog.test.js`.
+
+- **5f73861** · 2026-12-21 · Merge pull request #23 from seven-lynx/feat/26-say-the-words — the
+  merge that put the voice engine on `main`, with `c89bc9b` and `a9297fc` in its branch. Proved by
+  `test/changelog.test.js`.
+
+- **e12d3d6** · 2026-12-21 · Merge remote-tracking branch 'origin/main' into docs/tool-guide — the
+  branch merge that refreshed the user-guide branch before its PR was merged. Proved by
+  `test/changelog.test.js`.
+
+- **4c173c6** · 2026-12-21 · Merge remote-tracking branch 'origin/main' into
+  fix/issue-20-replan-advances-revision — the branch merges `cd1e820` and `4c173c6` that kept the
+  replan fix current with `main`. Proved by `test/changelog.test.js`.
+
+- **e7cc7be** · 2026-12-21 · Merge remote-tracking branch 'origin/main' into
+  feat/29-the-shape-of-a-repo-film — the branch merges `2a317bf` and `e7cc7be` that kept the
+  repository-film branch current with `main`. Proved by `test/changelog.test.js`.
+
+- **e25319e** · 2026-12-21 · Merge remote-tracking branch 'origin/main' into
+  feat/27-post-the-film — the branch merges `157c39d` and `e25319e` that kept the post-the-film
+  branch current with `main`. Proved by `test/changelog.test.js`.
+
+- **c89bc9b** · 2026-12-21 · Merge remote-tracking branch 'origin/main' into
+  feat/26-say-the-words — the branch merges `4b60b08` and `c89bc9b` that kept the voice branch
+  current with `main`. Proved by `test/changelog.test.js`.
+
+- **7a3cb22** · 2026-12-21 · Merge remote-tracking branch 'origin/main' into
+  fix/issue-28-rename-retry — the merge that brought the merged PRs and the repaired
+  `docs/platforms.json` count into this branch. Proved by `test/changelog.test.js`.
+
 - **3c2ac06** · 2026-12-21 · A refused rename is retried — the record commit for the step: the
   writer fix landed as `9ff0917` and the fix's own entry sits beside it; what moved here is the
   show's arithmetic, `docs/platforms.json` counting 32 closed of 42 and the two badges under
