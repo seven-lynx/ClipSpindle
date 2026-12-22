@@ -32,6 +32,7 @@ import {
   seedFor,
 } from '../src/jobs.js';
 import { cancelRequested, requestCancel } from '../src/jobs/cancel.js';
+import { readLog } from '../src/logs.js';
 import { planProject } from '../src/planner.js';
 import { acquireSlot, readSlot } from '../src/profiles.js';
 import { readProject } from '../src/project.js';
@@ -112,6 +113,24 @@ function staged(options, { on = 'scene-02', fail }) {
       if (task.scene.id === on) throw fail(task);
       return mock.run(task, progress);
     },
+  };
+}
+
+/** The mock, logging each `run` as `scene/take` so a resume can be read off the calls it makes. */
+function shootLog(dir) {
+  const mock = createMockBackend({ dir });
+  const seen = [];
+
+  return {
+    backend: {
+      ...mock,
+      run: async (task, progress) => {
+        const take = Number.isInteger(task?.settings?.take) ? `/${task.settings.take}` : '';
+        seen.push(`${task.scene.id}${take}`);
+        return mock.run(task, progress);
+      },
+    },
+    seen,
   };
 }
 
@@ -541,6 +560,135 @@ test('the same prompt and take count reproduce the same four clips', async (t) =
       assert.deepEqual(readFileSync(join(a, name)), readFileSync(join(b, name)), `${name} is the same clip`);
     }
   }
+});
+
+test('a run killed between takes resumes the rest, never the finished ones, and leaves the lock released', async (t) => {
+  const dir = quality(t);
+  const base = createMockBackend({ dir });
+  const dying = {
+    ...base,
+    run: async (task, progress) => {
+      if (task.scene.id === 'scene-01' && task.settings.take === 2) throw new TypeError('the process fell over');
+      return base.run(task, progress);
+    },
+  };
+
+  await assert.rejects(() => runJob({ dir, backend: dying }), /the process fell over/);
+
+  const interrupted = readJob({ dir, job: 'generate' });
+  assert.equal(interrupted.state, 'running', 'a killed run left its record open');
+  const [first] = interrupted.steps;
+  assert.equal(first.state, 'pending', 'a step partway through its takes is not done');
+  assert.deepEqual(first.takes.map((entry) => entry.take), [1], 'the take that landed is on the record');
+  assert.equal(readSlot({ dir }), null, 'the lock is released even when the run fell over');
+  assert.equal(sceneOf(dir, 'scene-01').visual.status, 'generating', 'the killed run left the scene generating');
+
+  const marker = join(dir, 'assets', 'generated', 'scene-01.1.mp4');
+  writeFileSync(marker, 'a marker the resume must not overwrite');
+  const { backend, seen } = shootLog(dir);
+  const resumed = await runJob({ dir, backend });
+
+  assert.equal(resumed.state, 'complete');
+  assert.deepEqual(
+    seen,
+    [
+      'scene-01/2',
+      'scene-01/3',
+      'scene-01/4',
+      'scene-02/1',
+      'scene-02/2',
+      'scene-02/3',
+      'scene-02/4',
+    ],
+    'finished takes are not shot again; the queued scene and the rest of the takes are',
+  );
+  assert.equal(readFileSync(marker, 'utf8'), 'a marker the resume must not overwrite');
+  assert.equal(readSlot({ dir }), null, 'and the resumed run leaves the lock released');
+  for (const step of readJob({ dir, job: 'generate' }).steps) {
+    assert.equal(step.state, 'done');
+    assert.deepEqual(step.takes.map((entry) => entry.take), [1, 2, 3, 4]);
+  }
+});
+
+test('a cancel between takes keeps the takes that landed, and the resume shoots only the rest', async (t) => {
+  const dir = quality(t);
+  const base = createMockBackend({ dir });
+  const stopping = {
+    ...base,
+    run: async (task, progress) => {
+      if (task.scene.id === 'scene-01' && task.settings.take === 3) {
+        throw new CancelledError('cancelled: scene-01 at 50% - nothing was written');
+      }
+      return base.run(task, progress);
+    },
+  };
+
+  const run = await runJob({ dir, backend: stopping });
+
+  assert.equal(run.state, 'cancelled');
+  const step = readJob({ dir, job: 'generate' }).steps.find((entry) => entry.id === 'scene-01');
+  assert.equal(step.state, 'pending');
+  assert.deepEqual(step.takes.map((entry) => entry.take), [1, 2], 'the takes before the stop are kept');
+  assert.equal(readSlot({ dir }), null, 'a stop leaves the lock released');
+
+  const marker = join(dir, 'assets', 'generated', 'scene-01.2.mp4');
+  writeFileSync(marker, 'a marker the resume must not overwrite');
+  const { backend, seen } = shootLog(dir);
+  const resumed = await runJob({ dir, backend });
+
+  assert.equal(resumed.state, 'complete');
+  assert.deepEqual(seen, [
+    'scene-01/3',
+    'scene-01/4',
+    'scene-02/1',
+    'scene-02/2',
+    'scene-02/3',
+    'scene-02/4',
+  ]);
+  assert.equal(readFileSync(marker, 'utf8'), 'a marker the resume must not overwrite');
+});
+
+test('a scene that keeps failing is written down, the night goes on, and a resume does not repeat its finished takes', async (t) => {
+  const dir = quality(t);
+  const base = createMockBackend({ dir });
+  const refused = {
+    ...base,
+    run: async (task, progress) => {
+      if (task.scene.id === 'scene-01' && task.settings.take === 2) {
+        throw new BackendError('scene-01: the model ran out of memory');
+      }
+      return base.run(task, progress);
+    },
+  };
+
+  const run = await runJob({ dir, backend: refused });
+
+  assert.equal(run.state, 'failed');
+  const record = readJob({ dir, job: 'generate' });
+  const [first, second] = record.steps;
+  assert.equal(first.state, 'failed');
+  assert.equal(first.reason, 'scene-01: the model ran out of memory');
+  assert.deepEqual(first.takes.map((entry) => entry.take), [1], 'the take already landed stays');
+  assert.equal(second.state, 'done');
+  assert.deepEqual(second.takes.map((entry) => entry.take), [1, 2, 3, 4], 'the night went on to the next scene');
+  const retries = readLog({ dir, job: 'generate' }).filter(
+    (entry) => entry.event === 'retried' && entry.subject === 'scene-01',
+  );
+  assert.equal(retries.length, 3, 'quality has four attempts, so the second take was tried four times');
+  assert.equal(readSlot({ dir }), null, 'a failed scene leaves the lock released');
+
+  const marker = join(dir, 'assets', 'generated', 'scene-01.1.mp4');
+  writeFileSync(marker, 'a marker the resume must not overwrite');
+  const { backend, seen } = shootLog(dir);
+  const resumed = await runJob({ dir, backend });
+
+  assert.equal(resumed.state, 'complete');
+  assert.deepEqual(
+    seen,
+    ['scene-01/2', 'scene-01/3', 'scene-01/4'],
+    'the failed scene resumes at the take it stopped on; the finished scene is left alone',
+  );
+  assert.equal(readFileSync(marker, 'utf8'), 'a marker the resume must not overwrite');
 });
 
 test('keepTake names one shooting: the scene points at it, the record keeps the number, the bytes are approved', async (t) => {

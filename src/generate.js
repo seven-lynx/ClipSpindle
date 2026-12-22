@@ -67,8 +67,14 @@ import { VoiceError, speakScenes } from './voice.js';
  */
 export const GENERATED_TYPES = Object.freeze(['generated_video', 'generated_image']);
 
-/** The states `docs/formats.md` calls the work a generate run has to do. */
-export const WORK_STATES = Object.freeze(['planned', 'stale']);
+/**
+ * The states `docs/formats.md` calls the work a generate run has to do.
+ *
+ * `queued` and `generating` are included because a killed process leaves them behind: a scene with
+ * no live run behind it and no finished asset is work a clean resume re-opens rather than a fact
+ * that hides it from every later run.
+ */
+export const WORK_STATES = Object.freeze(['planned', 'stale', 'queued', 'generating']);
 
 /**
  * A run the project or the machine cannot have, and why.
@@ -328,8 +334,8 @@ export function selectScenes({ storyboard, ids = null } = {}) {
         id: label,
         reason:
           status === undefined
-            ? `${label} has no visual.status - a run does ${WORK_STATES.join(' and ')}`
-            : `${label} is ${show(status)}, not ${WORK_STATES.join(' or ')} - name it to regenerate it anyway`,
+            ? `${label} has no visual.status - a run does ${WORK_STATES.slice(0, -1).join(', ')} or ${WORK_STATES.at(-1)}`
+            : `${label} is ${show(status)}, not ${WORK_STATES.slice(0, -1).join(', ')} or ${WORK_STATES.at(-1)} - name it to regenerate it anyway`,
       });
       return;
     }
@@ -484,6 +490,11 @@ async function spoken({ dir, project, storyboard, onVoice, cancel, probe }) {
  * walk reaches, in the log's vocabulary, and `cancel` is the marker a job holds so a stop reaches a
  * program that is already speaking.
  *
+ * `resume` is the takes a job record already holds, keyed by scene id: a step a killed process left
+ * partway hands back the takes whose files are still on disk, and the run skips those numbers rather
+ * than asking the model for a second roll of the same seed. Each entry is `{ take, path, bytes }`;
+ * an entry outside `1..takes` or naming no file is ignored, because the disk says what is left.
+ *
  * A scene moves `planned|stale -> queued -> generating -> ready`, or to `failed` with the backend's
  * own reason in the report. Throws `GenerationError` for a project with no storyboard, an id the
  * storyboard does not hold and a backend that is not on this machine, `BudgetError` for a queue over
@@ -502,6 +513,7 @@ export async function generateProject({
   cancel = null,
   onVoice = null,
   probe = undefined,
+  resume = null,
 } = {}) {
   const made = assertBackend(backend);
   if (!Number.isInteger(takes) || takes < 1) {
@@ -594,7 +606,24 @@ export async function generateProject({
 
       try {
         const shots = [];
+        const done = new Map(
+          (Array.isArray(resume?.[scene.id]) ? resume[scene.id] : [])
+            .filter(
+              (entry) =>
+                Number.isInteger(entry?.take) &&
+                entry.take >= 1 &&
+                entry.take <= takes &&
+                typeof entry.path === 'string' &&
+                entry.path !== '',
+            )
+            .map((entry) => [entry.take, entry]),
+        );
         for (let take = 1; take <= takes; take += 1) {
+          if (done.has(take)) {
+            const entry = done.get(take);
+            shots.push({ take, path: entry.path, bytes: entry.bytes ?? null });
+            continue;
+          }
           const settings = settingsFor(loaded.project, scene, look);
           if (takes > 1) settings.take = take;
           shots.push(await made.run({ scene, settings }, { onProgress }));

@@ -741,7 +741,8 @@ step above is two lines. An absent value is therefore absent rather than `null`:
   the seed the take asked for with (the same hash with `/2` and onward on the id), the file it
   wrote, the size it landed at and the seconds it spent. A take that was not kept is not deleted:
   it is the comparison the next prompt is judged against, and the seconds are what a night was
-  spent on.
+  spent on. A killed run leaves the step `pending` with the takes it already landed, and a resume
+  asks the model only for the missing numbers rather than shooting the finished ones again.
 - `kept` - the take `approve --take` named, the number whose file the scene's source now points at
   and whose bytes the approval digests. Absent until a person has chosen; the step names its first
   take until then, which is the shooting a run defaults to.
@@ -771,7 +772,7 @@ asset, and it is what lets an interrupted run resume without a second question t
 
 | State | What it says about the step |
 |---|---|
-| `pending` | Nothing has run for it: it was never started, or a stop left it alone. |
+| `pending` | The step is not finished: it was never started, a stop left it alone, or a killed run left part of its takes done. |
 | `done` | The asset was made, and the step names the file it went to. |
 | `failed` | The backend refused; `reason` carries its own words, and a resume retries the step. |
 
@@ -879,7 +880,9 @@ six that say nothing about bytes are read as the file spells them.
 
 `stale` is not the same as having no asset: a file is there, and comparing the new work against it
 is the point of regenerating rather than discarding. `planned` and `stale` are the two states a
-`generate` run treats as work to do.
+live `generate` run treats as work to do. `queued` and `generating` are work too when a later run
+finds them: a killed process leaves scenes in those two states, and a resume re-opens what it left
+rather than reporting nothing owed.
 
 ## Aspect ratios
 
