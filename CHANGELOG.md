@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Record the merges and stamps the branch cuts left unrecorded — the PR
+- **pending** · 2026-12-21 · The quality profile states its knobs — `takes`, `steps`, `size`, `refine`
+  and `interpolation` join `RESOURCE_PROFILES` as five numbers stated per backend
+  (`src/profiles.js`), `quality` maximising them (four takes, 50 steps, 704x1280, a refine pass,
+  interpolation 2) and `low-memory` keeping its own (one take, 25 steps, 480x848, no refine,
+  interpolation 1). `resolveProfile` and `profileFor` resolve the bundle for the project's
+  `generation.video_backend`, `status` prints the resolved numbers with the profile and backend,
+  and the table in `docs/formats.md` is held to the catalog. The published progress pair moves to
+  33/42 with the badge it renders. Proved by `test/formats.test.js` and `test/reliability.test.js`.
+
+- **c257fed** · 2026-12-21 · Merge pull request #34 from seven-lynx/fix/issue-28-rename-retry — the
+  merge that put the rename retry on `main`, with `62af9d5`, `7a3cb22`, `3c2ac06`, `9ff0917` and
+  `d0248af` in its branch. Proved by `test/changelog.test.js`.
+
+- **62af9d5** · 2026-12-21 · Record the merges and stamps the branch cuts left unrecorded — the PR
   merges, the branch-merge commits and the follow-up stamp commits that the PR branch cuts left
   without a changelog entry are recorded here, so the local changelog check and the segment gate
   can pass again. No product file moves. Proved by `test/changelog.test.js`.

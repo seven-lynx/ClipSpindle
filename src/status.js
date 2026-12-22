@@ -1,5 +1,6 @@
 // `status` is the read-out a person runs before they decide anything: what the project is, what each
-// setting ended up being and which layer decided it, and every scene with the state of its asset.
+// setting ended up being and which layer decided it, the generation knobs the profile resolves to,
+// and every scene with the state of its asset.
 //
 // Five decisions hold the module together:
 //
@@ -31,6 +32,7 @@ import { basename } from 'node:path';
 
 import { ASSET_STATES } from './formats.js';
 import { BRIEF_FILE, DEFAULTS } from './init.js';
+import { ProfileError, profileFor } from './profiles.js';
 import { STORYBOARD_FILE, plannedSource, readProject, sceneLabel, validateProject } from './project.js';
 
 /**
@@ -214,9 +216,10 @@ function summarise(scenes) {
 /**
  * Describe the project in `dir`.
  *
- * Returns `{ dir, name, title, template, schemaVersion, source, settings, scenes, summary }`: the
- * directory as `readProject` resolved it, the last segment of it - what a line names - the identity
- * fields the file carries (`null` when it names none), what planned the storyboard, one row per
+ * Returns `{ dir, name, title, template, schemaVersion, source, profile, settings, scenes, summary }`:
+ * the directory as `readProject` resolved it, the last segment of it - what a line names - the
+ * identity fields the file carries (`null` when it names none), what planned the storyboard, the
+ * resolved generation profile (`null` when its name or backend does not resolve), one row per
  * setting with the layer that won it, one row per scene with its asset, and the sentence that closes
  * the report. Plain data throughout, so `JSON.stringify` is the whole of what `--json` has to do.
  *
@@ -237,6 +240,24 @@ export function status(dir, { user = null, flags = {} } = {}) {
   const scenes = Array.isArray(loaded.storyboard?.scenes) ? loaded.storyboard.scenes : [];
   const rows = scenes.map((scene, index) => sceneRow(scene, index, findings));
 
+  // A profile a project misspelled is a setting row and a refusal in `generate`; `status` reports
+  // what resolves and leaves the row it could not read standing rather than becoming a verdict.
+  let profile = null;
+  try {
+    const resolved = profileFor(loaded.project);
+    profile = {
+      name: resolved.name,
+      backend: resolved.backend,
+      takes: resolved.takes,
+      steps: resolved.steps,
+      size: resolved.size,
+      refine: resolved.refine,
+      interpolation: resolved.interpolation,
+    };
+  } catch (error) {
+    if (!(error instanceof ProfileError)) throw error;
+  }
+
   return {
     dir: loaded.dir,
     name: basename(loaded.dir),
@@ -247,6 +268,7 @@ export function status(dir, { user = null, flags = {} } = {}) {
       loaded.storyboard === null
         ? null
         : (plannedSource(loaded.storyboard) ?? { file: BRIEF_FILE, kind: 'brief' }),
+    profile,
     settings: resolveSettings([
       { name: 'default', values: DEFAULTS },
       { name: 'user', values: user },
@@ -310,6 +332,12 @@ export function render(report) {
   report.settings.forEach((row, index) => {
     lines.push(`  ${paths[index].padEnd(pathWidth)}  ${values[index].padEnd(valueWidth)}  ${row.layer ?? 'unset'}`);
   });
+  if (report.profile !== null) {
+    const knobs = ['takes', 'steps', 'size', 'refine', 'interpolation'];
+    const keys = widest(knobs);
+    lines.push('', `profile  ${report.profile.name}  (${report.profile.backend})`);
+    for (const key of knobs) lines.push(`  ${key.padEnd(keys)}  ${show(report.profile[key])}`);
+  }
   lines.push('', 'scenes');
   if (report.scenes.length === 0) lines.push('  none yet');
   report.scenes.forEach((row, index) => {

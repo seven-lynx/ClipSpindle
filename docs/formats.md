@@ -1431,20 +1431,44 @@ a project that states none is read as, at the value `init` writes.
 
 | Profile | What it asks of the machine |
 |---|---|
-| `low-memory` | One GPU-heavy job at a time, the model unloaded when the run ends, one retry. |
-| `balanced` | One GPU-heavy job at a time, the model kept warm, two retries. |
-| `quality` | One GPU-heavy job at a time, the model kept warm, three retries. |
+| `low-memory` | One GPU-heavy job at a time, the model unloaded when the run ends, one retry, one take at 25 steps and 480x848. |
+| `balanced` | One GPU-heavy job at a time, the model kept warm, two retries, one take at 35 steps and 576x1024. |
+| `quality` | One GPU-heavy job at a time, the model kept warm, three retries, four takes at 50 steps and 704x1280 with a refine pass and frame interpolation. |
 
 ### The settings
 
-Each name is a bundle of four settings, and the project wins over three of them:
+Each name is a bundle of shared machine settings and five generation knobs stated per backend,
+because what fits in 8 GB is the backend's answer rather than this tree's. The knobs trade time for
+pixels: `takes` is how many times one scene is shot, `steps` is how many sampling steps one shooting
+runs, `size` is the `width x height` it is generated at, `refine` is whether a refining pass follows,
+and `interpolation` is how many frames are made for each generated one (`1` is none).
 
 | Setting | `low-memory` | `balanced` | `quality` |
 |---|---|---|---|
 | `max_parallel_jobs` | 1 | 1 | 1 |
 | `attempts` | 2 | 3 | 4 |
-| `takes` | 1 | 1 | 4 |
 | `unload_model_after_job` | true | false | false |
+| `backends.local.takes` | 1 | 1 | 4 |
+| `backends.local.steps` | 25 | 35 | 50 |
+| `backends.local.size` | "480x848" | "576x1024" | "704x1280" |
+| `backends.local.refine` | false | false | true |
+| `backends.local.interpolation` | 1 | 1 | 2 |
+| `backends.mock.takes` | 1 | 1 | 4 |
+| `backends.mock.steps` | 25 | 35 | 50 |
+| `backends.mock.size` | "480x848" | "576x1024" | "704x1280" |
+| `backends.mock.refine` | false | false | true |
+| `backends.mock.interpolation` | 1 | 1 | 2 |
+
+`mock` states the same numbers as `local` because it is a placeholder of the same shape: it stands
+in for the run it replaces, and its record compares leaf by leaf with the real one. `quality`
+maximises all five - four takes, fifty steps, the largest frame, a refine pass and frame
+interpolation - and `low-memory` keeps the numbers a run without knobs already used: one take,
+twenty-five steps, 480x848, no refine, none. None of the profiles promises that a model fits an
+8 GB card; `validate` and the record are where a machine's real limit is reported.
+
+`status` resolves the named profile against `generation.video_backend` and prints the five numbers
+with it, so a project that states `generation.profile: quality` reads the night's cost before a
+night is spent.
 
 A `project.yaml` that states `max_parallel_jobs`, `unload_model_after_job` or `takes` gets what it
 states, and one that states neither inherits the profile's. `attempts` is not a project setting: a
