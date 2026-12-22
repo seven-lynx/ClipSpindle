@@ -364,6 +364,14 @@ different in-points and slow-downs from it, and the render graph states each win
 scene rather than ending the join early; the `trim=duration` that closes the chain keeps the scene
 at exactly the length the cut placed.
 
+### Credit and license
+
+A scene whose visual names a file may state `visual.author` and `visual.license`: free-text fields
+naming the author the file's terms ask to be credited to and the license it is used under. Both are
+optional and absent by default; a scene that states neither says only where the file came from,
+and the pack invents no name or terms for somebody else's work. The pack's **credits** block prints
+each field beside the file, its type and the scene that names it.
+
 ## edit/rough-cut.yaml
 
 The edit decisions, kept apart from the storyboard so that revising one does not mean revising the
@@ -514,6 +522,8 @@ so a variant changes exactly what `updateScene` changes and a field outside the 
 | `visual.type` | Which of the visual types the scene is. |
 | `visual.prompt` | What a model is asked for. |
 | `visual.source` | The footage the scene points at, by project-relative path. |
+| `visual.author` | The author the pack's credits name for the file the scene uses. |
+| `visual.license` | The license the pack's credits name for the file the scene uses. |
 | `visual.status` | What stands between the scene and a usable asset. |
 
 `id` is not on the list and no variant may change it: a scene's id is what the rough cut, a job
@@ -1975,9 +1985,9 @@ It holds, in this order:
 - **the platform**, when one was named - its shape, its caps, its own note in the platform's words,
   and either that the film is inside every rule or the sentences it breaks. A translated rule is a
   rule that no longer matches the page it came from, so that note is never translated;
-- **credits** - one line per asset the film uses: the file, what type it is, and the scene that names
-  it. This tree records no licence and no author on an asset, so the pack says where each file came
-  from rather than inventing a name; a person adds the attribution their terms ask for;
+- **credits** - one line per asset the film uses: the file, what type it is, the scene that names
+  it, and the `author` and `license` the scene's visual states for it. A scene that states neither
+  prints the file, its type and the scene; the pack never invents an attribution;
 - **quality** - the report's items, each as its status and the sentence it carries, so the verdict
   that is machine-readable beside the film is also the line a person reads before posting.
 
