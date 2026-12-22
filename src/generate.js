@@ -35,17 +35,20 @@
 //
 // `settingsFor` is the merge a backend records: the scene's own prompt and duration, then the output
 // a project settles for every scene, and - when the scene states one - the shot it is written as.
-// A card is described by six leaves and a shot is not: it also says what it must not contain, how
-// long it runs in seconds and in frames, the seed it is asked for with, and the picture it must
-// stay. Left out, a driver guesses those, and a guessed shot is a lottery rather than a take. The
-// five are added only where a shot is stated, so a scene that states a prompt still hands a backend
-// exactly the object it handed back before. Where an asset's record is *saved* belongs to whoever
-// owns the job record; this module hands the same settings to the backend and to nothing else.
+// A card is described by six leaves and a shot is not: it says what the picture is of, what it does,
+// how the camera moves and what it looks like, then what it must not contain, how long it runs in
+// seconds and in frames, the seed it is asked for with, and the picture it must stay. Left out, a
+// driver guesses those, and a guessed shot is a lottery rather than a take. The nine are added only
+// where a shot is stated, so a scene that states a prompt still hands a backend exactly the object it
+// handed back before. Where an asset's record is *saved* belongs to whoever owns the job record; this
+// module hands the same settings to the backend and to nothing else.
 //
 // This module reads no flag and no `process.argv`. The caller names the directory and the backend;
 // the CLI is one caller of it, and a future GUI is a second caller rather than a second pipeline.
 
 import { BackendError, CancelledError, SCENE_ID, assertBackend } from './backends/index.js';
+import { kitLook } from './brand.js';
+import { SHOT_CAMERAS, SHOT_STYLES } from './formats.js';
 import { STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
 import { updateScene } from './storyboard.js';
 
@@ -118,9 +121,28 @@ const seconds = (value) => `${Math.round(value * 1000) / 1000}s`;
  *
  * One fact with two readers: `settingsFor` appends these to the settings a backend records, and the
  * paragraph `docs/formats.md` gives the task names them in this order, so a driver written from the
- * doc reads the block the engine writes.
+ * doc reads the block the engine writes. A prompt is one sentence and a shot is six decisions -
+ * subject, action, camera, style, negative and length - and the first four of them are what a
+ * sentence alone never held: `seed` and `reference` are what make the shot a take and a character
+ * rather than a roll of the dice.
  */
-export const SHOT_LEAVES = Object.freeze(['negative', 'seconds', 'frames', 'seed', 'reference']);
+export const SHOT_LEAVES = Object.freeze([
+  'subject',
+  'action',
+  'camera',
+  'style',
+  'negative',
+  'seconds',
+  'frames',
+  'seed',
+  'reference',
+]);
+
+/** The two shot leaves that are names rather than prose, and the lists that hold them. */
+const SHOT_NAME_LISTS = [
+  ['camera', SHOT_CAMERAS, 'moves'],
+  ['style', SHOT_STYLES, 'styles'],
+];
 
 /**
  * The leaves `visual.shot` states, or `null` where the scene states no shot.
@@ -130,18 +152,41 @@ export const SHOT_LEAVES = Object.freeze(['negative', 'seconds', 'frames', 'seed
  * constraint nobody wrote. A `visual.shot` that is not a block is therefore no shot at all -
  * refusing its shape is `validate`'s sentence against the storyboard, and a second refusal here
  * would be two answers to one field.
+ *
+ * `camera` and `style` are names, so a value outside the closed lists is refused rather than
+ * handed on: a driver written from the doc phrases the names it knows, and a name it has never
+ * heard of buys a shot the writer of the scene did not ask for. The refusal is a `GenerationError`
+ * naming the leaf, the value and the names there are, because it is a scene a person can fix - and
+ * it is raised at the read, so the cost fold that runs before any scene moves stops the whole run
+ * on it.
  */
 function shotFor(scene) {
   const shot = scene?.visual?.shot;
   if (shot === null || typeof shot !== 'object' || Array.isArray(shot)) return null;
 
-  return {
+  const leaves = {
+    subject: word(shot.subject),
+    action: word(shot.action),
+    camera: word(shot.camera),
+    style: word(shot.style),
     negative: word(shot.negative),
     seconds: count(shot.seconds),
     frames: count(shot.frames),
     seed: count(shot.seed),
     reference: word(shot.reference),
   };
+
+  for (const [leaf, names, kind] of SHOT_NAME_LISTS) {
+    const value = leaves[leaf];
+    if (value !== null && !names.includes(value)) {
+      throw new GenerationError(
+        `visual.shot.${leaf} ${show(value)} is not a ${leaf} this build draws - ` +
+          `the ${kind} there are ${names.join(', ')}`,
+      );
+    }
+  }
+
+  return leaves;
 }
 
 /**
@@ -149,16 +194,35 @@ function shotFor(scene) {
  *
  * Built from `project.yaml` and the scene rather than from defaults, so a backend's record is what
  * the project asked for: the scene's prompt and duration, then the output shape and the profile
- * every scene shares, then - where the scene states one - the five leaves of its shot. A setting
+ * every scene shares, then - where the scene states one - the nine leaves of its shot. A setting
  * the project does not state is `null`, which is this engine's spelling of absent - not an invented
  * default a later reader would mistake for a choice.
+ *
+ * `reference` is the one leaf with a second place a project states it: `generation.reference` is
+ * the picture every generated shot answers to - the robot in shot two is the robot in shot nine -
+ * and a shot that names its own outranks it the way a scene outranks a file everywhere else. A
+ * project that states neither carries no `reference` leaf at all: an ask with no picture attached
+ * is the ask it was before references, and a null handed to a driver would read as a picture
+ * somebody chose to leave blank.
+ *
+ * `look` is the kit's one look, read from `brands/default.yaml` by the run: a scene that states no
+ * style inherits the kit's name, the prompt of every scene that states no style of its own carries
+ * the kit's prefix - composed here, once, so the prompt the record holds is the whole prompt the
+ * driver was given and a re-run off the record is the same shot - and a stated `grade` rides the
+ * task as the leaf a color-grading driver reads. A kit that states no look adds no leaf: the film
+ * is the film it was before looks existed, leaf for leaf.
  */
-export function settingsFor(project, scene) {
+export function settingsFor(project, scene, look = null) {
   const output = project?.output ?? {};
   const generation = project?.generation ?? {};
 
+  const shot = shotFor(scene);
+  const own = shot !== null ? word(shot.style) : null;
+  const prefix = own === null ? word(look?.style_prefix) : null;
+  const base = word(scene?.visual?.prompt);
+
   const settings = {
-    prompt: word(scene?.visual?.prompt),
+    prompt: prefix === null || base === null ? base : `${prefix}, ${base}`,
     duration_seconds: count(scene?.duration_seconds),
     resolution: word(output.resolution),
     aspect_ratio: word(output.aspect_ratio),
@@ -166,8 +230,25 @@ export function settingsFor(project, scene) {
     profile: word(generation.profile),
   };
 
-  const shot = shotFor(scene);
-  return shot === null ? settings : { ...settings, ...shot };
+  const grade = word(look?.grade);
+  const stated = word(look?.style);
+
+  if (shot === null) {
+    const fallback = word(generation.reference);
+    if (fallback === null && prefix === null && grade === null && stated === null) return settings;
+    return {
+      ...settings,
+      ...(stated !== null ? { style: stated } : {}),
+      ...(fallback !== null ? { reference: fallback } : {}),
+      ...(grade !== null ? { grade } : {}),
+    };
+  }
+
+  const leaves = { ...shot };
+  if (leaves.style === null && stated !== null) leaves.style = stated;
+  if (leaves.reference === null) leaves.reference = word(generation.reference);
+
+  return grade === null ? { ...settings, ...leaves } : { ...settings, ...leaves, grade };
 }
 
 /**
@@ -267,7 +348,7 @@ const statedCost = (value) => (typeof value === 'number' && Number.isFinite(valu
  * backend throws, so a machine that cannot run is refused before a scene moves rather than after
  * eleven of them.
  */
-export async function costOf({ backend, project = null, scenes = [] } = {}) {
+export async function costOf({ backend, project = null, scenes = [], look = null } = {}) {
   const made = assertBackend(backend);
   if (!Array.isArray(scenes)) {
     throw new TypeError(`scenes is the list of scenes a run will fill, not ${show(scenes)}`);
@@ -278,7 +359,7 @@ export async function costOf({ backend, project = null, scenes = [] } = {}) {
   let memory = null;
 
   for (const [index, scene] of scenes.entries()) {
-    const stated = await made.estimate({ scene, settings: settingsFor(project, scene) });
+    const stated = await made.estimate({ scene, settings: settingsFor(project, scene, look) });
     ids.push(sceneLabel(scene, index));
 
     const spent = statedCost(stated?.duration_seconds);
@@ -306,12 +387,12 @@ export async function costOf({ backend, project = null, scenes = [] } = {}) {
  * zero would stop every run on a backend that declares nothing. Anything else that is not a whole
  * number is this module's `TypeError`, the way a `scenes` that is not a list is.
  */
-export async function priceRun({ backend, project = null, scenes = [], max_seconds = null } = {}) {
+export async function priceRun({ backend, project = null, scenes = [], max_seconds = null, look = null } = {}) {
   if (max_seconds !== null && (!Number.isInteger(max_seconds) || max_seconds < 0)) {
     throw new TypeError(`max_seconds is a whole number of seconds, or null for no budget, not ${show(max_seconds)}`);
   }
 
-  const cost = await costOf({ backend, project, scenes });
+  const cost = await costOf({ backend, project, scenes, look });
   if (max_seconds !== null && cost.duration_seconds !== null && cost.duration_seconds > max_seconds) {
     throw new BudgetError({ duration_seconds: cost.duration_seconds, max_seconds });
   }
@@ -334,6 +415,12 @@ export async function priceRun({ backend, project = null, scenes = [], max_secon
  * before any scene is queued: the point of knowing a cost is knowing it while the run can still be
  * called off.
  *
+ * `takes` is how many times one scene is shot: the backend is asked once per take, each ask named
+ * by its `take` leaf so the driver writes beside the one before it rather than over it, and the
+ * scene ends ready on its first take - the rest are the comparison a person approves against, and
+ * none of them is deleted. One take is the run as it always was: no leaf is added and no path
+ * moves, so a project under `low-memory` gets the task the task always was, byte for byte.
+ *
  * `max_seconds` is the budget the run was given, or `null` for none. A total over it is refused with
  * `BudgetError` by `priceRun`, at the fold, so the run that could not afford its queue leaves the
  * project as it found it. A run that proceeds reports what the budget did in `budget` -
@@ -343,11 +430,24 @@ export async function priceRun({ backend, project = null, scenes = [], max_secon
  * A scene moves `planned|stale -> queued -> generating -> ready`, or to `failed` with the backend's
  * own reason in the report. Throws `GenerationError` for a project with no storyboard, an id the
  * storyboard does not hold and a backend that is not on this machine, `BudgetError` for a queue over
- * the budget, `TypeError` for a backend that is not one and a budget that is not whole seconds, and
- * `ProjectError` from `readProject` for a directory that is not a project.
+ * the budget, `TypeError` for a backend that is not one, a budget that is not whole seconds and a
+ * take count that is not a whole number of shootings, and `ProjectError` from `readProject` for a
+ * directory that is not a project.
  */
-export async function generateProject({ dir, backend, ids = null, onProgress, onCost, max_seconds = null } = {}) {
+export async function generateProject({
+  dir,
+  backend,
+  ids = null,
+  onProgress,
+  onCost,
+  max_seconds = null,
+  takes = 1,
+} = {}) {
   const made = assertBackend(backend);
+  if (!Number.isInteger(takes) || takes < 1) {
+    throw new TypeError(`takes is a whole number of shootings of a scene, at least 1, not ${show(takes)}`);
+  }
+
   const loaded = readProject(dir);
 
   if (loaded.storyboard === null) {
@@ -356,6 +456,12 @@ export async function generateProject({ dir, backend, ids = null, onProgress, on
 
   const { work, skipped } = selectScenes({ storyboard: loaded.storyboard, ids });
   const unloadAfter = loaded.project?.generation?.unload_model_after_job !== false;
+
+  // The kit's one look, read once for the run: a prefix composed into a prompt here is composed
+  // into the record too, so a re-run off the record asks the driver for the whole prompt it was
+  // given rather than for a sentence plus a kit that may have moved since.
+  const look = kitLook({ dir: loaded.dir });
+
   const report = {
     dir: loaded.dir,
     backend: null,
@@ -384,7 +490,7 @@ export async function generateProject({ dir, backend, ids = null, onProgress, on
   // The last question asked before anything moves, and the one that can still be answered with no
   // consequence: `estimate` loads nothing, so a run whose cost cannot be folded - or whose total the
   // budget will not cover - has queued no scene and left nothing to put back.
-  report.cost = await priceRun({ backend: made, project: loaded.project, scenes: work, max_seconds });
+  report.cost = await priceRun({ backend: made, project: loaded.project, scenes: work, max_seconds, look });
   report.budget =
     max_seconds === null
       ? null
@@ -411,10 +517,26 @@ export async function generateProject({ dir, backend, ids = null, onProgress, on
       updateScene(loaded.dir, scene.id, { 'visual.status': 'generating' });
 
       try {
-        const asset = await made.run({ scene, settings: settingsFor(loaded.project, scene) }, { onProgress });
+        const shots = [];
+        for (let take = 1; take <= takes; take += 1) {
+          const settings = settingsFor(loaded.project, scene, look);
+          if (takes > 1) settings.take = take;
+          shots.push(await made.run({ scene, settings }, { onProgress }));
+        }
 
-        updateScene(loaded.dir, scene.id, { 'visual.status': 'ready', 'visual.source': asset.path });
-        report.scenes.push({ id: scene.id, status: 'ready', path: asset.path, bytes: asset.bytes, reason: null });
+        // The scene ends ready on its first take: the rest are the comparison it is kept beside,
+        // each already on disk under its own number, none of them deleted for nobody having
+        // watched it yet. `approve` is the verb that names the one, and it moves the source.
+        const first = shots[0];
+        updateScene(loaded.dir, scene.id, { 'visual.status': 'ready', 'visual.source': first.path });
+        report.scenes.push({
+          id: scene.id,
+          status: 'ready',
+          path: first.path,
+          bytes: first.bytes,
+          reason: null,
+          ...(takes > 1 ? { takes: shots.map((shot, at) => ({ take: at + 1, path: shot.path, bytes: shot.bytes })) } : {}),
+        });
       } catch (error) {
         if (error instanceof CancelledError) {
           // Nothing ran, so nothing failed: the scene and everything behind it go back to the state

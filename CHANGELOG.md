@@ -16,7 +16,7 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-20 · Publish the count the segment closed and fold its badge — the last step
+- **1278509** · 2026-12-20 · Publish the count the segment closed and fold its badge — the last step
   recorded made `docs/platforms.json` say `30/41`, which is the count `board` prints now that
   `27-post-the-film` is closed, and the progress badge rendered from it is committed here. The
   `states: {cli: building}` key the record wrote back is gone again, so `docs/badges/cli.svg` is the
@@ -102,6 +102,96 @@ promotes the heading below to a version and a date.
   `docs/formats.md` states the items, the three statuses and the fold under `## Exports`. Proved by
   `test/quality.test.js`, with `test/render.test.js` holding the report to the same no-clock rule as
   the record.
+
+- **pending** · 2026-12-21 · Write a dotted key quoted so the writer records what
+  checkPatch accepts — `docs/formats.md` lists `visual.prompt` as a field a variant may change
+  and `checkPatch` agrees, but `fromValue` in `src/yaml.js` refused every key that was not a bare
+  word, so `variant --record` passed the field check and then tripped on the write (#29). A key the
+  reader would not read bare now leaves in double quotes, the way the doc already says it is
+  written; a quoted head cannot sit after a dash, so a sequence item that opens on one starts its
+  block under the dash instead. An empty key stays refused: no quoting makes the reader read it.
+  The doc's table and `checkPatch` are unchanged, since the promise they hold is the one this
+  fixes. Proved by `test/yaml.test.js`, whose new tests cover the quoted key, the quoted head of a
+  sequence item and the empty refusal, and by `test/variants.test.js`, which records a dotted patch
+  and reads the variant back from the file.
+
+- **5929927** · 2026-12-21 · Merge pull request #30 from
+  seven-lynx/feat/32-a-shot-is-written-not-asked-for — the merge that put the segment on `main`: a
+  shot is written rather than asked for - the character
+  that holds across takes, the one look a film keeps, and the badge agreement beneath them - while
+  `12d57fe` and `3702bef` carry their step entries beside their own subjects. No file moved beyond
+  this one. Proved by `test/changelog.test.js`.
+
+- **68fab2e** · 2026-12-21 · Keep the derived state in the badge cache and the published one in the
+  entry — the earlier agreement settled the images and left the check one key short:
+  `test/package.test.js` reads `docs/badges/cli.svg` against the entry, the ship check reads
+  `docs/platforms.json:states.cli` against what the tree derives, and both hold only with the cache
+  carrying the derived `building` while entry and image stay `live` together. `docs/platforms.json`
+  is written that way; the image, the count and every test are unchanged. #22 stays open - this is
+  the shape that answers both readers until the owner rules which key goes. No source or test
+  moved. Proved by `test/package.test.js`.
+
+- **ef6baa7** · 2026-12-21 · Keep the American spelling in the lines this segment added — the house
+  ruling is `color`, `behavior`, `license`, and step 04 wrote three sentences that did not keep
+  it: a `colour-grading` driver in `docs/formats.md` and `src/generate.js`, and a file that draws
+  `colours` in the `kitLook` comment of `src/brand.js`. The corpus written before the ruling stands
+  until a step converts it, so only these lines move; comments and prose change and no behavior
+  does. Proved by `test/formats.test.js`, which keeps the doc and the module halves of each list
+  agreed.
+
+- **5756005** · 2026-12-21 · Agree the badge keys before the images they render — the record verb
+  wrote `states: {cli: building}` back into `docs/platforms.json` and rendered `docs/badges/cli.svg`
+  from it while the entry beside it states `live` - #22's standing disagreement, paid again on this
+  segment's every record. The keys are written to agree on `live` - the entry's own word, which
+  the reader already holds as the published half - and the image is rendered from the entry through
+  `scripts/badges.mjs`, which is what `test/package.test.js` holds the file to. No source, doc or
+  test moved beyond these three. Proved by `test/package.test.js`.
+
+- **3702bef** · 2026-12-21 · A film keeps one look — ten shots from one model still read as ten
+  shots without a shared style, so a kit may now state a `look` block and the film wears it: `look`
+  joins `KIT_FIELDS` in `src/brand.js`, stating `style`, `style_prefix` and `grade`, and a name
+  outside the shot styles, a field a look does not hold and a grade that is not a word are each
+  refused naming the file and the field. `settingsFor` composes once at the task, so a scene stating
+  no style inherits the kit's name and carries its prefix in the recorded prompt, the grade rides
+  the task for a color-grading driver, and a re-run off the record asks for the same shot even
+  after the kit moves. `kitLook` reads the default kit, and a project with no kit gets no leaf -
+  the same absence `## Brands` states. Carried by `src/brand.js`, `src/generate.js`,
+  `docs/formats.md`, `test/generate.test.js` and `test/variants.test.js`. Proved by
+  `test/variants.test.js` and `test/formats.test.js`.
+
+- **12d57fe** · 2026-12-21 · A character holds across shots — `generation.reference` states the
+  picture once and every generated shot answers to it: `settingsFor` (`src/generate.js`) hands the
+  project's reference to any task whose shot names none, a shot that names its own wins whole, and
+  a project that states neither carries no `reference` leaf at all; `collectMedia`
+  (`src/project.js`)
+  reads the setting as the media it is, so a stated reference that is not a file is the same
+  `asset-missing` finding a source clip gets, and `validate` walks every record `jobs/` holds to
+  report a step whose recorded reference is gone (`src/validate.js`) - a clip made against a picture
+  nobody holds is a character that drifted, named before the cut. Carried by `src/generate.js`,
+  `src/project.js`, `src/validate.js`, `docs/formats.md`, `test/generate.test.js`,
+  `test/formats.test.js` and `test/validate.test.js`. Proved by `test/generate.test.js` and
+  `test/formats.test.js`.
+
+- **dd3f1a8** · 2026-12-21 · Three takes and one is kept — a quality run now shoots each scene four
+  times instead of rolling it once: `takes` joins the profile's bundle (`src/profiles.js`),
+  `generateProject` asks the backend once per shooting with a numbered `take` leaf,
+  `src/backends/mock.js` and `src/backends/local.js` land each clip beside the others under its
+  number, and the job record's step names every take - seed, file, size, seconds - until
+  `keepTake` (`src/jobs.js`) and `approve --take` (`bin/clipspindle.js`) say which one the film
+  answers to; the rest stay on disk as the comparison. Take one is the shot a run without takes
+  asked for before, seed and path unchanged, and `docs/formats.md` states the record lines, the
+  profile row and the leaf. Proved by `test/jobs.test.js` and `test/generate.test.js`.
+
+- **5d38ad2** · 2026-12-21 · A scene states a shot — a prompt is one sentence and a shot is six
+  decisions, and `visual.shot` now carries the four the sentence never held apart: `subject`,
+  `action`, `camera` and `style` reach the settings a backend is handed beside the leaves it already
+  read, and `camera` and `style` are names from the two closed lists `SHOT_CAMERAS` and
+  `SHOT_STYLES` in `src/formats.js`, so a move or a look this build cannot phrase is refused at the
+  read naming the ones there are, before a scene is queued. A scene stating no shot hands the task
+  it always did, leaf for leaf, and `docs/formats.md` carries the lists and the task example the
+  tests hold them against. Carried by `src/formats.js`, `src/generate.js`, `docs/formats.md`,
+  `test/formats.test.js` and `test/generate.test.js`. Proved by `test/generate.test.js` and
+  `test/formats.test.js`.
 
 - **7cf0105** · 2026-12-20 · Pair the changelog entry with the commit it records — the entry written
   for the merge carried a title the check could not hold against the commit's subject, so `d9c4f3e`

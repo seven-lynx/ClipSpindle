@@ -23,6 +23,7 @@ import { BACKEND_METHODS, BackendError, CancelledError } from '../src/backends/i
 import { LOCAL_TYPES } from '../src/backends/local.js';
 import { MOCK_TYPES, createMockBackend } from '../src/backends/mock.js';
 import { backendFor } from '../src/backends/select.js';
+import { SHOT_CAMERAS, SHOT_STYLES } from '../src/formats.js';
 import {
   BudgetError,
   GENERATED_TYPES,
@@ -661,7 +662,7 @@ test('a backend is handed the scene and the settings the project asked for', asy
  * a person writes this block into `storyboard.yaml`, and what a driver is handed is what the file
  * said rather than what this suite handed the engine.
  */
-const SHOT = ['      shot:', '        negative: "text, watermark, blurred limbs"', '        seconds: 4', '        frames: 64', '        seed: 2205112432', '        reference: "assets/source/hound.png"'];
+const SHOT = ['      shot:', '        subject: "a robot, in a corridor"', '        action: "it turns its head and keeps walking"', '        camera: "push_in"', '        style: "cold_fluorescent"', '        negative: "text, watermark, blurred limbs"', '        seconds: 4', '        frames: 64', '        seed: 2205112432', '        reference: "assets/source/hound.png"'];
 
 /** A project stating two scenes: one shot through a stated shot, one a card the way it always was. */
 function shotStoryboard(t) {
@@ -725,13 +726,17 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
       aspect_ratio: '16:9',
       fps: 16,
       profile: 'low-memory',
+      subject: 'a robot, in a corridor',
+      action: 'it turns its head and keeps walking',
+      camera: 'push_in',
+      style: 'cold_fluorescent',
       negative: 'text, watermark, blurred limbs',
       seconds: 4,
       frames: 64,
       seed: 2205112432,
       reference: 'assets/source/hound.png',
     },
-    'the six leaves a card is described by, then the five a shot adds',
+    'the six leaves a card is described by, then the nine a shot adds',
   );
   assert.deepEqual(Object.keys(asked).slice(6), [...SHOT_LEAVES], 'and the block is the one the doc states');
 
@@ -768,6 +773,10 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
   assert.deepEqual(
     scene(dir, 'scene-01').visual.shot,
     {
+      subject: 'a robot, in a corridor',
+      action: 'it turns its head and keeps walking',
+      camera: 'push_in',
+      style: 'cold_fluorescent',
       negative: 'text, watermark, blurred limbs',
       seconds: 4,
       frames: 64,
@@ -776,6 +785,189 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
     },
     'and the write a run makes keeps the shot it did not touch',
   );
+});
+
+// A prompt is one sentence and a shot is six decisions, and the two lists of names are what makes
+// the difference between a schema and a suggestion: a camera this build cannot phrase is refused
+// naming the moves there are, the way a visual type outside the list is, and the refusal arrives at
+// the read - before a scene is queued, before a model is asked for anything.
+test('a camera or a style outside the closed list is refused naming the ones there are', () => {
+  const stated = (leaf, value) =>
+    settingsFor({}, { id: 'scene-01', visual: { type: 'generated_video', prompt: 'a doorway', shot: { [leaf]: value } } });
+
+  assert.throws(
+    () => stated('camera', 'slow_zoom'),
+    (error) => {
+      assert.ok(error instanceof GenerationError);
+      assert.match(error.message, /^visual\.shot\.camera "slow_zoom" is not a camera this build draws/);
+      assert.ok(
+        error.message.includes(SHOT_CAMERAS.join(', ')),
+        'the refusal names the moves there are, in the order the module holds them',
+      );
+      return true;
+    },
+  );
+
+  assert.throws(
+    () => stated('style', 'grainy film stuff'),
+    (error) => {
+      assert.ok(error instanceof GenerationError);
+      assert.match(error.message, /^visual\.shot\.style "grainy film stuff" is not a style this build draws/);
+      assert.ok(error.message.includes(SHOT_STYLES.join(', ')), 'and the same for a look nobody wrote');
+      return true;
+    },
+  );
+
+  // A stated name is the only value the leaf keeps: the read neither guesses near it nor edits it.
+  assert.equal(stated('camera', 'push_in').camera, 'push_in');
+  assert.equal(stated('style', 'film_35mm').style, 'film_35mm');
+});
+
+// A take is one shooting of one scene: the run asks the backend once per shooting, numbers the ask,
+// and lets the scene end on the first one - the rest are the comparison a person keeps a take out
+// of later, written beside it rather than over it. A single-shot run asks once and adds nothing.
+test('a run that shoots takes asks once per shooting, numbered, and ends the scene on the first', async (t) => {
+  const dir = planned(t);
+  const seen = [];
+  const { backend, calls } = staged({
+    run: (task) => {
+      seen.push(task.settings);
+      return {
+        scene: task.scene.id,
+        type: task.scene.visual.type,
+        path: `assets/generated/${task.scene.id}.${task.settings.take}.mp4`,
+        bytes: 10 + seen.length,
+        settings: task.settings,
+      };
+    },
+  });
+
+  const report = await generateProject({ dir, backend, ids: ['scene-01'], takes: 3 });
+
+  assert.deepEqual(seen.map((settings) => settings.take), [1, 2, 3], 'one ask per take, numbered, in order');
+  assert.deepEqual(calls.filter((name) => name === 'run scene-01').length, 3, 'the same scene, asked three times');
+  assert.equal(report.scenes[0].path, 'assets/generated/scene-01.1.mp4', 'the scene ends on its first take');
+  assert.deepEqual(
+    report.scenes[0].takes.map((entry) => [entry.take, entry.path]),
+    [
+      [1, 'assets/generated/scene-01.1.mp4'],
+      [2, 'assets/generated/scene-01.2.mp4'],
+      [3, 'assets/generated/scene-01.3.mp4'],
+    ],
+    'and the report names every shooting beside it',
+  );
+  assert.equal(
+    scene(dir, 'scene-01').visual.source,
+    'assets/generated/scene-01.1.mp4',
+    'the storyboard points at the default candidate, which approve --take may move',
+  );
+});
+
+test('one take is the run as it always was: no leaf, no numbered path, no list', async (t) => {
+  const dir = planned(t);
+  const seen = [];
+  const { backend } = staged({
+    run: (task) => {
+      seen.push(task.settings);
+      return {
+        scene: task.scene.id,
+        type: task.scene.visual.type,
+        path: `assets/generated/${task.scene.id}.mp4`,
+        bytes: 0,
+        settings: task.settings,
+      };
+    },
+  });
+
+  const report = await generateProject({ dir, backend, ids: ['scene-01'] });
+
+  assert.equal(seen.length, 1, 'one scene is one ask');
+  assert.ok(!Object.hasOwn(seen[0], 'take'), 'the task carries no take leaf');
+  assert.equal(report.scenes[0].takes, undefined, 'and the report holds no list');
+});
+
+test('a cancel between takes puts the scene back and keeps what was already shot', async (t) => {
+  const dir = planned(t);
+  const written = [];
+  const { backend } = staged({
+    run: (task) => {
+      if (task.settings.take === 2) throw new CancelledError('cancelled: scene-01 at 50% - nothing was written');
+      written.push(task.settings.take);
+      return {
+        scene: task.scene.id,
+        type: task.scene.visual.type,
+        path: `assets/generated/${task.scene.id}.${task.settings.take}.mp4`,
+        bytes: 4,
+        settings: task.settings,
+      };
+    },
+  });
+
+  const report = await generateProject({ dir, backend, ids: ['scene-01'], takes: 4 });
+
+  assert.equal(report.cancelled, true);
+  assert.deepEqual(written, [1], 'the first shooting landed, the second stopped');
+  assert.equal(scene(dir, 'scene-01').visual.status, 'planned', 'the scene went back where the run found it');
+});
+
+test('a take count that is not a whole shooting of at least one scene is a caller bug', async (t) => {
+  const dir = planned(t);
+  const { backend } = staged({});
+
+  for (const takes of [0, 1.5, 'three', null, Number.NaN]) {
+    await assert.rejects(() => generateProject({ dir, backend, takes }), TypeError);
+  }
+});
+
+// The robot in shot two and the robot in shot nine have to be the same robot, and `generation.reference`
+// is where a film states the picture once: every task carries it, a shot that names its own is
+// overruled by nothing, and a project that states neither hands the task it always did - a reference
+// nobody chose is not a reference somebody left blank.
+test("the project reference reaches every task, a shot's own outranks it, and neither is no leaf", () => {
+  const project = { output: { resolution: '832x480' }, generation: { reference: 'assets/source/robot.png' } };
+
+  const card = settingsFor(project, { id: 'scene-01', visual: { type: 'generated_video', prompt: 'a doorway' } });
+  assert.equal(card.reference, 'assets/source/robot.png', 'a scene that states no shot still answers to the film');
+
+  const shot = settingsFor(project, {
+    id: 'scene-02',
+    visual: { type: 'generated_video', prompt: 'a doorway', shot: { negative: 'text' } },
+  });
+  assert.equal(shot.reference, 'assets/source/robot.png', 'a shot that names none takes the film\'s own');
+
+  const own = settingsFor(project, {
+    id: 'scene-03',
+    visual: { type: 'generated_video', prompt: 'a doorway', shot: { reference: 'assets/source/other.png' } },
+  });
+  assert.equal(own.reference, 'assets/source/other.png', 'and a shot that names one wins whole');
+
+  const bare = settingsFor({ output: { resolution: '832x480' } }, { id: 'scene-01', visual: { prompt: 'a doorway' } });
+  assert.ok(!Object.hasOwn(bare, 'reference'), 'a project that states nothing hands the six leaves it always handed');
+});
+
+// A look is a property of the film rather than of a scene: the kit states it once, a scene stating
+// no style inherits it whole - name, prefix and grade - and the prompt the record holds is the
+// whole prompt the driver was given, so a re-run off the record is the same shot after the kit moves.
+test("the kit's look reaches the task: prefix in the prompt, style inherited, grade beside them", () => {
+  const look = { style: 'cinematic', style_prefix: 'low light, held close', grade: 'warm_print' };
+  const project = { output: { resolution: '832x480' }, generation: { reference: 'assets/source/robot.png' } };
+
+  const inherits = settingsFor(project, { id: 'scene-01', visual: { type: 'generated_video', prompt: 'a doorway' } }, look);
+  assert.equal(inherits.prompt, 'low light, held close, a doorway', 'the prefix arrives first, in the recorded prompt');
+  assert.equal(inherits.style, 'cinematic', 'a scene stating no style inherits the kit\'s name');
+  assert.equal(inherits.grade, 'warm_print', 'and the grade rides the task beside the leaves');
+  assert.equal(inherits.reference, 'assets/source/robot.png', 'the reference rule is untouched by it');
+
+  const own = settingsFor(project, {
+    id: 'scene-02',
+    visual: { type: 'generated_video', prompt: 'a doorway', shot: { style: 'documentary' } },
+  }, look);
+  assert.equal(own.style, 'documentary', 'a scene that named its own style chose one over the film\'s');
+  assert.equal(own.prompt, 'a doorway', 'and its sentence is handed unprefixed');
+
+  const bare = settingsFor(project, { id: 'scene-03', visual: { type: 'generated_video', prompt: 'a doorway' } }, null);
+  assert.ok(!Object.hasOwn(bare, 'grade'), 'a kit that states no look adds no leaf');
+  assert.deepEqual(Object.keys(bare), ['prompt', 'duration_seconds', 'resolution', 'aspect_ratio', 'fps', 'profile', 'reference']);
 });
 
 test('a leaf a shot does not state is null rather than a default, and a shot that is not a block is no shot', () => {
@@ -791,6 +983,10 @@ test('a leaf a shot does not state is null rather than a default, and a shot tha
     aspect_ratio: null,
     fps: null,
     profile: null,
+    subject: null,
+    action: null,
+    camera: null,
+    style: null,
     negative: null,
     seconds: 4,
     frames: null,
