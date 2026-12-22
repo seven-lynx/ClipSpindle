@@ -16,13 +16,16 @@ import test from 'node:test';
 
 import { BACKEND_METHODS, BackendError } from '../src/backends/index.js';
 import { createMockBackend } from '../src/backends/mock.js';
+import { BACKEND_NAMES } from '../src/backends/select.js';
 import { initProject } from '../src/init.js';
 import { CANCEL_ID, cancelFile, cancelRequested, cancelSignal, clearCancel, requestCancel } from '../src/jobs/cancel.js';
 import { DEFAULT_JOB, JOB_ID, readJob, runJob } from '../src/jobs.js';
 import { LOG_DIRECTORY, LOG_EVENTS, LOG_ID, LogError, logFile, readLog, renderLog } from '../src/logs.js';
 import { planProject } from '../src/planner.js';
 import {
+  DEFAULT_BACKEND,
   DEFAULT_PROFILE,
+  PROFILE_KNOBS,
   PROFILE_NAMES,
   ProfileError,
   RESOURCE_PROFILES,
@@ -34,6 +37,7 @@ import {
   resolveProfile,
 } from '../src/profiles.js';
 import { readProject } from '../src/project.js';
+import { render as renderStatus, status } from '../src/status.js';
 import { updateScene } from '../src/storyboard.js';
 
 /** A temporary directory, removed when the test ends. */
@@ -206,6 +210,97 @@ test('the profile a project states wins over the profile it names', () => {
   );
 
   assert.throws(() => profileFor({ generation: { profile: 'nope' } }), ProfileError, 'a typo is refused, not rounded down');
+});
+
+test('each profile states the five knobs for every backend, and quality is the one that spends most', () => {
+  const pixels = (size) => {
+    const [width, height] = size.split('x').map(Number);
+    return width * height;
+  };
+  const knobsOf = (name, backend) => RESOURCE_PROFILES[name].backends[backend];
+
+  for (const name of PROFILE_NAMES) {
+    assert.deepEqual(
+      Object.keys(RESOURCE_PROFILES[name].backends),
+      [...BACKEND_NAMES],
+      `${name} states every backend this build carries`,
+    );
+
+    for (const backend of BACKEND_NAMES) {
+      const knobs = knobsOf(name, backend);
+      assert.deepEqual(
+        Object.keys(knobs),
+        [...PROFILE_KNOBS],
+        `${name}/${backend} states takes, steps, size, refine and interpolation in the doc's order`,
+      );
+      assert.ok(Number.isInteger(knobs.takes) && knobs.takes >= 1, 'takes is a whole number of shootings');
+      assert.ok(Number.isInteger(knobs.steps) && knobs.steps >= 1, 'steps is a whole number of sampling steps');
+      assert.match(knobs.size, /^\d+x\d+$/, 'size is a width x height frame');
+      assert.equal(typeof knobs.refine, 'boolean', 'refine says whether a refining pass follows');
+      assert.ok(Number.isInteger(knobs.interpolation) && knobs.interpolation >= 1, 'interpolation is never less than one');
+    }
+  }
+
+  for (const backend of BACKEND_NAMES) {
+    const low = knobsOf('low-memory', backend);
+    const mid = knobsOf('balanced', backend);
+    const top = knobsOf('quality', backend);
+
+    assert.deepEqual(
+      low,
+      { takes: 1, steps: 25, size: '480x848', refine: false, interpolation: 1 },
+      `${backend}: low-memory keeps the numbers a run without knobs already used`,
+    );
+    assert.ok(top.takes > low.takes && top.takes > mid.takes, 'quality shoots the most takes');
+    assert.ok(top.steps > mid.steps && mid.steps > low.steps, 'quality takes the most steps');
+    assert.ok(pixels(top.size) > pixels(mid.size) && pixels(mid.size) > pixels(low.size), 'quality generates the largest frame');
+    assert.equal(top.refine, true, 'quality runs the refine pass');
+    assert.equal(low.refine, false, 'low-memory does not');
+    assert.ok(top.interpolation > low.interpolation, 'quality interpolates frames');
+  }
+});
+
+test('a project stating quality resolves the knobs for the backend it names', () => {
+  assert.equal(DEFAULT_BACKEND, 'local', 'a project that names no backend resolves against local');
+
+  const resolved = profileFor({ generation: { profile: 'quality', video_backend: 'local' } });
+  assert.equal(resolved.name, 'quality');
+  assert.equal(resolved.backend, 'local');
+  assert.deepEqual(
+    PROFILE_KNOBS.map((knob) => resolved[knob]),
+    PROFILE_KNOBS.map((knob) => RESOURCE_PROFILES.quality.backends.local[knob]),
+    'the resolved profile carries the numbers the catalog states for that backend',
+  );
+  assert.deepEqual(
+    PROFILE_KNOBS.map((knob) => profileFor({ generation: { profile: 'quality', video_backend: 'mock' } })[knob]),
+    PROFILE_KNOBS.map((knob) => RESOURCE_PROFILES.quality.backends.mock[knob]),
+    'a project naming mock resolves the numbers mock states',
+  );
+
+  assert.throws(
+    () => resolveProfile('quality', 'nowhere'),
+    (error) => error instanceof ProfileError && /the backends it states are local, mock/.test(error.message),
+    'a backend the profile does not state is refused with the list',
+  );
+});
+
+test('a project stating generation.profile: quality sees those numbers in status', (t) => {
+  const dir = planned(t, { profile: 'quality' });
+
+  const report = status(dir);
+  assert.deepEqual(
+    report.profile,
+    { name: 'quality', backend: 'local', takes: 4, steps: 50, size: '704x1280', refine: true, interpolation: 2 },
+    'status carries the resolved bundle, not just the profile name',
+  );
+
+  const text = renderStatus(report);
+  assert.match(text, /^profile {2}quality {2}\(local\)$/m, 'the section names the profile and its backend');
+  assert.match(text, /^ {2}takes {2,}4$/m);
+  assert.match(text, /^ {2}steps {2,}50$/m);
+  assert.match(text, /^ {2}size {2,}"704x1280"$/m);
+  assert.match(text, /^ {2}refine {2,}true$/m);
+  assert.match(text, /^ {2}interpolation {2,}2$/m);
 });
 
 test('the cancel signal says what it stopped, and spends the marker it honoured', (t) => {

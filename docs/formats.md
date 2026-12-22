@@ -689,9 +689,19 @@ steps:
     software: unspecified
     path: assets/generated/scene-01.1.mp4
     bytes: 48213
+    seconds: 685.8
+    frames: 120
+    steps: 50
+    size: "704x1280"
+    refine: true
     settings:
       duration_seconds: 5
+      fps: 24
       seed: 2111853099
+      steps: 50
+      size: "704x1280"
+      refine: true
+      interpolation: 2
     takes:
       - take: 1
         seed: 2111853099
@@ -717,6 +727,12 @@ step above is two lines. An absent value is therefore absent rather than `null`:
 - `backend`, `model` and `software` - what made the asset, recorded per step rather than per job,
   because a run that was cut short may be resumed under something else.
 - `path` and `bytes` - the file the step wrote, project-relative, and how large it is.
+- `seconds` - the wall seconds the step spent, summed across its takes: what the render cost. A
+  single-shot run has no `takes` list and states the one shooting's seconds here.
+- `frames` - the frame count the clip came out at: the shot's stated `frames` where it has one,
+  else the scene's `duration_seconds` at the project's `fps`, and one for a generated still.
+- `steps`, `size` and `refine` - the profile's numbers the step ran at: how many sampling steps
+  one shooting ran, the `width x height` it generated, and whether a refining pass followed.
 - `reason` - the backend's own words for a step that failed.
 - `settings` - the block the backend was handed, seed included. The seed is not typed in: it is the
   job's name and the scene's id hashed together, so the same pair asks for the same asset on any
@@ -729,6 +745,12 @@ step above is two lines. An absent value is therefore absent rather than `null`:
 - `kept` - the take `approve --take` named, the number whose file the scene's source now points at
   and whose bytes the approval digests. Absent until a person has chosen; the step names its first
   take until then, which is the shooting a run defaults to.
+
+Two runs of the same project under different profiles compare leaf by leaf: `steps`, `size`,
+`refine`, `takes` and `seconds` differ between `quality` and `low-memory`, while `backend`,
+`frames` and the first take's seed agree. `job` prints each step's line - takes made and kept,
+seconds, size, steps, refine and frames - rather than the block, so a night's cost reads without
+opening the YAML.
 
 A job is named with a bare word, because the name is a file name: `generate` for a run of the whole
 project, and `take-2` for a second attempt that should not overwrite the first. A `done` step whose
@@ -1072,7 +1094,9 @@ task resolves against the project it belongs to.
 
 For a scene that states only a prompt, `settings` is the six leaves a card is described by: the
 `prompt`, the scene's `duration_seconds`, the `resolution`, `aspect_ratio` and `fps` the project
-settles for every scene, and the `profile` the run is under.
+settles for every scene, and the `profile` the run is under. Four more leaves the profile states
+for the backend follow: the `steps` one shooting runs, the `size` it is generated at, whether a
+`refine` pass follows, and `interpolation` - the frames made for each generated one (`1` is none).
 
 A scene that states a shot adds nine leaves, and nothing else in the task changes:
 
@@ -1084,6 +1108,10 @@ A scene that states a shot adds nine leaves, and nothing else in the task change
   "aspect_ratio": "16:9",
   "fps": 16,
   "profile": "low-memory",
+  "steps": 25,
+  "size": "480x848",
+  "refine": false,
+  "interpolation": 1,
   "subject": "a robot, in a corridor",
   "action": "it turns its head and keeps walking",
   "camera": "push_in",
@@ -1141,9 +1169,10 @@ The leaves it reads are the task's own: `prompt` and the shot's `subject`, `acti
 `style` - the move from `## Camera moves` and the look from `## Shot styles` it is asked to phrase -
 and `negative`, the `seconds` or `frames` the shot runs, the `fps` those frames are counted at, the
 `resolution` or `aspect_ratio` the picture is drawn at,
-the `seed` it is asked for with, the `reference` it must stay, the `duration_seconds` a scene plays and
-the `profile` the run is under. Every one of them arrives for every scene, so a card and a shot reach
-the same program through one contract.
+the `seed` it is asked for with, the `reference` it must stay, the `duration_seconds` a scene plays,
+the `profile` the run is under and the four leaves the profile states for the backend: `steps`,
+`size`, `refine` and `interpolation`. Every one of them arrives for every scene, so a card and a shot
+reach the same program through one contract.
 
 A composer that is not listening is a refusal rather than a timeout. The run stops a program that has
 not answered within the hour, and a refused connection needs no hour: the program says what it could
@@ -1431,20 +1460,44 @@ a project that states none is read as, at the value `init` writes.
 
 | Profile | What it asks of the machine |
 |---|---|
-| `low-memory` | One GPU-heavy job at a time, the model unloaded when the run ends, one retry. |
-| `balanced` | One GPU-heavy job at a time, the model kept warm, two retries. |
-| `quality` | One GPU-heavy job at a time, the model kept warm, three retries. |
+| `low-memory` | One GPU-heavy job at a time, the model unloaded when the run ends, one retry, one take at 25 steps and 480x848. |
+| `balanced` | One GPU-heavy job at a time, the model kept warm, two retries, one take at 35 steps and 576x1024. |
+| `quality` | One GPU-heavy job at a time, the model kept warm, three retries, four takes at 50 steps and 704x1280 with a refine pass and frame interpolation. |
 
 ### The settings
 
-Each name is a bundle of four settings, and the project wins over three of them:
+Each name is a bundle of shared machine settings and five generation knobs stated per backend,
+because what fits in 8 GB is the backend's answer rather than this tree's. The knobs trade time for
+pixels: `takes` is how many times one scene is shot, `steps` is how many sampling steps one shooting
+runs, `size` is the `width x height` it is generated at, `refine` is whether a refining pass follows,
+and `interpolation` is how many frames are made for each generated one (`1` is none).
 
 | Setting | `low-memory` | `balanced` | `quality` |
 |---|---|---|---|
 | `max_parallel_jobs` | 1 | 1 | 1 |
 | `attempts` | 2 | 3 | 4 |
-| `takes` | 1 | 1 | 4 |
 | `unload_model_after_job` | true | false | false |
+| `backends.local.takes` | 1 | 1 | 4 |
+| `backends.local.steps` | 25 | 35 | 50 |
+| `backends.local.size` | "480x848" | "576x1024" | "704x1280" |
+| `backends.local.refine` | false | false | true |
+| `backends.local.interpolation` | 1 | 1 | 2 |
+| `backends.mock.takes` | 1 | 1 | 4 |
+| `backends.mock.steps` | 25 | 35 | 50 |
+| `backends.mock.size` | "480x848" | "576x1024" | "704x1280" |
+| `backends.mock.refine` | false | false | true |
+| `backends.mock.interpolation` | 1 | 1 | 2 |
+
+`mock` states the same numbers as `local` because it is a placeholder of the same shape: it stands
+in for the run it replaces, and its record compares leaf by leaf with the real one. `quality`
+maximises all five - four takes, fifty steps, the largest frame, a refine pass and frame
+interpolation - and `low-memory` keeps the numbers a run without knobs already used: one take,
+twenty-five steps, 480x848, no refine, none. None of the profiles promises that a model fits an
+8 GB card; `validate` and the record are where a machine's real limit is reported.
+
+`status` resolves the named profile against `generation.video_backend` and prints the five numbers
+with it, so a project that states `generation.profile: quality` reads the night's cost before a
+night is spent.
 
 A `project.yaml` that states `max_parallel_jobs`, `unload_model_after_job` or `takes` gets what it
 states, and one that states neither inherits the profile's. `attempts` is not a project setting: a

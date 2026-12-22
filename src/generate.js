@@ -53,6 +53,7 @@
 import { BackendError, CancelledError, SCENE_ID, assertBackend } from './backends/index.js';
 import { kitLook } from './brand.js';
 import { SHOT_CAMERAS, SHOT_STYLES } from './formats.js';
+import { profileFor } from './profiles.js';
 import { STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
 import { updateScene } from './storyboard.js';
 import { VoiceError, speakScenes } from './voice.js';
@@ -220,6 +221,12 @@ function shotFor(scene) {
 export function settingsFor(project, scene, look = null) {
   const output = project?.output ?? {};
   const generation = project?.generation ?? {};
+  // The five numbers the profile states are what the backend is asked for when the project names
+  // the profile, not a second opinion kept beside the task: a driver that reads `steps` or `size`
+  // honours the profile it was given. A project that states no profile records none of the five,
+  // the same absence its `profile` leaf is - no default invented into the record.
+  const statedProfile = word(generation.profile);
+  const profile = statedProfile === null ? null : profileFor(project);
 
   const shot = shotFor(scene);
   const own = shot !== null ? word(shot.style) : null;
@@ -232,7 +239,11 @@ export function settingsFor(project, scene, look = null) {
     resolution: word(output.resolution),
     aspect_ratio: word(output.aspect_ratio),
     fps: count(output.fps),
-    profile: word(generation.profile),
+    profile: statedProfile,
+    steps: profile === null ? null : profile.steps,
+    size: profile === null ? null : profile.size,
+    refine: profile === null ? null : profile.refine,
+    interpolation: profile === null ? null : profile.interpolation,
   };
 
   const grade = word(look?.grade);
@@ -347,16 +358,25 @@ const statedCost = (value) => (typeof value === 'number' && Number.isFinite(valu
  * second is spent in turn and its memory is held all at once, so the two fold differently and both
  * are the truth a person is deciding with.
  *
- * Returns `{ duration_seconds, memory_mb, scenes }`, the ids being the ones the total covers. A
- * backend that states neither number gets `null` for it, because a project whose cost nobody knows
- * is a fact a caller can print; `0` there would be the one number no one could act on. Throws what a
- * backend throws, so a machine that cannot run is refused before a scene moves rather than after
- * eleven of them.
+ * `takes` is how many times the run will shoot each scene, so a stated cost is one shooting's and
+ * the fold spends it `takes` times: `quality` shoots four, and a film is forty-eight generations
+ * rather than twelve. The count rides on the answer beside the two numbers, so a caller can print
+ * what the total bought.
+ *
+ * Returns `{ duration_seconds, memory_mb, takes, scenes }`, the ids being the ones the total
+ * covers. A backend that states neither number gets `null` for it, because a project whose cost
+ * nobody knows is a fact a caller can print; `0` there would be the one number no one could act
+ * on. Throws what a backend throws, so a machine that cannot run is refused before a scene moves
+ * rather than after eleven of them, and `TypeError` for a `takes` that is not a whole number of
+ * shootings.
  */
-export async function costOf({ backend, project = null, scenes = [], look = null } = {}) {
+export async function costOf({ backend, project = null, scenes = [], takes = 1, look = null } = {}) {
   const made = assertBackend(backend);
   if (!Array.isArray(scenes)) {
     throw new TypeError(`scenes is the list of scenes a run will fill, not ${show(scenes)}`);
+  }
+  if (!Number.isInteger(takes) || takes < 1) {
+    throw new TypeError(`takes is a whole number of shootings of a scene, at least 1, not ${show(takes)}`);
   }
 
   const ids = [];
@@ -368,13 +388,13 @@ export async function costOf({ backend, project = null, scenes = [], look = null
     ids.push(sceneLabel(scene, index));
 
     const spent = statedCost(stated?.duration_seconds);
-    if (spent !== null) total = (total ?? 0) + spent;
+    if (spent !== null) total = (total ?? 0) + spent * takes;
 
     const held = statedCost(stated?.memory_mb);
     if (held !== null) memory = memory === null ? held : Math.max(memory, held);
   }
 
-  return { duration_seconds: total, memory_mb: memory, scenes: ids };
+  return { duration_seconds: total, memory_mb: memory, takes, scenes: ids };
 }
 
 /**
@@ -392,12 +412,19 @@ export async function costOf({ backend, project = null, scenes = [], look = null
  * zero would stop every run on a backend that declares nothing. Anything else that is not a whole
  * number is this module's `TypeError`, the way a `scenes` that is not a list is.
  */
-export async function priceRun({ backend, project = null, scenes = [], max_seconds = null, look = null } = {}) {
+export async function priceRun({
+  backend,
+  project = null,
+  scenes = [],
+  max_seconds = null,
+  takes = 1,
+  look = null,
+} = {}) {
   if (max_seconds !== null && (!Number.isInteger(max_seconds) || max_seconds < 0)) {
     throw new TypeError(`max_seconds is a whole number of seconds, or null for no budget, not ${show(max_seconds)}`);
   }
 
-  const cost = await costOf({ backend, project, scenes, look });
+  const cost = await costOf({ backend, project, scenes, takes, look });
   if (max_seconds !== null && cost.duration_seconds !== null && cost.duration_seconds > max_seconds) {
     throw new BudgetError({ duration_seconds: cost.duration_seconds, max_seconds });
   }
@@ -539,7 +566,7 @@ export async function generateProject({
   // The last question asked before anything moves, and the one that can still be answered with no
   // consequence: `estimate` loads nothing, so a run whose cost cannot be folded - or whose total the
   // budget will not cover - has queued no scene and left nothing to put back.
-  report.cost = await priceRun({ backend: made, project: loaded.project, scenes: work, max_seconds, look });
+  report.cost = await priceRun({ backend: made, project: loaded.project, scenes: work, max_seconds, takes, look });
   report.budget =
     max_seconds === null
       ? null

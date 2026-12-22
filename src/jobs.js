@@ -180,6 +180,11 @@ function heldStep(step) {
     software: step.software ?? null,
     path: step.path ?? null,
     bytes: step.bytes ?? null,
+    seconds: typeof step.seconds === 'number' && Number.isFinite(step.seconds) ? step.seconds : null,
+    frames: Number.isInteger(step.frames) && step.frames >= 0 ? step.frames : null,
+    steps: Number.isInteger(step.steps) && step.steps >= 1 ? step.steps : null,
+    size: typeof step.size === 'string' && step.size !== '' ? step.size : null,
+    refine: typeof step.refine === 'boolean' ? step.refine : null,
     reason: step.reason ?? null,
     settings: step.settings ?? null,
     takes: Array.isArray(step.takes) && step.takes.length > 0 ? step.takes : null,
@@ -190,10 +195,78 @@ function heldStep(step) {
 /** One step as the file records it: a fixed key order, and no line for what is absent. */
 function stepEntry(step) {
   const entry = { id: step.id, state: step.state };
-  for (const key of ['backend', 'model', 'software', 'path', 'bytes', 'reason', 'settings', 'takes', 'kept']) {
+  for (const key of [
+    'backend',
+    'model',
+    'software',
+    'path',
+    'bytes',
+    'seconds',
+    'frames',
+    'steps',
+    'size',
+    'refine',
+    'reason',
+    'settings',
+    'takes',
+    'kept',
+  ]) {
     if (step[key] !== null && step[key] !== undefined) entry[key] = step[key];
   }
   return entry;
+}
+
+/**
+ * How many frames the clip a step made runs: the shot's stated `frames` where it has one, else the
+ * scene's `duration_seconds` at the project's `fps`, and one for a generated still.
+ */
+function framesOf(settings, type) {
+  if (Number.isInteger(settings?.frames) && settings.frames >= 1) return settings.frames;
+  if (type === 'generated_image') return 1;
+
+  const duration = settings?.duration_seconds;
+  const fps = settings?.fps;
+  if (
+    typeof duration === 'number' &&
+    Number.isFinite(duration) &&
+    duration > 0 &&
+    typeof fps === 'number' &&
+    Number.isFinite(fps) &&
+    fps > 0
+  ) {
+    return Math.round(duration * fps);
+  }
+
+  return null;
+}
+
+/**
+ * One step as a line a person reads, rather than the block the record keeps: what it spent, the
+ * takes it made and kept, and what the profile bought - steps, size, refine and frames. `null` when
+ * the record has nothing beyond the heading line.
+ */
+export function describeStep(step) {
+  if (step === null || typeof step !== 'object') return null;
+
+  const parts = [];
+  if (typeof step.seconds === 'number' && Number.isFinite(step.seconds)) parts.push(`${step.seconds}s`);
+  const takes = Array.isArray(step.takes) ? step.takes.length : 0;
+  if (takes > 0) {
+    parts.push(
+      Number.isInteger(step.kept)
+        ? `${takes} take${takes === 1 ? '' : 's'}, kept ${step.kept}`
+        : `${takes} takes made`,
+    );
+  } else if (Number.isInteger(step.kept)) {
+    parts.push(`kept ${step.kept}`);
+  }
+  if (Number.isInteger(step.steps)) parts.push(`${step.steps} steps`);
+  if (typeof step.size === 'string' && step.size !== '') parts.push(step.size);
+  if (step.refine === true) parts.push('refined');
+  if (Number.isInteger(step.frames)) parts.push(`${step.frames} frames`);
+  if (typeof step.reason === 'string' && step.reason !== '') parts.push(step.reason);
+
+  return parts.length === 0 ? null : parts.join(', ');
 }
 
 /**
@@ -428,6 +501,13 @@ function recording(made, opened) {
                 { take, seed: settings.seed, path: asset?.path ?? null, bytes: asset?.bytes ?? null, seconds: spent },
               ];
         const first = take === null || take === 1 ? takes?.[0] ?? null : held[0] ?? takes[0];
+        const recorded = asset?.settings ?? settings;
+        const seconds =
+          takes === null
+            ? spent
+            : Math.round(
+                takes.reduce((sum, entry) => sum + (Number.isFinite(entry.seconds) ? entry.seconds : 0), 0) * 10,
+              ) / 10;
 
         saveStep(opened, {
           id,
@@ -435,10 +515,15 @@ function recording(made, opened) {
           ...producer,
           path: first?.path ?? asset?.path ?? null,
           bytes: first?.bytes ?? asset?.bytes ?? null,
+          seconds,
+          frames: framesOf(recorded, asset?.type ?? task?.scene?.visual?.type),
+          steps: recorded?.steps ?? null,
+          size: recorded?.size ?? null,
+          refine: recorded?.refine ?? null,
           settings:
             take !== null && take > 1 && prior.settings !== null
               ? prior.settings
-              : statedSettings(asset?.settings ?? settings),
+              : statedSettings(recorded),
           ...(take === null ? {} : { takes, kept: prior.kept ?? null }),
         });
 
@@ -583,7 +668,7 @@ export async function runJob({ dir, backend, job = DEFAULT_JOB, onCost = null, m
   // function `generateProject` prices with, over the same scenes.
   if (max_seconds !== null) {
     const { work } = selectScenes({ storyboard: planned.storyboard, ids: owed.map((step) => step.id) });
-    await priceRun({ backend: made, project: planned.project, scenes: work, max_seconds });
+    await priceRun({ backend: made, project: planned.project, scenes: work, max_seconds, takes: profile.takes });
   }
 
   const slot =

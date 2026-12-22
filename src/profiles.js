@@ -6,11 +6,16 @@
 // `## Profiles` section carries the closed catalog, the bundle each name stands for and the lock a run
 // leaves in `jobs/`, and `test/formats.test.js` holds the three against this module.
 //
-// Five decisions hold the module together:
+// Six decisions hold the module together:
 //
 //   the catalog is closed   `RESOURCE_PROFILES` names the three profiles, for the reason
 //                           `TEMPLATES` is closed: a profile the tool does not know is not a run it
 //                           can schedule, so it is refused with the list rather than guessed at.
+//   the knobs are the backend's  a profile is a promise to a person, not a claim about a machine:
+//                           what fits in 8 GB is the backend's answer, so `takes`, `steps`, `size`,
+//                           `refine` and `interpolation` are stated inside `backends.<name>` rather
+//                           than as one table every backend inherits. A backend a profile does
+//                           not state is refused with the ones it does.
 //   the project wins        a profile is a bundle of defaults, and `project.yaml` is the record. A
 //                           project that states `max_parallel_jobs` or `unload_model_after_job` gets
 //                           what it states; a project that states neither inherits the profile's.
@@ -33,44 +38,71 @@ import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { BackendError, CancelledError, assertBackend } from './backends/index.js';
+import { BACKEND_NAMES } from './backends/select.js';
 import { writeText } from './project.js';
 
 /** The profile a project that states none is read as, at the value `src/init.js` writes. */
 export const DEFAULT_PROFILE = 'low-memory';
 
+/** The backend a project that states none is read on, at the value `src/init.js` writes. */
+export const DEFAULT_BACKEND = 'local';
+
+/**
+ * The five knobs a profile states for a backend, in the order `docs/formats.md` lists them.
+ *
+ * They are the trade a night buys: `takes` how many shootings of one scene, `steps` how many
+ * sampling steps one shooting runs, `size` the `width x height` it is generated at, `refine`
+ * whether a refining pass follows, and `interpolation` how many frames are made for each generated
+ * one (`1` is none).
+ */
+export const PROFILE_KNOBS = Object.freeze(['takes', 'steps', 'size', 'refine', 'interpolation']);
+
+/**
+ * One set of the five knobs, frozen and stated for every backend `BACKEND_NAMES` carries.
+ *
+ * The backends this build has state the same numbers: `mock` is a placeholder of the same shape and
+ * stands in for the run it replaces, so its record compares leaf by leaf with the real one. A later
+ * backend that fits a different card states its own five in its own entry.
+ */
+function backendsOf(knobs) {
+  return Object.freeze(Object.fromEntries(BACKEND_NAMES.map((name) => [name, Object.freeze({ ...knobs })])));
+}
+
 /**
  * What each profile asks of the machine, in terms a run can act on.
  *
- * `attempts` is the whole number of tries a step gets, so `2` is one retry. `takes` is how many
- * times a run shoots each scene: a small model is a lottery on one sentence, and one shooting is a
- * roll rather than a comparison - `quality` is the profile that shoots, because the night is the
- * currency that buys the fourth seed. `max_parallel_jobs` and
+ * `attempts` is the whole number of tries a step gets, so `2` is one retry. `max_parallel_jobs` and
  * `unload_model_after_job` are defaults for `project.yaml` to override, and they live here rather
  * than per backend because a profile is a promise made to the person running the tool, not a
  * capability a backend reports: `estimate` says what one task costs, and this says how many such
  * tasks may run at once.
+ *
+ * The five generation knobs under `backends` are where the card's arithmetic lives, and each
+ * profile states them for every backend this build carries: `quality` is the night - four takes,
+ * fifty steps, 704x1280, a refine pass and frame interpolation - and `low-memory` keeps the numbers
+ * a run without knobs already used: one take, twenty-five steps, 480x848, no refine, none.
  */
 export const RESOURCE_PROFILES = Object.freeze({
   'low-memory': Object.freeze({
-    summary: 'one GPU-heavy job at a time, the model unloaded when the run ends, one retry',
+    summary: 'one GPU-heavy job at a time, the model unloaded when the run ends, one retry, one take at 25 steps',
     max_parallel_jobs: 1,
     attempts: 2,
-    takes: 1,
     unload_model_after_job: true,
+    backends: backendsOf({ takes: 1, steps: 25, size: '480x848', refine: false, interpolation: 1 }),
   }),
   balanced: Object.freeze({
-    summary: 'one GPU-heavy job at a time, the model kept warm, two retries',
+    summary: 'one GPU-heavy job at a time, the model kept warm, two retries, one take at 35 steps',
     max_parallel_jobs: 1,
     attempts: 3,
-    takes: 1,
     unload_model_after_job: false,
+    backends: backendsOf({ takes: 1, steps: 35, size: '576x1024', refine: false, interpolation: 1 }),
   }),
   quality: Object.freeze({
-    summary: 'one GPU-heavy job at a time, the model kept warm, three retries',
+    summary: 'one GPU-heavy job at a time, the model kept warm, three retries, four takes at 50 steps with a refine pass',
     max_parallel_jobs: 1,
     attempts: 4,
-    takes: 4,
     unload_model_after_job: false,
+    backends: backendsOf({ takes: 4, steps: 50, size: '704x1280', refine: true, interpolation: 2 }),
   }),
 });
 
@@ -122,12 +154,15 @@ function show(value) {
 }
 
 /**
- * The profile `name` names, with its settings spelled out as `{ name, summary, ...settings }`.
+ * The profile `name` names for `backend`, with its settings spelled out as
+ * `{ name, summary, max_parallel_jobs, attempts, unload_model_after_job, backend, takes, steps,
+ * size, refine, interpolation }`.
  *
  * A refusal, not a default: a project that says `profile: lowmem` has a typo in it, and running it
- * under `low-memory` would hide the typo behind a job that worked.
+ * under `low-memory` would hide the typo behind a job that worked. A backend the profile states no
+ * knobs for is refused the same way, with the backends it does state.
  */
-export function resolveProfile(name = DEFAULT_PROFILE) {
+export function resolveProfile(name = DEFAULT_PROFILE, backend = DEFAULT_BACKEND) {
   if (typeof name !== 'string' || !Object.hasOwn(RESOURCE_PROFILES, name)) {
     throw new ProfileError(
       `${show(name)} is not a resource profile - the profiles are ${PROFILE_NAMES.join(', ')}` +
@@ -135,7 +170,15 @@ export function resolveProfile(name = DEFAULT_PROFILE) {
     );
   }
 
-  return { name, ...RESOURCE_PROFILES[name] };
+  const { backends, ...shared } = RESOURCE_PROFILES[name];
+  if (typeof backend !== 'string' || !Object.hasOwn(backends, backend)) {
+    throw new ProfileError(
+      `${show(name)} states no settings for backend ${show(backend)} - ` +
+        `the backends it states are ${Object.keys(backends).join(', ')}`,
+    );
+  }
+
+  return { name, ...shared, backend, ...backends[backend] };
 }
 
 /**
@@ -149,7 +192,11 @@ export function profileFor(project) {
   const generation = project?.generation ?? project ?? {};
   const stated =
     typeof generation.profile === 'string' && generation.profile !== '' ? generation.profile : DEFAULT_PROFILE;
-  const profile = resolveProfile(stated);
+  const backend =
+    typeof generation.video_backend === 'string' && generation.video_backend !== ''
+      ? generation.video_backend
+      : DEFAULT_BACKEND;
+  const profile = resolveProfile(stated, backend);
 
   const parallel =
     Number.isInteger(generation.max_parallel_jobs) && generation.max_parallel_jobs > 0

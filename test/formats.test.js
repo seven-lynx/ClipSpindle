@@ -108,7 +108,22 @@ const BRANDS = 'Brands';
  * `stepEntry` in `src/jobs.js` names this list itself and drops the ones that say nothing, so the
  * doc's "takes no line when absent" is a claim about that order rather than a shape invented here.
  */
-const STEP_KEYS = ['backend', 'model', 'software', 'path', 'bytes', 'reason', 'settings', 'takes', 'kept'];
+const STEP_KEYS = [
+  'backend',
+  'model',
+  'software',
+  'path',
+  'bytes',
+  'seconds',
+  'frames',
+  'steps',
+  'size',
+  'refine',
+  'reason',
+  'settings',
+  'takes',
+  'kept',
+];
 
 /** The text of one `## ` section, up to the next one. */
 function section(heading) {
@@ -328,8 +343,8 @@ test('the doc states every leaf a driver is handed, where it states the driver',
   const card = Object.keys(settingsFor(null, { id: 'scene-01' }));
   assert.deepEqual(
     card,
-    ['prompt', 'duration_seconds', 'resolution', 'aspect_ratio', 'fps', 'profile'],
-    'the six leaves a card is described by, in the order the engine writes them',
+    ['prompt', 'duration_seconds', 'resolution', 'aspect_ratio', 'fps', 'profile', 'steps', 'size', 'refine', 'interpolation'],
+    'the six leaves a card is described by, then the four the profile states',
   );
 
   for (const leaf of [...card, ...SHOT_LEAVES]) {
@@ -503,13 +518,22 @@ test('a delivery that names no format fills the shape the project states', async
 // A profile is a name and a bundle of settings, so the doc carries two tables: the catalog, read by
 // its first cell, and a value per profile, read by the row. The second is what holds the doc to
 // `RESOURCE_PROFILES` - a retry count that drifted in one copy and not the other is otherwise only
-// visible in a run nobody made.
+// visible in a run nobody made. The knobs are stated per backend, so a dotted row names the entry
+// under `backends` it is a claim about.
 test('the doc and the module name the same profiles', () => {
   assert.deepEqual(
     tableCells(subsection('Profiles', 'The profiles')),
     [...PROFILE_NAMES],
   );
 });
+
+/** A cell as the module holds it: a boolean, a number, a quoted string, or the word itself. */
+function profileValue(text) {
+  if (text === 'true') return true;
+  if (text === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(text)) return Number(text);
+  return text.startsWith('"') ? JSON.parse(text) : text;
+}
 
 test('the doc states each profile as the bundle the module holds', () => {
   const [head, ...rows] = tableRows(subsection('Profiles', 'The settings'));
@@ -518,7 +542,11 @@ test('the doc states each profile as the bundle the module holds', () => {
   const stated = Object.fromEntries(PROFILE_NAMES.map((name) => [name, {}]));
   for (const [setting, ...values] of rows) {
     values.forEach((value, index) => {
-      stated[head[index + 1]][setting] = value === 'true' ? true : value === 'false' ? false : Number(value);
+      const profile = stated[head[index + 1]];
+      const path = setting.split('.');
+      const leaf = path.pop();
+      const holder = path.reduce((node, key) => (node[key] ??= {}), profile);
+      holder[leaf] = profileValue(value);
     });
   }
 

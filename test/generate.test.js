@@ -72,6 +72,14 @@ function planned(t) {
   return dir;
 }
 
+/** The same project under `quality`: the profile that shoots four takes at fifty steps. */
+function quality(t) {
+  const dir = planned(t);
+  const path = join(dir, 'project.yaml');
+  writeFileSync(path, readFileSync(path, 'utf8').replace(/^(  profile:).*$/m, '$1 quality'));
+  return dir;
+}
+
 /** What every fixture program reads first: the task the backend wrote, as JSON. */
 const PREAMBLE = [
   "import { readFileSync, writeFileSync } from 'node:fs';",
@@ -299,6 +307,7 @@ test('a run states what it will cost before the first scene moves', async (t) =>
     {
       duration_seconds: first.duration_seconds + second.duration_seconds,
       memory_mb: 2048,
+      takes: 1,
       scenes: ['scene-01', 'scene-02'],
     },
     'seconds are spent in turn so they add up; memory is held all at once so it is the highest stated',
@@ -322,12 +331,12 @@ test('a cost can be asked for on its own, and asking writes nothing', async (t) 
 
   assert.deepEqual(
     await costOf({ backend, project, scenes: work }),
-    { duration_seconds: null, memory_mb: null, scenes: ['scene-01', 'scene-02'] },
+    { duration_seconds: null, memory_mb: null, takes: 1, scenes: ['scene-01', 'scene-02'] },
     'the mock makes a placeholder: it states no time, and nothing has declared its memory',
   );
   assert.deepEqual(
     await costOf({ backend, project, scenes: [] }),
-    { duration_seconds: null, memory_mb: null, scenes: [] },
+    { duration_seconds: null, memory_mb: null, takes: 1, scenes: [] },
     'and a run with no scene has no cost to state rather than a zero',
   );
   assert.equal(storyboardText(dir), before, 'asking a question is not queueing a scene');
@@ -349,7 +358,7 @@ test('a run whose backend states no cost reports the absence, not a zero', async
   assert.deepEqual(report.scenes.map((each) => each.status), ['ready', 'ready', 'ready'], 'all three were filled');
   assert.deepEqual(
     report.cost,
-    { duration_seconds: null, memory_mb: null, scenes: ['scene-01', 'scene-02', 'scene-03'] },
+    { duration_seconds: null, memory_mb: null, takes: 1, scenes: ['scene-01', 'scene-02', 'scene-03'] },
     'the ids are known and the numbers are not: the run says which scenes and states no total',
   );
 
@@ -357,7 +366,7 @@ test('a run whose backend states no cost reports the absence, not a zero', async
   const declared = await generateProject({ dir, backend: staged().backend, ids: ['scene-01'] });
   assert.deepEqual(
     declared.cost,
-    { duration_seconds: null, memory_mb: null, scenes: ['scene-01'] },
+    { duration_seconds: null, memory_mb: null, takes: 1, scenes: ['scene-01'] },
     'a stated zero is "nothing declared", never a measurement a reader would act on',
   );
 
@@ -365,7 +374,7 @@ test('a run whose backend states no cost reports the absence, not a zero', async
   const silent = await generateProject({ dir, backend: staged({ estimate: () => ({}) }).backend, ids: ['scene-01'] });
   assert.deepEqual(
     silent.cost,
-    { duration_seconds: null, memory_mb: null, scenes: ['scene-01'] },
+    { duration_seconds: null, memory_mb: null, takes: 1, scenes: ['scene-01'] },
     'and a backend that answers nothing says nothing, rather than answering zero',
   );
 });
@@ -473,6 +482,90 @@ test('a run with no budget says so, and a budget that is not whole seconds is a 
     TypeError,
     'a fraction is a caller\'s bug, the way a scenes list that is not a list is',
   );
+});
+
+// A shot is one generation per take: under `quality` the run shoots each scene four times, so the
+// estimate a person reads before the first frame is four times one shooting's cost, and the sum
+// the run then spends is that total.
+test('a scene under quality estimates four takes, and the total is the sum the run then spends', async (t) => {
+  const dir = quality(t);
+  const { project, storyboard } = readProject(dir);
+  const { work } = selectScenes({ storyboard });
+  const perTake = work.reduce((sum, scene) => sum + scene.duration_seconds, 0);
+  const spent = [];
+  const asked = [];
+  const { backend, calls } = staged({
+    estimate: (task) => ({ duration_seconds: task.scene.duration_seconds, memory_mb: 512 }),
+    run: (task) => {
+      spent.push(task.settings.duration_seconds);
+      asked.push(task.settings);
+      return {
+        scene: task.scene.id,
+        type: task.scene.visual.type,
+        path: `assets/generated/${task.scene.id}.${task.settings.take}.mp4`,
+        bytes: 1,
+        settings: task.settings,
+      };
+    },
+  });
+
+  const cost = await costOf({ backend, project, scenes: work, takes: 4 });
+  assert.deepEqual(
+    cost,
+    { duration_seconds: perTake * 4, memory_mb: 512, takes: 4, scenes: ['scene-01', 'scene-02'] },
+    'one estimate per scene, multiplied by the four shootings quality spends',
+  );
+  assert.deepEqual(calls, ['estimate', 'estimate'], 'asking the cost queues nothing and runs nothing');
+
+  const report = await generateProject({ dir, backend, takes: 4 });
+  assert.equal(report.cost.takes, 4, 'the report states the takes the estimate will spend');
+  assert.equal(report.cost.duration_seconds, perTake * 4);
+  assert.equal(spent.length, 8, 'two scenes, four shootings each');
+  assert.equal(
+    spent.reduce((sum, seconds) => sum + seconds, 0),
+    report.cost.duration_seconds,
+    'the total printed is the sum the run then spends, within one take',
+  );
+  for (const settings of asked) {
+    assert.equal(settings.steps, 50, 'the task carries the profile\'s steps');
+    assert.equal(settings.size, '704x1280', 'its size');
+    assert.equal(settings.refine, true, 'its refine pass');
+    assert.equal(settings.interpolation, 2, 'its interpolation');
+  }
+
+  await assert.rejects(() => costOf({ backend, scenes: work, takes: 0 }), TypeError, 'a take count below one is a bug');
+});
+
+test('a quality queue whose four takes do not fit max_seconds refuses before the first scene', async (t) => {
+  const dir = quality(t);
+  const { storyboard } = readProject(dir);
+  const oneTake = storyboard.scenes
+    .filter((scene) => GENERATED_TYPES.includes(scene.visual?.type))
+    .reduce((sum, scene) => sum + scene.duration_seconds, 0);
+  const before = storyboardText(dir);
+  const { backend, calls } = staged({ estimate: (task) => ({ duration_seconds: task.scene.duration_seconds }) });
+
+  await assert.rejects(
+    () => generateProject({ dir, backend, takes: 4, max_seconds: oneTake * 4 - 1 }),
+    (error) => {
+      assert.ok(error instanceof BudgetError);
+      assert.equal(error.duration_seconds, oneTake * 4, 'the refusal names the four-take total');
+      assert.equal(error.max_seconds, oneTake * 4 - 1);
+      return true;
+    },
+  );
+  assert.deepEqual(calls, ['inspect', 'estimate', 'estimate'], 'priced once per scene, nothing loaded or run');
+  assert.equal(storyboardText(dir), before, 'no scene was queued, so the tree is as it was');
+
+  const report = await generateProject({
+    dir,
+    backend: staged({ estimate: (task) => ({ duration_seconds: task.scene.duration_seconds }) }).backend,
+    takes: 4,
+    max_seconds: oneTake * 4,
+  });
+  assert.equal(report.cost.duration_seconds, oneTake * 4, 'one second more admits the four-take queue');
+  assert.equal(report.cost.takes, 4);
+  assert.equal(report.budget.applied, true, 'and the report says the budget was held and met');
 });
 
 test('a run limited to one scene leaves every other scene where the author put it', async (t) => {
@@ -644,13 +737,28 @@ test('a backend is handed the scene and the settings the project asked for', asy
       aspect_ratio: project.output.aspect_ratio,
       fps: project.output.fps,
       profile: project.generation.profile,
+      steps: 25,
+      size: '480x848',
+      refine: false,
+      interpolation: 1,
     },
-    'the scene\'s own settings, then the output the project settles for every scene',
+    'the scene\'s own settings, the output the project settles for every scene, then low-memory\'s knobs',
   );
 
   assert.deepEqual(
     settingsFor(null, { id: 'scene-01' }),
-    { prompt: null, duration_seconds: null, resolution: null, aspect_ratio: null, fps: null, profile: null },
+    {
+      prompt: null,
+      duration_seconds: null,
+      resolution: null,
+      aspect_ratio: null,
+      fps: null,
+      profile: null,
+      steps: null,
+      size: null,
+      refine: null,
+      interpolation: null,
+    },
     'a project that states nothing records nothing - no invented default',
   );
 });
@@ -726,6 +834,10 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
       aspect_ratio: '16:9',
       fps: 16,
       profile: 'low-memory',
+      steps: 25,
+      size: '480x848',
+      refine: false,
+      interpolation: 1,
       subject: 'a robot, in a corridor',
       action: 'it turns its head and keeps walking',
       camera: 'push_in',
@@ -736,9 +848,9 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
       seed: 2205112432,
       reference: 'assets/source/hound.png',
     },
-    'the six leaves a card is described by, then the nine a shot adds',
+    'the six leaves a card is described by, the four the profile states, then the nine a shot adds',
   );
-  assert.deepEqual(Object.keys(asked).slice(6), [...SHOT_LEAVES], 'and the block is the one the doc states');
+  assert.deepEqual(Object.keys(asked).slice(10), [...SHOT_LEAVES], 'and the block is the one the doc states');
 
   assert.deepEqual(
     settingsFor(project, card),
@@ -749,6 +861,10 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
       aspect_ratio: '16:9',
       fps: 16,
       profile: 'low-memory',
+      steps: 25,
+      size: '480x848',
+      refine: false,
+      interpolation: 1,
     },
     'a scene that states no shot is the object it was, leaf for leaf',
   );
@@ -967,7 +1083,19 @@ test("the kit's look reaches the task: prefix in the prompt, style inherited, gr
 
   const bare = settingsFor(project, { id: 'scene-03', visual: { type: 'generated_video', prompt: 'a doorway' } }, null);
   assert.ok(!Object.hasOwn(bare, 'grade'), 'a kit that states no look adds no leaf');
-  assert.deepEqual(Object.keys(bare), ['prompt', 'duration_seconds', 'resolution', 'aspect_ratio', 'fps', 'profile', 'reference']);
+  assert.deepEqual(Object.keys(bare), [
+    'prompt',
+    'duration_seconds',
+    'resolution',
+    'aspect_ratio',
+    'fps',
+    'profile',
+    'steps',
+    'size',
+    'refine',
+    'interpolation',
+    'reference',
+  ]);
 });
 
 test('a leaf a shot does not state is null rather than a default, and a shot that is not a block is no shot', () => {
@@ -983,6 +1111,10 @@ test('a leaf a shot does not state is null rather than a default, and a shot tha
     aspect_ratio: null,
     fps: null,
     profile: null,
+    steps: null,
+    size: null,
+    refine: null,
+    interpolation: null,
     subject: null,
     action: null,
     camera: null,
@@ -997,7 +1129,18 @@ test('a leaf a shot does not state is null rather than a default, and a shot tha
   for (const shot of ['a robot walks through a doorway', 64, ['negative'], true]) {
     assert.deepEqual(
       settingsFor({}, { id: 'scene-01', visual: { type: 'generated_video', prompt: 'a doorway', shot } }),
-      { prompt: 'a doorway', duration_seconds: null, resolution: null, aspect_ratio: null, fps: null, profile: null },
+      {
+        prompt: 'a doorway',
+        duration_seconds: null,
+        resolution: null,
+        aspect_ratio: null,
+        fps: null,
+        profile: null,
+        steps: null,
+        size: null,
+        refine: null,
+        interpolation: null,
+      },
       `${String(shot)} is not a shot, so the task carries none of its leaves`,
     );
   }

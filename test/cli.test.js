@@ -1038,6 +1038,11 @@ test('job prints the record and the log, and cancel asks a run to stop', (t) => 
   assert.equal(state.status, 0, state.stderr);
   assert.match(state.stdout, /^generate: complete - 2 of 2 steps made$/m);
   assert.match(state.stdout, /^01  opened/m, 'the log line the run wrote first');
+  assert.match(
+    state.stdout,
+    /^ {4}\d+(\.\d+)?s, 25 steps, 480x848, \d+ frames$/m,
+    'and each step prints one line of what it spent and bought, not the record block',
+  );
 
   const stopped = clipspindle(['cancel', '--job', 'take-2'], dir);
   assert.equal(stopped.status, 0, stopped.stderr);
