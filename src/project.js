@@ -234,11 +234,19 @@ function mediaEntry(dir, file, scene, field, reference) {
  *
  * A scene with no `source` contributes nothing: a `placeholder` and a `title_card` carry no media,
  * and a `generated_video` that is still `planned` has not been given a path yet. `brand_assets` is
- * a directory rather than a file and is left to the step that resolves it.
+ * a directory rather than a file and is left to the step that resolves it. `generation.reference`
+ * is media like any other path here - the picture every generated shot answers to - and a reference
+ * that has gone missing is the same `asset-missing` finding a source file gets, because a shot made
+ * against nothing is a character that drifted.
  */
-function collectMedia(dir, storyboard, roughCut) {
+function collectMedia(dir, project, storyboard, roughCut) {
   const media = [];
   const scenes = Array.isArray(storyboard?.scenes) ? storyboard.scenes : [];
+
+  const reference = project?.generation?.reference;
+  if (typeof reference === 'string' && reference !== '') {
+    media.push(mediaEntry(dir, PROJECT_FILE, null, 'generation.reference', reference));
+  }
 
   scenes.forEach((scene, index) => {
     const source = scene?.visual?.source;
@@ -326,7 +334,7 @@ export function readProject(dir) {
     project,
     storyboard: witnessed(root, storyboard) ?? null,
     roughCut: roughCut ?? null,
-    media: collectMedia(root, storyboard, roughCut),
+    media: collectMedia(root, project, storyboard, roughCut),
   };
 }
 

@@ -493,7 +493,11 @@ export function createLocalBackend({
       );
     }
 
-    const absolute = join(root, GENERATED_DIRECTORY, `${id}.${LOCAL_TYPES[type]}`);
+    // The take leaf names the shooting of the scene, and the file carries the number beside the
+    // other takes of it; a task with no leaf writes the plain asset name, the way every run did
+    // before takes existed and every single-shot run still does.
+    const number = Number.isInteger(settings.take) && settings.take >= 1 ? `.${settings.take}` : '';
+    const absolute = join(root, GENERATED_DIRECTORY, `${id}${number}.${LOCAL_TYPES[type]}`);
     const existedBefore = isFile(absolute);
     const work = mkdtempSync(join(tmpdir(), 'clipspindle-local-'));
     const taskFile = join(work, TASK_FILE);

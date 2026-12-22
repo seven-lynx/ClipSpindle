@@ -609,4 +609,65 @@ test('a kit that is not a kit is a finding rather than a crash', (t) => {
   assert.match(report.findings[0].message, /captions\.stroke is not a block/);
 });
 
+// The record is where a clip's reference survives being shot: the storyboard may have moved on to a
+// different picture while the clips on disk were made against the old one, and a shot that answers
+// to a file nobody holds is a character that drifted. `validate` reads every record back.
+test('a record that names a reference no longer on disk is reported, and a held one is silent', (t) => {
+  const dir = clean(t);
+  put(
+    dir,
+    'jobs/generate.yaml',
+    [
+      'schema_version: 2',
+      'job: generate',
+      'state: complete',
+      'steps:',
+      '  - id: scene-01',
+      '    state: done',
+      '    settings:',
+      '      reference: "assets/source/robot.png"',
+      '',
+    ].join('\n'),
+  );
+
+  const drifted = checked(dir).findings.filter((finding) => finding.code === 'record-reference-missing');
+  assert.equal(drifted.length, 1, 'the clip answers to a picture that is gone');
+  assert.equal(drifted[0].file, 'jobs/generate.yaml', 'the finding names the record it was read from');
+  assert.equal(drifted[0].scene, 'scene-01');
+  assert.match(
+    drifted[0].message,
+    /^jobs\/generate\.yaml: scene-01 was shot against "assets\/source\/robot\.png", which is not a file/,
+    'the sentence names the clip, the picture, and the fault',
+  );
+
+  put(dir, 'assets/source/robot.png', '');
+  assert.deepEqual(
+    checked(dir).findings.filter((finding) => finding.code === 'record-reference-missing'),
+    [],
+    'the same record says nothing while the picture is there',
+  );
+});
+
+test('a project that states a reference which is not a file gets the missing-asset finding', (t) => {
+  const dir = clean(t);
+  const text = readFileSync(join(dir, 'project.yaml'), 'utf8');
+  writeFileSync(join(dir, 'project.yaml'), text.replace('generation:', 'generation:\n  reference: "assets/source/robot.png"'));
+
+  const missing = checked(dir).findings.filter((finding) => finding.code === 'asset-missing');
+  assert.equal(missing.length, 1, 'the reference is media like every other path the project names');
+  assert.equal(missing[0].file, 'project.yaml');
+  assert.match(
+    missing[0].message,
+    /^project\.yaml: generation\.reference "assets\/source\/robot\.png" is not a file$/,
+    'the sentence names the field a person has to fix',
+  );
+
+  put(dir, 'assets/source/robot.png', '');
+  assert.deepEqual(
+    checked(dir).findings.filter((finding) => finding.code === 'asset-missing'),
+    [],
+    'and the finding leaves with the absence',
+  );
+});
+
 

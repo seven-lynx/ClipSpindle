@@ -41,7 +41,10 @@ export const DEFAULT_PROFILE = 'low-memory';
 /**
  * What each profile asks of the machine, in terms a run can act on.
  *
- * `attempts` is the whole number of tries a step gets, so `2` is one retry. `max_parallel_jobs` and
+ * `attempts` is the whole number of tries a step gets, so `2` is one retry. `takes` is how many
+ * times a run shoots each scene: a small model is a lottery on one sentence, and one shooting is a
+ * roll rather than a comparison - `quality` is the profile that shoots, because the night is the
+ * currency that buys the fourth seed. `max_parallel_jobs` and
  * `unload_model_after_job` are defaults for `project.yaml` to override, and they live here rather
  * than per backend because a profile is a promise made to the person running the tool, not a
  * capability a backend reports: `estimate` says what one task costs, and this says how many such
@@ -52,18 +55,21 @@ export const RESOURCE_PROFILES = Object.freeze({
     summary: 'one GPU-heavy job at a time, the model unloaded when the run ends, one retry',
     max_parallel_jobs: 1,
     attempts: 2,
+    takes: 1,
     unload_model_after_job: true,
   }),
   balanced: Object.freeze({
     summary: 'one GPU-heavy job at a time, the model kept warm, two retries',
     max_parallel_jobs: 1,
     attempts: 3,
+    takes: 1,
     unload_model_after_job: false,
   }),
   quality: Object.freeze({
     summary: 'one GPU-heavy job at a time, the model kept warm, three retries',
     max_parallel_jobs: 1,
     attempts: 4,
+    takes: 4,
     unload_model_after_job: false,
   }),
 });
@@ -153,8 +159,10 @@ export function profileFor(project) {
     typeof generation.unload_model_after_job === 'boolean'
       ? generation.unload_model_after_job
       : profile.unload_model_after_job;
+  const takes =
+    Number.isInteger(generation.takes) && generation.takes >= 1 ? generation.takes : profile.takes;
 
-  return { ...profile, max_parallel_jobs: parallel, unload_model_after_job: unload };
+  return { ...profile, max_parallel_jobs: parallel, unload_model_after_job: unload, takes };
 }
 
 /**
