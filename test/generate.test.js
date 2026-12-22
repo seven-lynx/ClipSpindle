@@ -870,8 +870,9 @@ test('a scene that states a shot hands a backend the leaves a shot needs', async
       frames: 64,
       seed: 2205112432,
       reference: 'assets/source/hound.png',
+      talking: null,
     },
-    'the six leaves a card is described by, the four the profile states, then the nine a shot adds',
+    'the six leaves a card is described by, the four the profile states, then the ten a shot adds',
   );
   assert.deepEqual(Object.keys(asked).slice(10), [...SHOT_LEAVES], 'and the block is the one the doc states');
 
@@ -1180,6 +1181,7 @@ test('a leaf a shot does not state is null rather than a default, and a shot tha
     frames: null,
     seed: null,
     reference: null,
+    talking: null,
   });
 
   for (const shot of ['a robot walks through a doorway', 64, ['negative'], true]) {
@@ -1403,5 +1405,126 @@ test('a project nobody planned has no scene to fill, and says so', (t) => {
       assert.match(error.message, /storyboard\.yaml is not there/);
       return true;
     },
+  );
+});
+
+/** A project whose one scene asks for a talking shot, and the voice program that speaks it. */
+function talkingProject(t, { voice = true } = {}) {
+  const dir = workspace(t);
+  const lines = [
+    'schema_version: 2',
+    'title: "Talking"',
+    'output:',
+    '  resolution: "832x480"',
+    '  aspect_ratio: "16:9"',
+    '  fps: 16',
+    'generation:',
+    '  video_backend: mock',
+    '  profile: low-memory',
+  ];
+
+  if (voice) {
+    const script = join(dir, 'voice.mjs');
+    writeFileSync(script, "import { writeFileSync } from 'node:fs';\nwriteFileSync(process.argv[3], 'wav');\n");
+    lines.push(
+      '  voice:',
+      '    runtime:',
+      `      command: ${JSON.stringify(process.execPath)}`,
+      '      args:',
+      `        - ${JSON.stringify(script)}`,
+      '        - "{text}"',
+      '        - "{output}"',
+    );
+  }
+  lines.push('');
+  writeFileSync(join(dir, 'project.yaml'), lines.join('\n'));
+  writeFileSync(
+    join(dir, 'storyboard.yaml'),
+    [
+      'schema_version: 2',
+      'title: "Talking"',
+      'scenes:',
+      '  - id: scene-01',
+      '    duration_seconds: 4',
+      '    narration: "Say this line."',
+      '    visual:',
+      '      type: generated_video',
+      '      prompt: "a person talks to camera"',
+      '      status: planned',
+      '      shot:',
+      '        talking: true',
+      '',
+    ].join('\n'),
+  );
+  return dir;
+}
+
+/** A probe that answers the length a test states, without reading the file. */
+function probeStub(dir, seconds = '1.5') {
+  const script = join(dir, 'probe.mjs');
+  writeFileSync(script, `process.stdout.write(JSON.stringify({ format: { duration: "${seconds}" } }));\n`);
+  return { command: process.execPath, args: [script] };
+}
+
+test('a talking shot with no measured line is refused before a model is asked, naming the file', async (t) => {
+  const dir = talkingProject(t);
+  const { backend, calls } = staged({});
+
+  let message = '';
+  await assert.rejects(
+    () => generateProject({ dir, backend, ids: ['scene-01'], probe: null }),
+    (error) => {
+      assert.ok(error instanceof GenerationError, 'a refusal a person can act on');
+      message = error.message;
+      return true;
+    },
+  );
+
+  const refused = scene(dir, 'scene-01');
+  assert.match(message, /^scene-01: visual\.shot\.talking waits for /);
+  assert.ok(message.includes(refused.visual.audio), 'the refusal names the file it waits for');
+  assert.equal(refused.visual.measured, undefined, 'the program wrote the audio but nothing measured it');
+  assert.equal(refused.visual.status, 'planned', 'the scene was not queued or moved');
+  assert.deepEqual(calls, [], 'the model was never asked for anything');
+});
+
+test('a run speaks and measures a talking shot before the model, and the report says so', async (t) => {
+  const dir = talkingProject(t);
+  const sequence = [];
+  const { backend } = staged({
+    run: (task) => ({
+      scene: task.scene.id,
+      type: task.scene.visual.type,
+      path: `assets/generated/${task.scene.id}.mp4`,
+      bytes: 0,
+      settings: task.settings,
+    }),
+  });
+
+  for (const method of BACKEND_METHODS) {
+    const answer = backend[method].bind(backend);
+    backend[method] = async (...args) => {
+      sequence.push(method);
+      return answer(...args);
+    };
+  }
+
+  const report = await generateProject({
+    dir,
+    backend,
+    ids: ['scene-01'],
+    probe: probeStub(dir),
+    onVoice: (event) => sequence.push(`voice:${event.event}`),
+  });
+
+  assert.deepEqual(report.voice.spoken.map((entry) => entry.measured_seconds), [1.5]);
+  assert.equal(scene(dir, 'scene-01').visual.measured_seconds, 1.5, 'the line is measured on the scene');
+  assert.equal(report.scenes[0].narration_first, true, 'the record says narration came first');
+  assert.ok(sequence.indexOf('voice:stepped') < sequence.indexOf('inspect'), 'the voice ran before the model was asked');
+  assert.ok(sequence.indexOf('voice:done') < sequence.indexOf('run'), 'and finished before the shot was asked for');
+  assert.equal(
+    settingsFor(readProject(dir).project, scene(dir, 'scene-01')).talking,
+    true,
+    'the talking leaf reaches the task',
   );
 });

@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A caption is a sentence — a scene's `narration` is split into
+- **pending** · 2026-12-21 · The voice comes before the talking shot —
+  `visual.shot.talking: true` marks a scene whose subject speaks its narration, and a run speaks
+  and measures that line before asking a model for the shot. A talking shot whose narration has no
+  measured audio is refused before the backend is inspected or asked, naming the file it waits
+  for; a scene ordered that way carries `narration_first: true` in the report.
+  `docs/formats.md` states the leaf, the order and the refusal. Proved by `test/generate.test.js`.
+
+- **a31610c** · 2026-12-21 · A caption is a sentence — a scene's `narration` is split into
   sentences and each sentence is its own cue, in order, with the scene's seconds shared between them
   in proportion to the characters each says and the last sentence ending on the scene's last frame.
   `src/render.js` draws each cue only for its own window; a sentence too long for its band is still

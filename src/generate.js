@@ -56,7 +56,7 @@ import { SHOT_CAMERAS, SHOT_STYLES } from './formats.js';
 import { profileFor } from './profiles.js';
 import { STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
 import { updateScene } from './storyboard.js';
-import { VoiceError, speakScenes } from './voice.js';
+import { VoiceError, audioFile, speakScenes, voiceKey } from './voice.js';
 
 /**
  * The two visual types a model makes, and the ones a run asks for.
@@ -125,6 +125,9 @@ const word = (value) => (typeof value === 'string' && value !== '' ? value : nul
 /** A setting a project states as a number, or `null` where it states none. */
 const count = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
+/** A setting a project states as a boolean, or `null` where it states none. */
+const flag = (value) => (typeof value === 'boolean' ? value : null);
+
 /** Seconds as a sentence shows them: milliseconds at most, the way the cost of a run is printed. */
 const seconds = (value) => `${Math.round(value * 1000) / 1000}s`;
 
@@ -148,6 +151,7 @@ export const SHOT_LEAVES = Object.freeze([
   'frames',
   'seed',
   'reference',
+  'talking',
 ]);
 
 /** The two shot leaves that are names rather than prose, and the lists that hold them. */
@@ -186,6 +190,7 @@ function shotFor(scene) {
     frames: count(shot.frames),
     seed: count(shot.seed),
     reference: word(shot.reference),
+    talking: flag(shot.talking),
   };
 
   for (const [leaf, names, kind] of SHOT_NAME_LISTS) {
@@ -206,7 +211,7 @@ function shotFor(scene) {
  *
  * Built from `project.yaml` and the scene rather than from defaults, so a backend's record is what
  * the project asked for: the scene's prompt and duration, then the output shape and the profile
- * every scene shares, then - where the scene states one - the nine leaves of its shot. A setting
+ * every scene shares, then - where the scene states one - the ten leaves of its shot. A setting
  * the project does not state is `null`, which is this engine's spelling of absent - not an invented
  * default a later reader would mistake for a choice.
  *
@@ -564,6 +569,49 @@ export async function generateProject({
 
   if (work.length === 0) return report;
 
+  // A talking shot is mouthed against the line, so the line has to be measured before a model is
+  // asked for the picture. `speakScenes` has already run above; the storyboard on disk is where its
+  // measurement landed. A scene whose line is not measured is refused here, before `inspect` and
+  // `estimate`: the model is never asked for a shot nobody has a voice for yet. The scenes that do
+  // have one are carried into the report as `narration_first`, so the record says the order.
+  const afterVoice = readProject(loaded.dir);
+  const measuredScenes = new Map(
+    (Array.isArray(afterVoice.storyboard?.scenes) ? afterVoice.storyboard.scenes : []).map((scene) => [
+      scene.id,
+      scene,
+    ]),
+  );
+  const talking = new Set();
+  const voice = report.voice?.voice ?? null;
+
+  for (const scene of work) {
+    const fresh = measuredScenes.get(scene.id);
+    if (fresh?.visual?.shot?.talking !== true) continue;
+
+    const seconds = fresh?.visual?.measured_seconds;
+    if (
+      fresh?.visual?.measured === true &&
+      typeof seconds === 'number' &&
+      Number.isFinite(seconds) &&
+      seconds > 0
+    ) {
+      talking.add(scene.id);
+      continue;
+    }
+
+    const text = typeof fresh?.narration === 'string' ? fresh.narration.trim() : '';
+    const recorded =
+      typeof fresh?.visual?.audio === 'string' && fresh.visual.audio !== '' ? fresh.visual.audio : null;
+    const waited =
+      recorded ??
+      (voice !== null && text !== '' ? audioFile(voiceKey({ text, voice })) : `assets/audio/${scene.id}.wav`);
+
+    throw new GenerationError(
+      `${scene.id}: visual.shot.talking waits for ${waited} - the line has no measured audio yet; ` +
+        'speak it and record its measured length before the shot',
+    );
+  }
+
   const state = await made.inspect();
   if (state?.available !== true) {
     throw new GenerationError(
@@ -602,6 +650,7 @@ export async function generateProject({
     warm = true;
 
     for (const [index, scene] of work.entries()) {
+      const narrationFirst = talking.has(scene.id);
       updateScene(loaded.dir, scene.id, { 'visual.status': 'generating' });
 
       try {
@@ -640,6 +689,7 @@ export async function generateProject({
           path: first.path,
           bytes: first.bytes,
           reason: null,
+          ...(narrationFirst ? { narration_first: true } : {}),
           ...(takes > 1 ? { takes: shots.map((shot, at) => ({ take: at + 1, path: shot.path, bytes: shot.bytes })) } : {}),
         });
       } catch (error) {
@@ -657,6 +707,7 @@ export async function generateProject({
             path: null,
             bytes: null,
             reason: error.message,
+            ...(narrationFirst ? { narration_first: true } : {}),
           });
           break;
         }
@@ -664,7 +715,14 @@ export async function generateProject({
         if (!(error instanceof BackendError)) throw error;
 
         updateScene(loaded.dir, scene.id, { 'visual.status': 'failed' });
-        report.scenes.push({ id: scene.id, status: 'failed', path: null, bytes: null, reason: error.message });
+        report.scenes.push({
+          id: scene.id,
+          status: 'failed',
+          path: null,
+          bytes: null,
+          reason: error.message,
+          ...(narrationFirst ? { narration_first: true } : {}),
+        });
       }
     }
   } catch (error) {

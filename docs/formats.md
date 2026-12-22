@@ -1167,6 +1167,16 @@ because a sentence took longer than planned can name the scene and the differenc
 spoken carries neither key and keeps the length its storyboard states, exactly as it did before there
 was a voice.
 
+### The talking shot
+
+A shot whose subject speaks the line is a lip sync, and it is generated against the audio: the line
+has to exist and be measured before the picture is asked for. A scene asks for one with
+`visual.shot.talking: true`. For such a scene a run speaks and measures its narration before it asks
+a model for anything, and a scene whose narration has no measured audio is refused before a model is
+asked, naming the file it waits for - the audio the scene records, or the `assets/audio/<key>.wav`
+the voice writes. The report entry for a scene ordered that way carries `narration_first: true`, so
+the record says `speak, measure, then shoot`.
+
 ### The key
 
 The words, the program, and the arguments it is handed - where a rate lives, `-s 175` in `args` - are
@@ -1207,7 +1217,7 @@ settles for every scene, and the `profile` the run is under. Four more leaves th
 for the backend follow: the `steps` one shooting runs, the `size` it is generated at, whether a
 `refine` pass follows, and `interpolation` - the frames made for each generated one (`1` is none).
 
-A scene that states a shot adds nine leaves, and nothing else in the task changes:
+A scene that states a shot adds ten leaves, and nothing else in the task changes:
 
 ```json
 "settings": {
@@ -1229,7 +1239,8 @@ A scene that states a shot adds nine leaves, and nothing else in the task change
   "seconds": 4,
   "frames": 64,
   "seed": 2205112432,
-  "reference": "assets/source/hound.png"
+  "reference": "assets/source/hound.png",
+  "talking": true
 }
 ```
 
@@ -1242,7 +1253,9 @@ stay, as a project path - the scene's own, or the project's `generation.referenc
 names none, so one character holds across every shot a film asks for. The block is the scene's
 `visual.shot`: a scene with no shot is written with none, and a card is one - which is why the six
 leaves remain the whole of what a card asks a backend for, plus the one `reference` a project that
-states `generation.reference` hands every scene it shoots.
+states `generation.reference` hands every scene it shoots. `talking` is `true` when the shot's
+subject speaks the scene's narration, so its line is recorded and measured before the shot is asked
+for; a shot that states none is `null`.
 
 A leaf the scene does not state is `null` rather than an invented default, this engine's spelling of
 absent, so a driver reads `null` as "nobody said" instead of a value somebody chose. A scene that
@@ -1280,7 +1293,8 @@ The leaves it reads are the task's own: `prompt` and the shot's `subject`, `acti
 and `negative`, the `seconds` or `frames` the shot runs, the `fps` those frames are counted at, the
 `resolution` or `aspect_ratio` the picture is drawn at,
 the `seed` it is asked for with, the `reference` it must stay, the `duration_seconds` a scene plays,
-the `profile` the run is under and the four leaves the profile states for the backend: `steps`,
+`talking` when the subject speaks the line, the `profile` the run is under and the four leaves the
+profile states for the backend: `steps`,
 `size`, `refine` and `interpolation`. Every one of them arrives for every scene, so a card and a shot
 reach the same program through one contract.
 
