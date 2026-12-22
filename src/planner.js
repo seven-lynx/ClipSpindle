@@ -23,14 +23,17 @@
 //                             the two changes that would fix them. A storyboard written over a brief
 //                             nobody filled in would look like a plan.
 //   a script states itself    `plan <dir> --script <file.md>` reads a markdown file instead: `#` names
-//                             the film, `##` opens a scene, and `duration`, `visual` and `narration`
-//                             are the `- key: value` lines under it. It is written through the same
-//                             `draftStoryboard` the brief is, so a project planned either way is the
-//                             same project afterwards. A scene is where its heading is, a key outside
-//                             that set is refused rather than dropped, and a scene with nothing to say
-//                             and nothing to show is refused rather than drawn empty. No clock, hash
-//                             or model is in the path - so the same file read twice is the same
-//                             storyboard, which is what a run nobody is watching needs.
+//                             the film, `##` opens a scene, and `duration`, `visual`, `narration`,
+//                             `move`, `join` and `cue` are the `- key: value` lines under it. It is
+//                             written through the same `draftStoryboard` the brief is, so a project
+//                             planned either way is the same project afterwards. A scene is where its
+//                             heading is, a key outside that set is refused rather than dropped, and a
+//                             scene with nothing to say and nothing to show is refused rather than
+//                             drawn empty. `move` and `join` are held to the two closed lists the
+//                             renderer can draw, so a move or a join this build cannot make is refused
+//                             with its line number before a file is written. No clock, hash or model is
+//                             in the path - so the same file read twice is the same storyboard, which
+//                             is what a run nobody is watching needs.
 //   one project, one master  the storyboard records the file that planned it, under `source`, so a
 //                             plan can tell a re-read of its own master from a different one. Only
 //                             the second is refused in a sentence of its own, naming both files and
@@ -50,6 +53,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { SHOT_CAMERAS, TRANSITIONS } from './formats.js';
 import { BRIEF_FILE, DEFAULTS } from './init.js';
 import { STORYBOARD_FILE, plannedSource, readProject } from './project.js';
 import { draftStoryboard, sceneId, writeStoryboard } from './storyboard.js';
@@ -71,7 +75,7 @@ export const SCREEN_TEXT_LIMIT = 48;
  * rather than ignored, because a dropped `naration` is a film with a silent scene and nothing to
  * point at. `test/formats.test.js` holds the doc's table to this list.
  */
-export const SCRIPT_KEYS = Object.freeze(['duration', 'visual', 'narration']);
+export const SCRIPT_KEYS = Object.freeze(['duration', 'visual', 'narration', 'move', 'join', 'cue']);
 
 /**
  * The seconds a scene takes when its line states none: the shortest scene either shipped template
@@ -398,23 +402,31 @@ function fieldsOf(scene, label) {
  * A scene that states no `visual` is a `placeholder` - the documented deliberately-empty scene, which
  * draws its on-screen text and asks no backend for a picture - and a stated one is a
  * `generated_video` with the project's visual direction after it, exactly as a brief's beat becomes.
+ * A stated `move` is the shot's `visual.shot.camera`, a stated `join` is the scene's `transition_in`,
+ * and a stated `cue` is the scene's own cue, each kept exactly as the line wrote it.
  */
 function scriptScene({ heading, fields, index, seconds, direction }) {
   const narration = fields.get('narration')?.value ?? '';
   const visual = fields.get('visual')?.value ?? '';
+  const move = fields.get('move')?.value ?? '';
+  const join = fields.get('join')?.value ?? '';
+  const cue = fields.get('cue')?.value ?? '';
 
   const scene = { id: sceneId(index), duration_seconds: seconds, purpose: heading };
   if (narration !== '') {
     scene.narration = narration;
     scene.on_screen_text = screenTextOf(narration);
   }
+  if (join !== '') scene.transition_in = join;
+  if (cue !== '') scene.cue = cue;
   scene.visual =
     visual === ''
-      ? { type: 'placeholder', status: 'planned' }
+      ? { type: 'placeholder', status: 'planned', ...(move === '' ? {} : { shot: { camera: move } }) }
       : {
           type: 'generated_video',
           prompt: direction === null ? visual : `${visual} ${direction}`,
           status: 'planned',
+          ...(move === '' ? {} : { shot: { camera: move } }),
         };
 
   return scene;
@@ -429,10 +441,11 @@ function scriptScene({ heading, fields, index, seconds, direction }) {
  * writes them.
  *
  * Throws `PlanError` for a script this reader will not read: a key before the first heading, no
- * heading at all, a key outside `SCRIPT_KEYS`, a key a scene says twice, a scene that states neither
- * words nor a picture, a duration that is not a positive number of seconds or is longer than
- * `SCRIPT_MAX_SECONDS`. `TypeError` when it is handed something that is not the text of a script.
- * Nothing is read from disk and nothing is written: `planProject` decides where the storyboard lands.
+ * heading at all, a key outside `SCRIPT_KEYS`, a key a scene says twice, a move outside
+ * `SHOT_CAMERAS`, a join outside `TRANSITIONS`, a scene that states neither words nor a picture, a
+ * duration that is not a positive number of seconds or is longer than `SCRIPT_MAX_SECONDS`.
+ * `TypeError` when it is handed something that is not the text of a script. Nothing is read from disk
+ * and nothing is written: `planProject` decides where the storyboard lands.
  */
 export function planScript({ script, project = null, file = null } = {}) {
   if (typeof script !== 'string') throw new TypeError('planScript needs script: the text of a script');
@@ -467,6 +480,24 @@ export function planScript({ script, project = null, file = null } = {}) {
       throw new PlanError(
         `${label}: "## ${scene.heading}" (line ${fields.get(key).line}) states ` +
           `${JSON.stringify(key)} - a scene states ${SCRIPT_KEYS.join(', ')}`,
+      );
+    }
+
+    const move = fields.get('move');
+    if (move !== undefined && !SHOT_CAMERAS.includes(move.value)) {
+      throw new PlanError(
+        `${label}: "## ${scene.heading}" (line ${move.line}) states move ` +
+          `${JSON.stringify(move.value)} - a move this build can draw is one of ` +
+          `${SHOT_CAMERAS.join(', ')}`,
+      );
+    }
+
+    const join = fields.get('join');
+    if (join !== undefined && !TRANSITIONS.includes(join.value)) {
+      throw new PlanError(
+        `${label}: "## ${scene.heading}" (line ${join.line}) states join ` +
+          `${JSON.stringify(join.value)} - a join this build can draw is one of ` +
+          `${TRANSITIONS.join(', ')}`,
       );
     }
 

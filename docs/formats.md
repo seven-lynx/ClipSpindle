@@ -133,6 +133,9 @@ person wrapped in the editor is one narration rather than the first half of one.
 | `duration` | `duration_seconds`, a positive number of seconds, at most `300` - five minutes, which is a clip rather than a stream. A scene that states none takes `4` - the shortest scene either template writes - and `plan` names every scene it filled that way. |
 | `visual` | `visual.prompt` on a `generated_video` in `planned`, with the project's `style.visual_direction` after it: the sentence a backend is asked for. A scene that states none is a `placeholder`, which draws its on-screen text and asks for no picture. |
 | `narration` | `narration`, and the `on_screen_text` cut from it the way a brief's beats are. |
+| `move` | `visual.shot.camera`, a name from `SHOT_CAMERAS` under Camera moves. A move outside that closed list is refused with its line number before a file is written, because a driver phrases the moves it knows and a shot with a camera nobody asked for is a shot nobody wrote. |
+| `join` | `transition_in`, a name from `TRANSITIONS` under Transition types. A join outside that list is refused with its line number before a file is written, because the renderer has no way to draw it. |
+| `cue` | `cue`, the scene's sound cue as a project-relative file: the cue the cut places on the join that opens the scene. |
 
 ```markdown
 # Spring feature launch
@@ -149,7 +152,7 @@ person wrapped in the editor is one narration rather than the first half of one.
 ```
 
 `Try it today` states neither a duration nor a picture, so it takes the default length and becomes a
-scene the tool draws rather than asks a backend for. A key outside the three is refused rather than
+scene the tool draws rather than asks a backend for. A key outside the six is refused rather than
 dropped - a dropped `naration` is a film with a silent scene and nothing to point at - and the
 refusal names the scene, the line and the key, before a file is written.
 

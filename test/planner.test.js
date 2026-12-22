@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { VISUAL_TYPES } from '../src/formats.js';
+import { SHOT_CAMERAS, TRANSITIONS, VISUAL_TYPES } from '../src/formats.js';
 import { initProject } from '../src/init.js';
 import { PlanError, SCREEN_TEXT_LIMIT, SCRIPT_DEFAULT_SECONDS, SCRIPT_MAX_SECONDS, planProject } from '../src/planner.js';
 import { readProject, validateProject } from '../src/project.js';
@@ -433,6 +433,87 @@ test('a scene that states no duration takes the default, and the plan names the 
 
   assert.deepEqual(made.defaulted, ['scene-03'], 'the one scene the file left untimed');
   assert.equal(readProject(dir).storyboard.scenes[2].duration_seconds, SCRIPT_DEFAULT_SECONDS);
+});
+
+test('a script scene states a move, a join and a cue, and each reaches its own storyboard field', (t) => {
+  const dir = project(t);
+  const script = [
+    '# A film',
+    '',
+    '## The hook',
+    '',
+    '- duration: 4',
+    '- narration: A line with a move.',
+    '- visual: A bright room, a chair by the window.',
+    '- move: push_in',
+    '- join: dissolve',
+    '- cue: assets/audio/whoosh.wav',
+    '',
+  ].join('\n');
+
+  const made = planProject({ dir, script, scriptPath: 'film.md' });
+  const scene = readProject(dir).storyboard.scenes[0];
+
+  assert.equal(made.scenes[0].visual.shot.camera, 'push_in', 'the move reaches the shot camera unchanged');
+  assert.equal(made.scenes[0].transition_in, 'dissolve', 'the join reaches the scene unchanged');
+  assert.equal(made.scenes[0].cue, 'assets/audio/whoosh.wav', 'the cue reaches the scene unchanged');
+  assert.equal(scene.visual.shot.camera, 'push_in', 'and the file keeps the same move');
+  assert.equal(scene.transition_in, 'dissolve', 'and the same join');
+  assert.equal(scene.cue, 'assets/audio/whoosh.wav', 'and the same cue');
+  assert.deepEqual(validateProject(readProject(dir)), [], 'a scripted storyboard is still one a project can run');
+});
+
+test('a move outside the camera list is refused with its line number before a file is written', (t) => {
+  const dir = project(t);
+  const script = [
+    '# A film',
+    '',
+    '## The hook',
+    '',
+    '- narration: A line with a move.',
+    '- visual: A bright room, a chair by the window.',
+    '- move: slow_zoom',
+    '',
+  ].join('\n');
+
+  assert.throws(
+    () => planProject({ dir, script, scriptPath: 'film.md' }),
+    (error) => {
+      assert.ok(error instanceof PlanError, 'a refusal, so the command line answers 1 rather than crashing');
+      assert.match(error.message, /"## The hook"/, 'the scene it was written under');
+      assert.match(error.message, /line 7/, 'the line the move was written on');
+      assert.match(error.message, /"slow_zoom"/, 'the value it read');
+      assert.ok(error.message.includes(SHOT_CAMERAS.join(', ')), 'and the moves this build can draw');
+      return true;
+    },
+  );
+  assert.equal(existsSync(join(dir, 'storyboard.yaml')), false, 'a refused plan writes nothing');
+});
+
+test('a join outside the transition list is refused with its line number before a file is written', (t) => {
+  const dir = project(t);
+  const script = [
+    '# A film',
+    '',
+    '## The hook',
+    '',
+    '- narration: A line with a join.',
+    '- visual: A bright room, a chair by the window.',
+    '- join: spiral',
+    '',
+  ].join('\n');
+
+  assert.throws(
+    () => planProject({ dir, script, scriptPath: 'film.md' }),
+    (error) => {
+      assert.ok(error instanceof PlanError, 'a refusal, so the command line answers 1 rather than crashing');
+      assert.match(error.message, /line 7/, 'the line the join was written on');
+      assert.match(error.message, /"spiral"/, 'the value it read');
+      assert.ok(error.message.includes(TRANSITIONS.join(', ')), 'and the joins this build can draw');
+      return true;
+    },
+  );
+  assert.equal(existsSync(join(dir, 'storyboard.yaml')), false, 'a refused plan writes nothing');
 });
 
 test('a script this reader cannot take is refused, naming the scene, the line and the key', (t) => {
