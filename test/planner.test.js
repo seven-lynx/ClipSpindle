@@ -593,6 +593,28 @@ test('the same script read twice writes the same scenes, and nothing but the rev
   assert.equal(now.split('\n').length, wasLines.length, 'no line was added or lost');
 });
 
+test('a replan stamps one more revision, so an edit read before it is refused', (t) => {
+  // `docs/formats.md` promises the tool stamps one more revision each time it rewrites a storyboard.
+  // The number is the whole of the stale-edit refusal, so a replan that left it where it found it
+  // would take an edit made on a page left open as though the caller had read the file it replaces.
+  const dir = project(t);
+  const path = scriptFile(t);
+
+  const first = planProject({ dir, script: SCRIPT, scriptPath: path });
+  const was = read(first.path);
+  const second = planProject({ dir, overwrite: true, script: SCRIPT, scriptPath: path });
+  const now = read(second.path);
+
+  assert.match(was, /^revision: 1$/m, 'the first writing states one');
+  assert.match(now, /^revision: 2$/m, 'the writing it replaces stamps two');
+
+  assert.throws(
+    () => updateScene(dir, 'scene-01', { narration: 'words from a page left open' }, { revision: 1 }),
+    StoryboardError,
+    'and the number that moved is the one that refuses the stale edit',
+  );
+});
+
 /** Run the command line the way a script would: a separate process, and no shell in between. */
 function clipspindle(args) {
   return spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8' });
