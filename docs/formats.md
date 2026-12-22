@@ -749,9 +749,11 @@ step above is two lines. An absent value is therefore absent rather than `null`:
 
 Two runs of the same project under different profiles compare leaf by leaf: `steps`, `size`,
 `refine`, `takes` and `seconds` differ between `quality` and `low-memory`, while `backend`,
-`frames` and the first take's seed agree. `job` prints each step's line - takes made and kept,
-seconds, size, steps, refine and frames - rather than the block, so a night's cost reads without
-opening the YAML.
+`frames` and the first take's seed agree. `job` prints each scene as takes made, the take kept and
+the takes refused, with its seconds, the steps, size, refine and frames - rather than the block -
+and closes with the total seconds spent and the one command to run next: `generate` until the
+record is complete, then `assemble`. `job --json` carries the same numbers as `report` beside the
+record and log, so a night's cost reads without opening the YAML.
 
 A job is named with a bare word, because the name is a file name: `generate` for a run of the whole
 project, and `take-2` for a second attempt that should not overwrite the first. A `done` step whose

@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · The run takes every shot — a `quality` job now resumes a scene partway
+- **pending** · 2026-12-21 · The morning report — `job` prints each scene as takes made, the kept
+  take and the refused takes with its seconds, and closes with the total seconds spent and the
+  one command to run next (`generate` until the record is complete, then `assemble`). `job --json`
+  carries the same numbers as `report` beside the record and log, the same object `GET /api/job`
+  answers with (`jobReport` in `src/jobs.js`). Proved by `test/cli.test.js`.
+
+- **b4c397e** · 2026-12-21 · The run takes every shot — a `quality` job now resumes a scene partway
   through its takes: a take that landed stays on the step's `takes` list, the step stays `pending`
   until the last shooting lands, and `generateProject` takes the finished takes back as `resume` so
   the model is not asked to roll them again. A scene a killed run left `queued` or `generating` is

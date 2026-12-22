@@ -270,6 +270,35 @@ export function describeStep(step) {
 }
 
 /**
+ * The morning screen's numbers, read from the record rather than a second history.
+ *
+ * Per scene: how many takes were made, the take kept (take one until a person names another), how
+ * many takes were refused, and the seconds the step spent. Totals fold the same numbers, and
+ * `next` names the one command that moves the project on: a run that is not complete is resumed
+ * with `generate`, and a finished one is assembled.
+ */
+export function jobReport({ record = null, job = DEFAULT_JOB } = {}) {
+  const steps = Array.isArray(record?.steps) ? record.steps : [];
+  const scenes = steps.map((step) => {
+    const listed = Array.isArray(step.takes) ? step.takes.length : 0;
+    const made = listed > 0 ? listed : typeof step.path === 'string' && step.path !== '' ? 1 : 0;
+    const kept = made === 0 ? 0 : Number.isInteger(step.kept) && step.kept >= 1 ? step.kept : 1;
+    const refused = made === 0 ? 0 : made - 1;
+    const seconds = typeof step.seconds === 'number' && Number.isFinite(step.seconds) ? step.seconds : 0;
+    return { id: step.id, state: step.state, made, kept, refused, seconds };
+  });
+  const totals = {
+    made: scenes.reduce((sum, scene) => sum + scene.made, 0),
+    kept: scenes.filter((scene) => scene.made > 0).length,
+    refused: scenes.reduce((sum, scene) => sum + scene.refused, 0),
+    seconds: Math.round(scenes.reduce((sum, scene) => sum + scene.seconds, 0) * 10) / 10,
+  };
+  const flag = job === DEFAULT_JOB ? '' : ` --job ${job}`;
+  const next = record !== null && record.state === 'complete' ? 'clipspindle assemble' : `clipspindle generate${flag}`;
+  return { scenes, totals, next };
+}
+
+/**
  * Write the record whole.
  *
  * Whole rather than in place: a job record is a few lines, and a reader that met half of one would
