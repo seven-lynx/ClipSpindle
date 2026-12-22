@@ -799,6 +799,22 @@ test('a caption is wrapped to the budget the kit\'s own type allows', (t) => {
   assert.equal(plan.captions.cues.length, typed.captions.cues.length, 'the same cues, wrapped differently');
 });
 
+// A scene's sentences are separate cues in the plan, so the graph draws each one for its own window
+// rather than letting the first sentence stand for the whole scene.
+test('a scene of several sentences draws each cue for its own window', (t) => {
+  const dir = withAudio(t);
+  updateScene(dir, 'scene-01', { narration: 'Alpha beta. Gamma delta zeta!' });
+
+  const plan = planRender({ dir });
+  const cues = plan.captions.cues.filter((cue) => cue.scene === 'scene-01');
+  const script = filterText(plan);
+
+  assert.equal(cues.length, 2, 'two sentences, two cues');
+  assert.equal((script.match(/enable=between/g) ?? []).length, 2, 'each cue is enabled for its own window');
+  assert.ok(script.includes('drawtext=text=Alpha beta.'), 'the first sentence is drawn');
+  assert.ok(script.includes('drawtext=text=Gamma delta zeta!'), 'and so is the second');
+});
+
 test('the graph fits every scene, joins them, and mixes the audio under both', (t) => {
   const plan = planRender({ dir: faded(withAudio(t)) });
   const script = filterText(plan);

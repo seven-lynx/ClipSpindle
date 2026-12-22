@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A second program worked out — `docs/formats.md` works two voice
+- **pending** · 2026-12-21 · A caption is a sentence — a scene's `narration` is split into
+  sentences and each sentence is its own cue, in order, with the scene's seconds shared between them
+  in proportion to the characters each says and the last sentence ending on the scene's last frame.
+  `src/render.js` draws each cue only for its own window; a sentence too long for its band is still
+  reported `overlay-overflow` rather than cropped. `docs/formats.md` states the rule. Proved by
+  `test/overlays.test.js` and `test/render.test.js`.
+
+- **f881b3f** · 2026-12-21 · A second program worked out — `docs/formats.md` works two voice
   programs beside each other: `espeak-ng`, a system voice, and `piper_tts`, an offline engine with
   a voice on disk, each with its install line, disk size, per-scene time, licence and the
   placeholders it fills. `test/formats.test.js` holds the voice section to `VOICE_PLACEHOLDERS` and

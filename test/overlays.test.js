@@ -409,13 +409,16 @@ test('a film whose words are written that way is planned rather than refused', (
   const report = planOverlays({ dir });
 
   assert.deepEqual(codes(report), [], 'a caption the wrap can break is not a fault to report');
-  const cue = report.captions.cues[0];
-  assert.equal(cue.placed, true, 'the caption has a rectangle to be drawn in');
-  assert.ok(
-    cue.lines.every((line) => overlayTextWidth(line) <= report.frame.chars_per_line),
-    'and every line fits the frame it was measured against',
-  );
-  assert.equal(cue.lines.join(''), wording, 'with the whole sentence still there');
+  const cues = report.captions.cues.filter((cue) => cue.scene === 'scene-01');
+  assert.equal(cues.map((cue) => cue.text).join(''), wording, 'each sentence is its own cue, in order');
+  for (const cue of cues) {
+    assert.equal(cue.placed, true, 'the caption has a rectangle to be drawn in');
+    assert.ok(
+      cue.lines.every((line) => overlayTextWidth(line) <= report.frame.chars_per_line),
+      'and every line fits the frame it was measured against',
+    );
+    assert.equal(cue.lines.join(''), cue.text, 'with the whole sentence still there');
+  }
   assert.equal(report.titles[0].placed, true, 'and so does the card, by the same rule');
 });
 
@@ -495,6 +498,66 @@ test('a caption is placed for every scene that says something, where the cut pla
   assert.deepEqual(first.rect, { x: 43, y: 972, width: 634, height: 180 }, 'three lines stacked on the band');
 
   assert.deepEqual(report.findings, [], 'nothing about this project stops a layer being drawn');
+});
+
+// A sentence is the unit a person reads: a scene of three sentences is three cues in order, each
+// ending where its own sentence ends, and the last on the frame the scene ends on.
+test('a caption is one cue per sentence, in order, each ending where its sentence ends', (t) => {
+  const dir = cut(t);
+  const narration = 'Alpha beta. Gamma delta epsilon zeta! Eta.';
+  updateScene(dir, 'scene-01', { narration });
+  edit(dir, 'captions:\n  enabled: true\n');
+
+  const report = planOverlays({ dir });
+  const cues = report.captions.cues.filter((cue) => cue.scene === 'scene-01');
+
+  assert.deepEqual(
+    cues.map((cue) => cue.text),
+    ['Alpha beta.', 'Gamma delta epsilon zeta!', 'Eta.'],
+    'the sentences in the order they are said',
+  );
+  assert.deepEqual(cues.map((cue) => cue.start_seconds), [0, 1.375, 4.5], 'each begins where the one before ended');
+  assert.deepEqual(cues.map((cue) => cue.end_seconds), [1.375, 4.5, 5], 'and ends where its own share ends');
+  assert.equal(cues.at(-1).end_seconds, 5, 'the last sentence ends on the frame the scene ends on');
+  assert.ok(cues.every((cue) => cue.placed), 'every sentence fits the band');
+  assert.equal(report.captions.cues.length, 5, 'the two single-sentence scenes still draw one cue each');
+  assert.deepEqual(codes(report), []);
+});
+
+test('a scene of one sentence produces one cue', (t) => {
+  const dir = cut(t);
+  edit(dir, 'captions:\n  enabled: true\n');
+
+  const report = planOverlays({ dir });
+  const cues = report.captions.cues.filter((cue) => cue.scene === 'scene-01');
+
+  assert.deepEqual(cues.map((cue) => cue.text), [BEATS[0]]);
+  assert.equal(cues[0].start_seconds, 0);
+  assert.equal(cues[0].end_seconds, 5);
+});
+
+test('a sentence too long for the band is reported rather than cropped', (t) => {
+  const dir = cut(t);
+  const long =
+    'Find the details you need, right when you need them, wherever you are working: on the train, ' +
+    'at a desk, or somewhere in between.';
+  updateScene(dir, 'scene-01', { narration: `${long} Short one. Last.` });
+  edit(dir, 'captions:\n  enabled: true\n');
+
+  const report = planOverlays({ dir });
+  const cues = report.captions.cues.filter((cue) => cue.scene === 'scene-01');
+
+  assert.equal(cues.length, 3, 'all three sentences are still cued');
+  assert.equal(cues[0].text, long, 'the long sentence keeps every word');
+  assert.equal(cues[0].placed, false, 'and has no rectangle to draw in');
+  assert.equal(cues[0].rect, null);
+  assert.ok(cues[1].placed && cues[2].placed, 'the short sentences beside it are placed');
+
+  assert.deepEqual(codes(report), ['overlay-overflow']);
+  assert.equal(report.findings[0].scene, 'scene-01');
+  assert.equal(report.findings[0].field, 'narration');
+  assert.equal(report.findings[0].reason, 'too-many-lines');
+  assert.match(report.findings[0].message, /reported rather than cropped/);
 });
 
 test('captions are burnt in only when the edit data says so', (t) => {

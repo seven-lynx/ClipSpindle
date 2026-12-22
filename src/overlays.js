@@ -659,6 +659,56 @@ export function wrapOverlayText(text, chars_per_line) {
   return lines;
 }
 
+/**
+ * The sentences a narration is made of, in the order it says them.
+ *
+ * A sentence ends at the punctuation prose ends one with - a full stop, an exclamation or a question
+ * mark-and at the three full-width marks a script written without spaces ends one with. The marks
+ * stay with the sentence they close, so a caption carries the words as written; whitespace around a
+ * sentence is not one, so an empty narration has no sentences and a scene with nothing to say still
+ * gets no cue.
+ */
+export function sentencesOf(text) {
+  if (typeof text !== 'string') return [];
+  return text
+    .split(/(?<=[.!?])\s+|(?<=[。！？])\s*/)
+    .map((sentence) => sentence.trim())
+    .filter((sentence) => sentence !== '');
+}
+
+/** A time a cue states, rounded to milliseconds the way `shownSeconds` states one. */
+const roundedSeconds = (value) => Math.round(value * 1000) / 1000;
+
+/**
+ * One scene's sentences as the windows they are up for: in order, contiguous, and covering the whole
+ * scene from its start to its end.
+ *
+ * The scene's seconds are shared between its sentences in proportion to the characters each says, so
+ * a long sentence stays up longer than a short one and the last one ends on the frame the scene ends
+ * on rather than on an average. The cue is the sentence, not the scene: one block of type held for
+ * seven seconds reads as a wall rather than as speech.
+ */
+function sentenceWindows({ sentences, start_seconds, end_seconds }) {
+  if (sentences.length === 0) return [];
+
+  const weights = sentences.map((sentence) => Math.max(1, [...sentence].length));
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  const span = Math.max(0, end_seconds - start_seconds);
+  let said = 0;
+  let at = start_seconds;
+
+  return sentences.map((sentence, index) => {
+    said += weights[index];
+    const next =
+      index === sentences.length - 1
+        ? end_seconds
+        : roundedSeconds(start_seconds + (span * said) / total);
+    const window = { text: sentence, start_seconds: at, end_seconds: Math.max(at, next) };
+    at = window.end_seconds;
+    return window;
+  });
+}
+
 /** The finding `validateProject` made about one media path, or `null` when it made none. */
 function mediaFinding(findings, { file, scene, path }) {
   return (
@@ -905,7 +955,7 @@ function summarise({ audio, captions, titles, findings }) {
  *
  * Returns `{ dir, frame, audio, captions, titles, brand, findings, ok, summary }`: the frame the
  * numbers were computed against, the narration and music rows, the caption block with one cue per
- * scene that says something, one card per scene drawn from its own text, the brand kit, and every
+ * sentence a scene says, one card per scene drawn from its own text, the brand kit, and every
  * fault that keeps a layer from being placed. Nothing is written - the report is what a renderer
  * draws from and what a person reads.
  *
@@ -997,9 +1047,22 @@ export function planOverlays({ dir, font = null, theme = null } = {}) {
     }
 
     if (captions.enabled) {
-      const cue = textLayer({ id, field: 'narration', text: scene?.narration, timing, frame: captionPlacement });
-      if (cue.layer !== null) cues.push(cue.layer);
-      if (cue.finding !== null) findings.push(cue.finding);
+      const sentences = sentencesOf(scene?.narration);
+      for (const window of sentenceWindows({
+        sentences,
+        start_seconds: timing.start_seconds,
+        end_seconds: timing.end_seconds,
+      })) {
+        const cue = textLayer({
+          id,
+          field: 'narration',
+          text: window.text,
+          timing: { ...timing, start_seconds: window.start_seconds, end_seconds: window.end_seconds },
+          frame: captionPlacement,
+        });
+        if (cue.layer !== null) cues.push(cue.layer);
+        if (cue.finding !== null) findings.push(cue.finding);
+      }
     }
   }
 

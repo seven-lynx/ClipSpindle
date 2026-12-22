@@ -977,11 +977,15 @@ the picture into another one. Each of the six is also a delivery, under one `--f
 
 ## Captions
 
-A caption is a scene's `narration`, drawn in the picture for exactly the seconds that scene is in the
-film and wrapped to the frame the plan measured. `captions.enabled` is what turns it on and absence is
-not a yes: a cut that says nothing draws no caption at all, and a scene that says nothing has none.
-Where the lines sit and what they are drawn in is the kit's `captions` theme, stated under `## Brands`;
-what they say is the scene's own words, unchanged.
+A caption is a scene's `narration`, drawn one sentence at a time: a sentence is the unit a person
+reads, so a scene of three sentences produces three cues in order and a scene of one sentence
+produces one cue. Each cue is up for its own sentence, from where the sentence before ended to where
+it ends, and the last ends on the frame the scene ends on. The scene's seconds are shared between its
+sentences in proportion to the characters each says, and a sentence ends at `.`, `!`, `?`, `。`, `！`
+or `？`. Every cue is wrapped to the frame the plan measured. `captions.enabled` is what turns it on
+and absence is not a yes: a cut that says nothing draws no caption at all, and a scene that says
+nothing has none. Where the lines sit and what they are drawn in is the kit's `captions` theme,
+stated under `## Brands`; what they say is the scene's own words, unchanged.
 
 The type follows the shape. A line is `CAPTION_LINE_HEIGHT` of the picture's height - `0.055`, the size
 a person reads it at - until that leaves the line fewer characters than `CAPTION_MIN_CHARS` - `20`, the
