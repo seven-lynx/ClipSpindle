@@ -404,7 +404,11 @@ function readLoudness({ file, meter, relative }) {
  * could not be measured - never a refusal, because a build without `ebur128` is not a broken film.
  */
 async function measureLoudness({ rendered, renderer }) {
-  if (rendered.audio?.narration == null && rendered.audio?.music == null) {
+  const hasTrack =
+    rendered.audio?.narration != null ||
+    rendered.audio?.music != null ||
+    (Array.isArray(rendered.sfx) && rendered.sfx.length > 0);
+  if (!hasTrack) {
     return { lufs: null, reason: 'the film carries no audio track' };
   }
 
@@ -655,7 +659,7 @@ function assertDelivered({ rendered, measured }) {
  * The caption file is a line only when one was written, because an export with captions off and an
  * export whose captions were empty are two different runs.
  */
-function recordOf({ rendered, format, aspect_ratio, renderer, software, captions }) {
+function recordOf({ rendered, format, aspect_ratio, renderer, software, captions, loudness = null }) {
   return {
     schema_version: SCHEMA_VERSION,
     format,
@@ -666,6 +670,7 @@ function recordOf({ rendered, format, aspect_ratio, renderer, software, captions
     software,
     path: rendered.relative,
     duration_seconds: rendered.duration_seconds,
+    loudness_lufs: Number.isFinite(loudness) ? loudness : null,
     ...(captions === null ? {} : { captions }),
     scenes: rendered.scenes.map((scene) => ({ id: scene.id, duration_seconds: scene.duration_seconds })),
   };
@@ -795,6 +800,7 @@ export async function exportProject({
     path: `${EXPORTS_DIRECTORY}/${name}.mp4`,
     renderer,
     quality: DELIVERY_QUALITY,
+    leveled: true,
   });
 
   // The film is measured before its record is written, and a film that does not match refuses the
@@ -816,6 +822,7 @@ export async function exportProject({
     renderer,
     software: software ?? softwareVersion(),
     captions,
+    loudness: loudness?.lufs ?? null,
   });
   const recordPath = join(rendered.dir, EXPORTS_DIRECTORY, `${name}.yaml`);
 

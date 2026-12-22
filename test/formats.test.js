@@ -67,7 +67,9 @@ import {
   PREVIEW_FILE,
   PREVIEW_LONG_EDGE,
   PREVIEW_QUALITY,
+  TRUE_PEAK_CEILING_DB,
 } from '../src/render.js';
+import { LOUDNESS_TARGET_LUFS } from '../src/quality.js';
 import { JOB_ID, JOB_STATES, STEP_STATES } from '../src/jobs.js';
 import { ASPECT_RATIOS } from '../src/project.js';
 import { EDITABLE_SCENE_FIELDS, updateScene } from '../src/storyboard.js';
@@ -617,6 +619,18 @@ test('the doc states the preview path and the program a render calls', () => {
     /^\|\s*`schema_version`\s*\|/m,
     'the delivery record is stated once, under `## Exports`',
   );
+});
+
+test('the doc states the loudness target and ceiling a delivery levels to', () => {
+  const text = section('Preview and render').replace(/\s+/g, ' ');
+
+  assert.ok(text.includes('loudnorm'), 'the section names the filter that levels a delivery');
+  assert.ok(text.includes(`\`${LOUDNESS_TARGET_LUFS}\` LUFS`), 'the section names the target constant');
+  assert.ok(
+    text.includes(`\`${TRUE_PEAK_CEILING_DB}\` dBTP`),
+    'and the true-peak ceiling it is held to',
+  );
+  assert.match(text, /preview is not levelled/i, 'and says a preview is never levelled');
 });
 
 // A header that calls the doc silent about what the doc now states - or names a paid debt as the

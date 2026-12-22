@@ -38,15 +38,20 @@ import { planProject } from '../src/planner.js';
 import { PROJECT_FILE, ROUGH_CUT_FILE, STORYBOARD_FILE, readProject } from '../src/project.js';
 import {
   DEFAULT_RENDERER,
+  DEFAULT_MUSIC_GAIN_DB,
   DEFAULT_RENDER_LIMIT_MS,
   DELIVERY_QUALITY,
   DRAWN_TEXT,
+  DUCK_RELEASE_MS,
+  DUCK_RATIO,
+  DUCK_THRESHOLD,
   END_CARD_SCENE,
   FADE_SECONDS,
   IMAGE_EXTENSIONS,
   PREVIEW_FILE,
   PREVIEW_LONG_EDGE,
   RenderError,
+  TRUE_PEAK_CEILING_DB,
   XFADE_TRANSITIONS,
   gradeFilters,
   filterText,
@@ -57,6 +62,7 @@ import {
   scaleFrame,
 } from '../src/render.js';
 import { updateScene, writeStoryboard } from '../src/storyboard.js';
+import { LOUDNESS_TARGET_LUFS } from '../src/quality.js';
 import { timelineOf, writeTimeline } from '../src/timeline.js';
 import { parse, toValue } from '../src/yaml.js';
 
@@ -809,9 +815,140 @@ test('the graph fits every scene, joins them, and mixes the audio under both', (
   assert.ok(script.includes('fade=t=in:st=0:d=0.5[s0]'), 'the film fades up from black behind the caption');
   assert.ok(script.includes('[s0][s1]xfade=transition=fade:duration=0.5:offset=4.5[x1]'), script);
   assert.ok(script.includes('[x1][s2]concat=n=2:v=1:a=0[v]'), script);
-  assert.ok(script.includes('[3:a]aresample=48000[a0]'), script);
-  assert.ok(script.includes('[4:a]aresample=48000,volume=-18dB[a1]'), script);
-  assert.ok(script.includes('[a0][a1]amix=inputs=2:duration=longest[a]'), script);
+  assert.ok(script.includes('[3:a]aresample=48000,asplit=2[voice][key]'), script);
+  assert.ok(script.includes('[4:a]aresample=48000,volume=-18dB[bed]'), script);
+  assert.ok(
+    script.includes(
+      `[bed][key]sidechaincompress=threshold=${DUCK_THRESHOLD}:ratio=${DUCK_RATIO}:release=${DUCK_RELEASE_MS}[ducked]`,
+    ),
+    script,
+  );
+  assert.ok(script.includes('[voice][ducked]amix=inputs=2:duration=longest[a]'), script);
+});
+
+test('a bed ducks under the narration, and a stated gain wins over the default', (t) => {
+  const stated = withAudio(t);
+  const statedScript = filterText(planRender({ dir: stated }));
+  assert.ok(statedScript.includes('[4:a]aresample=48000,volume=-18dB[bed]'), statedScript);
+  assert.ok(statedScript.includes('[voice][ducked]amix'), 'the stated gain still rides the ducked bed');
+
+  const bare = cut(t);
+  const narration = audioFile(bare, 'narration.wav');
+  const music = audioFile(bare, 'bed-music.wav');
+  append(bare, `audio:\n  narration: "${narration}"\n  music: "${music}"\n`);
+  const bareScript = filterText(planRender({ dir: bare }));
+  assert.ok(bareScript.includes(`[4:a]aresample=48000,volume=${DEFAULT_MUSIC_GAIN_DB}dB[bed]`), bareScript);
+  assert.ok(bareScript.includes('[bed][key]sidechaincompress='), bareScript);
+});
+
+test('a cut with no music keeps the narration chain it always had', (t) => {
+  const dir = cut(t);
+  const narration = audioFile(dir, 'narration.wav');
+  append(dir, `audio:\n  narration: "${narration}"\n`);
+
+  const script = filterText(planRender({ dir }));
+
+  assert.ok(script.includes('[3:a]aresample=48000[a]'), script);
+  assert.equal(script.includes('sidechaincompress'), false, 'no bed means nothing to duck');
+  assert.equal(script.includes('volume='), false, 'and no gain the cut did not ask for');
+});
+
+test('a cue at a join and a cue at a second are placed on their frames', (t) => {
+  const dir = withAudio(t);
+  const whoosh = audioFile(dir, 'whoosh.wav');
+  const click = audioFile(dir, 'click.wav');
+  append(
+    dir,
+    `sfx:\n  - join: "scene-02"\n    file: "${whoosh}"\n    gain_db: -6\n` +
+      `  - time_seconds: 2.5\n    file: "${click}"\n    gain_db: -3\n`,
+  );
+
+  const plan = planRender({ dir });
+  const script = filterText(plan);
+  const { args } = renderArgv({ plan });
+
+  assert.deepEqual(
+    plan.sfx.map((cue) => [cue.file, cue.frame, cue.time_seconds, cue.gain_db]),
+    [
+      [whoosh, 120, 5, -6],
+      [click, 60, 2.5, -3],
+    ],
+  );
+  assert.ok(script.includes(`[5:a]aresample=48000,volume=-6dB,adelay=5000:all=1[s0]`), script);
+  assert.ok(script.includes(`[6:a]aresample=48000,volume=-3dB,adelay=2500:all=1[s1]`), script);
+  assert.ok(script.includes('[mix][s0][s1]amix=inputs=3:duration=longest:normalize=0[a]'), script);
+  assert.ok(args.includes(join(dir, whoosh)) && args.includes(join(dir, click)), 'both cues are inputs');
+  assert.equal(args.includes('-an'), false, 'a cue is audio the film carries');
+});
+
+test('a cue at a fade join lands where the transition opens', (t) => {
+  const dir = faded(withAudio(t));
+  const whoosh = audioFile(dir, 'whoosh.wav');
+  append(dir, `sfx:\n  - join: "scene-02"\n    file: "${whoosh}"\n    gain_db: -6\n`);
+
+  const plan = planRender({ dir });
+  const script = filterText(plan);
+
+  assert.equal(plan.sfx[0].frame, 108, 'the half-second overlap starts 12 frames before the cut');
+  assert.ok(script.includes(`adelay=4500:all=1`), script);
+});
+
+test('a cue naming a file that is not there is one asset-missing finding naming the cue', (t) => {
+  const dir = withAudio(t);
+  append(dir, 'sfx:\n  - time_seconds: 1\n    file: "assets/audio/missing.wav"\n    gain_db: -3\n');
+
+  const plan = planRender({ dir });
+
+  assert.equal(plan.ok, false);
+  assert.deepEqual(codes(plan), ['asset-missing']);
+  assert.match(plan.findings[0].message, /sfx\[0\]/);
+  assert.match(plan.findings[0].message, /assets\/audio\/missing\.wav/);
+  assert.deepEqual(plan.sfx, [], 'a cue with no file is not placed in the mix');
+});
+
+test('a cut with no cues renders the mix it did before cues existed', (t) => {
+  const dir = withAudio(t);
+  const script = filterText(planRender({ dir }));
+
+  assert.ok(script.includes('[voice][ducked]amix=inputs=2:duration=longest[a]'), script);
+  assert.equal(script.includes('adelay'), false, 'no cue, no delay');
+  assert.equal(script.includes('normalize=0'), false, 'and the mix the film always had');
+});
+
+
+test('the ducking settings a graph carries are the ones the doc states', (t) => {
+  const doc = readFileSync(new URL('../docs/formats.md', import.meta.url), 'utf8');
+
+  assert.match(doc, new RegExp(`threshold is \`${DUCK_THRESHOLD}\``));
+  assert.match(doc, new RegExp(`ratio is \`${DUCK_RATIO}\``));
+  assert.match(doc, new RegExp(`release is \`${DUCK_RELEASE_MS}\` ms`));
+  assert.match(doc, new RegExp(`\`${DEFAULT_MUSIC_GAIN_DB}\` dB`));
+});
+
+test('a delivery is levelled to the loudness target, and a preview is not', (t) => {
+  const dir = withAudio(t);
+
+  const preview = planRender({ dir });
+  const previewScript = filterText(preview);
+  assert.equal(preview.leveled, false);
+  assert.equal(previewScript.includes('loudnorm'), false, 'a preview is the cut as it was drawn');
+
+  const delivery = planRender({ dir, leveled: true });
+  const deliveryScript = filterText(delivery);
+  assert.equal(delivery.leveled, true);
+  assert.ok(
+    deliveryScript.includes(
+      `[pre]loudnorm=I=${LOUDNESS_TARGET_LUFS}:TP=${TRUE_PEAK_CEILING_DB},aresample=48000[a]`,
+    ),
+    deliveryScript,
+  );
+  assert.ok(
+    deliveryScript.includes('[voice][ducked]amix=inputs=2:duration=longest[pre]'),
+    'the level sits after the ducked mix, not before it',
+  );
+
+  const silent = planRender({ dir: cut(t), leveled: true });
+  assert.equal(filterText(silent).includes('loudnorm'), false, 'a film with no mix has nothing to level');
 });
 
 test('a scene with an in-point starts mid-clip and the graph says so', (t) => {
@@ -1190,6 +1327,33 @@ test('a preview is written beside the cut, and records nothing', async (t) => {
   assert.equal(rendered.frame.resolution, '270x480', 'the film at a size a screen holds');
   assert.equal(rendered.duration_seconds, 16);
   assert.equal(existsSync(join(dir, EXPORTS_DIRECTORY)), false, 'a preview is not a delivery');
+
+  const argv = JSON.parse(readFileSync(join(dir, PREVIEW_FILE), 'utf8'));
+  const script = argv[argv.indexOf('-filter_complex') + 1];
+  assert.equal(script.includes('loudnorm'), false, 'and it is not levelled like one');
+});
+
+/** A renderer that behaves as a meter when handed `ebur128`, and as the film's writer otherwise. */
+const METERED = `import { writeFileSync } from 'node:fs';
+if (process.argv.includes('ebur128')) {
+  process.stderr.write('Summary:\\n  Integrated loudness:\\n    I:         -14.2 LUFS\\n');
+} else {
+  writeFileSync(process.argv.at(-1), JSON.stringify(process.argv.slice(2)));
+}
+`;
+
+test('an export levels the mix and records the loudness it measured', async (t) => {
+  const dir = withAudio(t);
+  const exported = await exportProject({ dir, renderer: program(dir, METERED) });
+  const argv = JSON.parse(readFileSync(join(dir, 'exports/vertical.mp4'), 'utf8'));
+  const script = argv[argv.indexOf('-filter_complex') + 1];
+
+  assert.ok(
+    script.includes(`loudnorm=I=${LOUDNESS_TARGET_LUFS}:TP=${TRUE_PEAK_CEILING_DB}`),
+    'a delivery passes its mix through the measured level',
+  );
+  assert.equal(exported.record.loudness_lufs, -14.2, 'what the meter measured');
+  assert.equal(recordOf(dir, 'vertical').loudness_lufs, -14.2, 'and the record file keeps it');
 });
 
 test('an export writes the delivery and the record of what it made', async (t) => {
