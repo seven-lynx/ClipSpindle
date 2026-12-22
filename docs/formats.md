@@ -977,11 +977,15 @@ the picture into another one. Each of the six is also a delivery, under one `--f
 
 ## Captions
 
-A caption is a scene's `narration`, drawn in the picture for exactly the seconds that scene is in the
-film and wrapped to the frame the plan measured. `captions.enabled` is what turns it on and absence is
-not a yes: a cut that says nothing draws no caption at all, and a scene that says nothing has none.
-Where the lines sit and what they are drawn in is the kit's `captions` theme, stated under `## Brands`;
-what they say is the scene's own words, unchanged.
+A caption is a scene's `narration`, drawn one sentence at a time: a sentence is the unit a person
+reads, so a scene of three sentences produces three cues in order and a scene of one sentence
+produces one cue. Each cue is up for its own sentence, from where the sentence before ended to where
+it ends, and the last ends on the frame the scene ends on. The scene's seconds are shared between its
+sentences in proportion to the characters each says, and a sentence ends at `.`, `!`, `?`, `。`, `！`
+or `？`. Every cue is wrapped to the frame the plan measured. `captions.enabled` is what turns it on
+and absence is not a yes: a cut that says nothing draws no caption at all, and a scene that says
+nothing has none. Where the lines sit and what they are drawn in is the kit's `captions` theme,
+stated under `## Brands`; what they say is the scene's own words, unchanged.
 
 The type follows the shape. A line is `CAPTION_LINE_HEIGHT` of the picture's height - `0.055`, the size
 a person reads it at - until that leaves the line fewer characters than `CAPTION_MIN_CHARS` - `20`, the
@@ -1084,25 +1088,57 @@ something has to say them: `generation.voice` names the program that does, state
 that draws is - a command, the words it is handed, and the numbers that bound a run - and the block is
 read before any scene is spoken.
 
+Two programs are worked here because the choice is one line in `project.yaml` and the tree names no
+engine of its own. Both fill the two placeholders: `{text}` is the scene's words and `{output}` the
+file the program writes. The engine replaces them itself, once each, for each scene: no shell is
+started and no word is re-split, so a caption holding a quote or a semicolon reaches the program as
+one argument.
+
+A system voice, for a machine that already has one:
+
 ```text
 generation:
   voice:
     runtime:
-      command: "espeak"      # a name on PATH, or a path
+      command: "espeak-ng"
       args:
         - "-w"
         - "{output}"
         - "{text}"
-    timeout_ms: 120000       # one call, in milliseconds
-    retries: 1               # further attempts a non-zero exit gets
+    timeout_ms: 120000
+    retries: 1
 ```
 
-`{text}` is the scene's words and `{output}` the file the program writes, and the engine replaces the
-two itself, once each, for each scene: no shell is started and no word is re-split, so a caption
-holding a quote or a semicolon reaches the program as one argument. A command that names neither is
-refused when the block is read - a finding under `generation-voice-invalid`, naming
-`generation.voice.runtime.command` - because a program that cannot be told what to say would
-otherwise be started once per scene to write nothing.
+An offline engine, which runs as one binary with a voice on disk:
+
+```text
+generation:
+  voice:
+    runtime:
+      command: "python3"
+      args:
+        - "-m"
+        - "piper_tts"
+        - "-m"
+        - "en_US-ljspeech-medium"
+        - "--data-dir"
+        - "voices"
+        - "-f"
+        - "{output}"
+        - "--"
+        - "{text}"
+    timeout_ms: 120000
+    retries: 1
+```
+
+| Program | Install | On disk | A scene | Licence | Placeholders |
+|---|---|---|---|---|---|
+| `espeak-ng` (system voice) | `winget install eSpeak-NG.eSpeak-NG` on Windows, `sudo apt install espeak-ng` on Debian, or `brew install espeak-ng` on macOS | about 12 MB, the Windows installer | under a second on a desktop CPU | GPL-3.0-or-later: the program is free to use and pass on; the audio it speaks is not covered by the licence, so a film is yours to publish | `{text}`, `{output}` |
+| `piper_tts` (offline engine) | `pip install piper-tts`, then `python3 -m piper_tts.download_voices en_US-ljspeech-medium --data-dir voices` | about 98 MB: a 35 MB wheel and a 63 MB medium voice | a second or two a sentence on a desktop CPU | GPL-3.0-or-later engine; the `en_US-ljspeech-medium` voice is trained from scratch on public-domain recordings, so a published film may use its speech, and its `MODEL_CARD` travels with the voice when the voice is shipped | `{text}`, `{output}` |
+
+A command that names neither placeholder is refused when the block is read - a finding under
+`generation-voice-invalid`, naming `generation.voice.runtime.command` - because a program that
+cannot be told what to say would otherwise be started once per scene to write nothing.
 
 `timeout_ms` bounds one call and `retries` says how many further attempts a non-zero exit gets; a
 block that states neither takes the hour a generator's call is held to and makes no second attempt.
@@ -1130,6 +1166,16 @@ typed length beside it in the cut as `written_frames` when the two disagree, so 
 because a sentence took longer than planned can name the scene and the difference. A scene nobody has
 spoken carries neither key and keeps the length its storyboard states, exactly as it did before there
 was a voice.
+
+### The talking shot
+
+A shot whose subject speaks the line is a lip sync, and it is generated against the audio: the line
+has to exist and be measured before the picture is asked for. A scene asks for one with
+`visual.shot.talking: true`. For such a scene a run speaks and measures its narration before it asks
+a model for anything, and a scene whose narration has no measured audio is refused before a model is
+asked, naming the file it waits for - the audio the scene records, or the `assets/audio/<key>.wav`
+the voice writes. The report entry for a scene ordered that way carries `narration_first: true`, so
+the record says `speak, measure, then shoot`.
 
 ### The key
 
@@ -1171,7 +1217,7 @@ settles for every scene, and the `profile` the run is under. Four more leaves th
 for the backend follow: the `steps` one shooting runs, the `size` it is generated at, whether a
 `refine` pass follows, and `interpolation` - the frames made for each generated one (`1` is none).
 
-A scene that states a shot adds nine leaves, and nothing else in the task changes:
+A scene that states a shot adds ten leaves, and nothing else in the task changes:
 
 ```json
 "settings": {
@@ -1193,7 +1239,8 @@ A scene that states a shot adds nine leaves, and nothing else in the task change
   "seconds": 4,
   "frames": 64,
   "seed": 2205112432,
-  "reference": "assets/source/hound.png"
+  "reference": "assets/source/hound.png",
+  "talking": true
 }
 ```
 
@@ -1206,7 +1253,9 @@ stay, as a project path - the scene's own, or the project's `generation.referenc
 names none, so one character holds across every shot a film asks for. The block is the scene's
 `visual.shot`: a scene with no shot is written with none, and a card is one - which is why the six
 leaves remain the whole of what a card asks a backend for, plus the one `reference` a project that
-states `generation.reference` hands every scene it shoots.
+states `generation.reference` hands every scene it shoots. `talking` is `true` when the shot's
+subject speaks the scene's narration, so its line is recorded and measured before the shot is asked
+for; a shot that states none is `null`.
 
 A leaf the scene does not state is `null` rather than an invented default, this engine's spelling of
 absent, so a driver reads `null` as "nobody said" instead of a value somebody chose. A scene that
@@ -1244,7 +1293,8 @@ The leaves it reads are the task's own: `prompt` and the shot's `subject`, `acti
 and `negative`, the `seconds` or `frames` the shot runs, the `fps` those frames are counted at, the
 `resolution` or `aspect_ratio` the picture is drawn at,
 the `seed` it is asked for with, the `reference` it must stay, the `duration_seconds` a scene plays,
-the `profile` the run is under and the four leaves the profile states for the backend: `steps`,
+`talking` when the subject speaks the line, the `profile` the run is under and the four leaves the
+profile states for the backend: `steps`,
 `size`, `refine` and `interpolation`. Every one of them arrives for every scene, so a card and a shot
 reach the same program through one contract.
 

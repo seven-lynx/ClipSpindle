@@ -16,7 +16,32 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Wrap the changelog lines the sound segment added — the entries for
+- **pending** · 2026-12-21 · The voice comes before the talking shot —
+  `visual.shot.talking: true` marks a scene whose subject speaks its narration, and a run speaks
+  and measures that line before asking a model for the shot. A talking shot whose narration has no
+  measured audio is refused before the backend is inspected or asked, naming the file it waits
+  for; a scene ordered that way carries `narration_first: true` in the report.
+  `docs/formats.md` states the leaf, the order and the refusal. Proved by `test/generate.test.js`.
+
+- **a31610c** · 2026-12-21 · A caption is a sentence — a scene's `narration` is split into
+  sentences and each sentence is its own cue, in order, with the scene's seconds shared between them
+  in proportion to the characters each says and the last sentence ending on the scene's last frame.
+  `src/render.js` draws each cue only for its own window; a sentence too long for its band is still
+  reported `overlay-overflow` rather than cropped. `docs/formats.md` states the rule. Proved by
+  `test/overlays.test.js` and `test/render.test.js`.
+
+- **f881b3f** · 2026-12-21 · A second program worked out — `docs/formats.md` works two voice
+  programs beside each other: `espeak-ng`, a system voice, and `piper_tts`, an offline engine with
+  a voice on disk, each with its install line, disk size, per-scene time, licence and the
+  placeholders it fills. `test/formats.test.js` holds the voice section to `VOICE_PLACEHOLDERS` and
+  speaks a scene through each worked block, and `README.md` points at both. Proved by
+  `test/formats.test.js`.
+
+- **2d28106** · 2026-12-21 · Merge pull request #38 from seven-lynx/feat/36-the-film-has-a-sound
+  — the merge that put the film-has-a-sound segment on `main`, with `13de556`, `4f7aedb` and
+  `03ea4f8` in its branch. Proved by `test/changelog.test.js`.
+
+- **cb41ff7** · 2026-12-21 · Wrap the changelog lines the sound segment added — the entries for
   `13de556`, `4f7aedb` and `03ea4f8` and the `4084617` merge ran past the house width, so they are
   wrapped at 100 columns with their words unchanged. Proved by `test/changelog.test.js`.
 

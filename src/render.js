@@ -1000,7 +1000,7 @@ function endCardSegment(brand, start_seconds) {
  * theme rendering as it did. A background with no colour resolved draws no box, because `drawtext` would
  * fill it with its own default rather than with a colour nobody named.
  */
-function drawtexts(layer, { color, font, theme = null }) {
+function drawtexts(layer, { color, font, theme = null, enable = null }) {
   const size = layer.line_height ?? Math.round(layer.rect.height / layer.lines.length);
   const row = layer.row_height ?? size;
   const stroke =
@@ -1030,6 +1030,7 @@ function drawtexts(layer, { color, font, theme = null }) {
       `x=${layer.rect.x}`,
       `y=${layer.rect.y + index * row}`,
       'expansion=none',
+      ...(enable === null ? [] : [`enable=${escapeGraph(`between(t,${enable.from},${enable.to})`)}`]),
     ].join(':')}`,
   );
 }
@@ -1063,12 +1064,16 @@ export function filterText(plan) {
     if (layer.placed && layer.rect !== null && !cards.has(layer.scene)) cards.set(layer.scene, layer);
   }
 
-  // One caption per scene, on the same rule: a cue that did not fit is reported and not drawn. The cut's
-  // captions are drawn here rather than by a `subtitles` filter, because where a line sits and what it is
-  // drawn in are this plan's answers - the filter would place text a second way, and the sidecar
-  // `src/export.js` writes stays the text a player or an upload form reads.
+  // One caption per sentence, on the same rule: a cue that did not fit is reported and not drawn. The
+  // cut's captions are drawn here rather than by a `subtitles` filter, because where a line sits and what
+  // it is drawn in are this plan's answers - the filter would place text a second way, and the sidecar
+  // `src/export.js` writes stays the text a player or an upload form reads. A scene with one cue draws
+  // it for the scene's whole length; a scene of several sentences draws each cue for its own window.
   for (const layer of plan.captions?.enabled === true ? plan.captions.cues : []) {
-    if (layer.placed && layer.rect !== null && !cues.has(layer.scene)) cues.set(layer.scene, layer);
+    if (layer.placed && layer.rect !== null) {
+      if (!cues.has(layer.scene)) cues.set(layer.scene, []);
+      cues.get(layer.scene).push(layer);
+    }
   }
 
   plan.scenes.forEach((scene, index) => {
@@ -1107,12 +1112,19 @@ export function filterText(plan) {
     const card = cards.get(scene.id);
     if (card !== undefined) chain.push(...drawtexts(card, { color: layerColor(plan, card), font }));
 
-    const cue = cues.get(scene.id);
-    if (cue !== undefined) {
+    const sceneCues = cues.get(scene.id) ?? [];
+    if (sceneCues.length > 0) {
       // The theme's colour where it names one, and then the film's text role and this build's constant -
       // the one order `layerColor` keeps for every other layer of the film.
       const theme = plan.captions.theme ?? null;
-      chain.push(...drawtexts(cue, { color: theme?.color ?? layerColor(plan, cue), font, theme }));
+      for (const cue of sceneCues) {
+        const local = (seconds) => Math.max(0, Math.round((seconds - scene.start_seconds) * 1000) / 1000);
+        const enable =
+          sceneCues.length === 1
+            ? null
+            : { from: local(cue.start_seconds), to: local(cue.end_seconds) };
+        chain.push(...drawtexts(cue, { color: theme?.color ?? layerColor(plan, cue), font, theme, enable }));
+      }
     }
 
     if (index === 0 && scene.transition_in === 'fade') {

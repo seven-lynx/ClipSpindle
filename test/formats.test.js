@@ -21,7 +21,7 @@
 // file a person copies is the file the engine writes.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -71,9 +71,10 @@ import {
 } from '../src/render.js';
 import { LOUDNESS_TARGET_LUFS } from '../src/quality.js';
 import { JOB_ID, JOB_STATES, STEP_STATES } from '../src/jobs.js';
-import { ASPECT_RATIOS } from '../src/project.js';
+import { ASPECT_RATIOS, VOICE_PLACEHOLDERS } from '../src/project.js';
 import { EDITABLE_SCENE_FIELDS, updateScene } from '../src/storyboard.js';
 import { VARIANT_TARGETS, VARIANTS_FILE, planVariant, readVariants } from '../src/variants.js';
+import { speakScenes, voiceFor } from '../src/voice.js';
 import { parse, REFUSED_CONSTRUCTS, READ_CONSTRUCTS, toValue } from '../src/yaml.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -394,6 +395,113 @@ test('the driver the doc prints is one complete program', () => {
   assert.match(program, /"fraction"/, 'it prints the fraction the run reads');
   assert.match(program, /open\(output, "wb"\)/, 'and writes the clip at the path the task names');
   assert.doesNotMatch(program, /^(import|from) (comfyui|torch|numpy|requests)/m, 'with nothing to install beside Python 3');
+});
+
+// The voice is a block a project fills with a program, and the doc works two of them: a system voice
+// and an offline engine with a voice on disk. The section is held to the two placeholders
+// `src/project.js` states, the table states what each installs, weighs, costs and is licensed to do,
+// and each worked block really speaks a scene through the voice walk, with the program swapped for a
+// stub that reads the same arguments.
+test('the doc works two voice programs, each filling the placeholders the block states', async (t) => {
+  const sectionText = section('Backends');
+  const start = sectionText.indexOf('### The voice');
+  assert.notEqual(start, -1, 'the Backends section works the voice');
+  const rest = sectionText.slice(start);
+  const end = rest.indexOf('\n### ');
+  const text = end === -1 ? rest : rest.slice(0, end);
+
+  assert.deepEqual(VOICE_PLACEHOLDERS, ['{text}', '{output}'], 'the two placeholders the block states');
+  for (const placeholder of VOICE_PLACEHOLDERS) {
+    assert.ok(text.includes(`\`${placeholder}\``), `the voice section names ${placeholder}`);
+  }
+
+  const rows = tableRows(text);
+  assert.deepEqual(rows[0], ['Program', 'Install', 'On disk', 'A scene', 'Licence', 'Placeholders']);
+  assert.equal(rows.length, 3, 'two worked programs in one table');
+  for (const row of rows.slice(1)) {
+    assert.equal(row.length, 6, `${row[0]} states each of the six columns`);
+    for (const column of [1, 2, 3, 4]) {
+      assert.ok(row[column] !== '', `${row[0]} states ${rows[0][column]}`);
+    }
+    for (const placeholder of VOICE_PLACEHOLDERS) {
+      assert.ok(row[5].includes(placeholder), `${row[0]} fills ${placeholder}`);
+    }
+  }
+
+  const blocks = [...text.matchAll(/^```text\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
+  assert.equal(blocks.length, 2, 'the section works two programs');
+
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-formats-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  put(
+    dir,
+    'storyboard.yaml',
+    [
+      'schema_version: 2',
+      'scenes:',
+      '  - id: scene-01',
+      '    duration_seconds: 4',
+      '    narration: "Try it today."',
+      '    visual:',
+      '      type: placeholder',
+      '      status: planned',
+      '',
+    ].join('\n'),
+  );
+  const stub = join(dir, 'voice-stub.mjs');
+  writeFileSync(
+    stub,
+    "import { writeFileSync } from 'node:fs';\n" +
+      "const args = process.argv.slice(2);\n" +
+      "const output = args.find((arg) => /\\.wav$/.test(arg));\n" +
+      "if (output === undefined || !args.includes('Try it today.')) process.exit(2);\n" +
+      "writeFileSync(output, 'wav');\n",
+  );
+  const storyboard = {
+    scenes: [
+      {
+        id: 'scene-01',
+        duration_seconds: 4,
+        narration: 'Try it today.',
+        visual: { type: 'placeholder', status: 'planned' },
+      },
+    ],
+  };
+
+  for (const block of blocks) {
+    const project = {
+      ...toValue(parse(block)),
+      output: { aspect_ratio: '16:9', resolution: '832x480' },
+    };
+    const voice = voiceFor(project);
+    const line = [voice.command, ...voice.args].join(' ');
+    for (const placeholder of VOICE_PLACEHOLDERS) {
+      assert.ok(line.includes(placeholder), `${voice.command} is handed ${placeholder}`);
+    }
+
+    const stubbed = {
+      ...project,
+      generation: {
+        ...project.generation,
+        voice: {
+          ...project.generation.voice,
+          runtime: {
+            ...project.generation.voice.runtime,
+            command: process.execPath,
+            args: [stub, ...project.generation.voice.runtime.args],
+          },
+        },
+      },
+    };
+    const report = await speakScenes({ dir, project: stubbed, storyboard, probe: null });
+
+    assert.equal(report.spoken.length, 1, `${voice.command} speaks one scene`);
+    assert.equal(report.spoken[0].id, 'scene-01');
+    assert.ok(
+      existsSync(join(dir, report.spoken[0].path)),
+      `${voice.command}'s worked arguments reach the program that writes the audio`,
+    );
+  }
 });
 
 

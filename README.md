@@ -51,6 +51,11 @@ on this machine or around a rented endpoint - and the tool still opens no connec
 because the program does. `docs/formats.md` gives one written out in full, to copy into a project
 and run.
 
+A project that wants its narration spoken names a program under `generation.voice`; the engine fills
+its two placeholders, `{text}` and `{output}`, and starts it once per scene. `docs/formats.md` works
+two programs beside each other - a system voice and an offline engine that runs as one binary with a
+voice on disk - with what each installs, weighs, costs a scene and is licensed to do.
+
 `SECURITY.md` says where to send a hole privately, and what counts as one.
 
 ## Get it
