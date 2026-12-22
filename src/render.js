@@ -112,6 +112,24 @@ export const PREVIEW_LONG_EDGE = 480;
 /** How long a `fade` join lasts, before it is shortened to fit a scene shorter than it. */
 export const FADE_SECONDS = TRANSITION_SECONDS.fade;
 
+/**
+ * The level a music bed plays at when the cut names no `music_gain_db` of its own.
+ *
+ * A bed with narration under it is not a second voice, and an unstated gain of zero would put it there;
+ * a person who wants another level states it, and that value wins over this default.
+ */
+export const DEFAULT_MUSIC_GAIN_DB = -12;
+
+/**
+ * The `sidechaincompress` settings a bed ducks under the narration with: the threshold that opens the
+ * ducker, the ratio it compresses at, and the release in milliseconds that lets the bed come back up.
+ *
+ * The same three numbers are stated under `## edit/rough-cut.yaml` in `docs/formats.md`.
+ */
+export const DUCK_THRESHOLD = 0.05;
+export const DUCK_RATIO = 8;
+export const DUCK_RELEASE_MS = 250;
+
 /** The ffmpeg `xfade` transition each named join draws, one distinct filter per join. */
 export const XFADE_TRANSITIONS = Object.freeze({
   fade: 'fade',
@@ -772,17 +790,28 @@ function imageInput(path) {
  * Two files, both of them whole: `docs/formats.md` places one narration track and one music bed under
  * a cut, and a scene's own sound is not carried yet - the debt the header records, and the reason the
  * chain starts at the scene count rather than looking inside each clip for a stream it may not have.
+ * With both present the music bed is the default-level bed `filterText` ducks under the narration;
+ * a stated `music_gain_db` replaces that default, and a cut with only the narration keeps the chain
+ * it always had.
  */
 function audioTracks(plan) {
   const first = plan.scenes.length;
   const tracks = [];
+  const ducked = plan.audio.narration !== null && plan.audio.music !== null;
 
   if (plan.audio.narration !== null) {
-    tracks.push({ index: first, absolute: plan.audio.narration.absolute, chain: 'aresample=48000' });
+    tracks.push({
+      role: 'narration',
+      index: first,
+      absolute: plan.audio.narration.absolute,
+      chain: 'aresample=48000',
+    });
   }
   if (plan.audio.music !== null) {
-    const gain = plan.audio.music.gain_db;
+    const stated = plan.audio.music.gain_db;
+    const gain = stated === null ? (ducked ? DEFAULT_MUSIC_GAIN_DB : null) : stated;
     tracks.push({
+      role: 'music',
       index: first + (plan.audio.narration === null ? 0 : 1),
       absolute: plan.audio.music.absolute,
       chain: `aresample=48000${gain === null ? '' : `,volume=${gain}dB`}`,
@@ -1037,7 +1066,17 @@ export function filterText(plan) {
   });
 
   const tracks = audioTracks(plan);
-  if (tracks.length === 1) {
+  const narration = tracks.find((track) => track.role === 'narration');
+  const music = tracks.find((track) => track.role === 'music');
+
+  if (narration !== undefined && music !== undefined) {
+    lines.push(`[${narration.index}:a]${narration.chain},asplit=2[voice][key]`);
+    lines.push(`[${music.index}:a]${music.chain}[bed]`);
+    lines.push(
+      `[bed][key]sidechaincompress=threshold=${DUCK_THRESHOLD}:ratio=${DUCK_RATIO}:release=${DUCK_RELEASE_MS}[ducked]`,
+    );
+    lines.push('[voice][ducked]amix=inputs=2:duration=longest[a]');
+  } else if (tracks.length === 1) {
     lines.push(`[${tracks[0].index}:a]${tracks[0].chain}[a]`);
   } else if (tracks.length > 1) {
     tracks.forEach((track, position) => lines.push(`[${track.index}:a]${track.chain}[a${position}]`));

@@ -391,6 +391,16 @@ captions:
   language: "en"
 ```
 
+### The sound
+
+`audio.narration` and `audio.music` name two project-relative files: the voice under the film and the
+bed beneath it. With both present, the bed ducks under the narration through `sidechaincompress` keyed
+on the voice, so it steps back under every sentence and comes up in the gaps. The compressor's
+threshold is `0.05`, its ratio is `8`, and its release is `250` ms; the bed plays at
+`music_gain_db` when the cut states one, and at `-12` dB otherwise. A gain a person states still wins
+over that default. With no music the mix is the narration chain alone, and with no narration the bed
+is not ducked: both render as they did before the ducker existed.
+
 ### The unit
 
 A cut is placed on a grid, not on a clock. `fps` is the rate the film is drawn at, and every scene

@@ -16,7 +16,16 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · The shots are graded into one film — every scene in the render
+- **pending** · 2026-12-21 · A bed that ducks — a cut naming narration and music now mixes the
+  bed through `sidechaincompress` keyed on the voice: threshold `0.05`, ratio `8`, release `250` ms,
+  with the bed at `music_gain_db` when the cut states one and `-12` dB otherwise. A cut with no
+  music renders the narration chain it always did, and a stated gain still wins over the default.
+  `docs/formats.md` states the compressor's three settings and the default level. Proved by
+  `test/render.test.js` and `test/formats.test.js`.
+
+- **4084617** · 2026-12-21 · Merge pull request #37 from seven-lynx/feat/35-the-film-is-cut-not-stacked — the merge that put the film-is-cut segment on `main`, with `2551a2a` and its three steps in its branch. Proved by `test/changelog.test.js`.
+
+- **2551a2a** · 2026-12-21 · The shots are graded into one film — every scene in the render
   graph passes the same grade chain in frame order: color levels, contrast, a vignette, grain and an
   upscale to the film's frame. A kit may name its grade in `look.grade`, a project that states none
   gets this build's `house`, and the plan reports which grade was drawn. A 480p generated clip and

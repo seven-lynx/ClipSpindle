@@ -38,9 +38,13 @@ import { planProject } from '../src/planner.js';
 import { PROJECT_FILE, ROUGH_CUT_FILE, STORYBOARD_FILE, readProject } from '../src/project.js';
 import {
   DEFAULT_RENDERER,
+  DEFAULT_MUSIC_GAIN_DB,
   DEFAULT_RENDER_LIMIT_MS,
   DELIVERY_QUALITY,
   DRAWN_TEXT,
+  DUCK_RELEASE_MS,
+  DUCK_RATIO,
+  DUCK_THRESHOLD,
   END_CARD_SCENE,
   FADE_SECONDS,
   IMAGE_EXTENSIONS,
@@ -809,9 +813,51 @@ test('the graph fits every scene, joins them, and mixes the audio under both', (
   assert.ok(script.includes('fade=t=in:st=0:d=0.5[s0]'), 'the film fades up from black behind the caption');
   assert.ok(script.includes('[s0][s1]xfade=transition=fade:duration=0.5:offset=4.5[x1]'), script);
   assert.ok(script.includes('[x1][s2]concat=n=2:v=1:a=0[v]'), script);
-  assert.ok(script.includes('[3:a]aresample=48000[a0]'), script);
-  assert.ok(script.includes('[4:a]aresample=48000,volume=-18dB[a1]'), script);
-  assert.ok(script.includes('[a0][a1]amix=inputs=2:duration=longest[a]'), script);
+  assert.ok(script.includes('[3:a]aresample=48000,asplit=2[voice][key]'), script);
+  assert.ok(script.includes('[4:a]aresample=48000,volume=-18dB[bed]'), script);
+  assert.ok(
+    script.includes(
+      `[bed][key]sidechaincompress=threshold=${DUCK_THRESHOLD}:ratio=${DUCK_RATIO}:release=${DUCK_RELEASE_MS}[ducked]`,
+    ),
+    script,
+  );
+  assert.ok(script.includes('[voice][ducked]amix=inputs=2:duration=longest[a]'), script);
+});
+
+test('a bed ducks under the narration, and a stated gain wins over the default', (t) => {
+  const stated = withAudio(t);
+  const statedScript = filterText(planRender({ dir: stated }));
+  assert.ok(statedScript.includes('[4:a]aresample=48000,volume=-18dB[bed]'), statedScript);
+  assert.ok(statedScript.includes('[voice][ducked]amix'), 'the stated gain still rides the ducked bed');
+
+  const bare = cut(t);
+  const narration = audioFile(bare, 'narration.wav');
+  const music = audioFile(bare, 'bed-music.wav');
+  append(bare, `audio:\n  narration: "${narration}"\n  music: "${music}"\n`);
+  const bareScript = filterText(planRender({ dir: bare }));
+  assert.ok(bareScript.includes(`[4:a]aresample=48000,volume=${DEFAULT_MUSIC_GAIN_DB}dB[bed]`), bareScript);
+  assert.ok(bareScript.includes('[bed][key]sidechaincompress='), bareScript);
+});
+
+test('a cut with no music keeps the narration chain it always had', (t) => {
+  const dir = cut(t);
+  const narration = audioFile(dir, 'narration.wav');
+  append(dir, `audio:\n  narration: "${narration}"\n`);
+
+  const script = filterText(planRender({ dir }));
+
+  assert.ok(script.includes('[3:a]aresample=48000[a]'), script);
+  assert.equal(script.includes('sidechaincompress'), false, 'no bed means nothing to duck');
+  assert.equal(script.includes('volume='), false, 'and no gain the cut did not ask for');
+});
+
+test('the ducking settings a graph carries are the ones the doc states', (t) => {
+  const doc = readFileSync(new URL('../docs/formats.md', import.meta.url), 'utf8');
+
+  assert.match(doc, new RegExp(`threshold is \`${DUCK_THRESHOLD}\``));
+  assert.match(doc, new RegExp(`ratio is \`${DUCK_RATIO}\``));
+  assert.match(doc, new RegExp(`release is \`${DUCK_RELEASE_MS}\` ms`));
+  assert.match(doc, new RegExp(`\`${DEFAULT_MUSIC_GAIN_DB}\` dB`));
 });
 
 test('a scene with an in-point starts mid-clip and the graph says so', (t) => {
