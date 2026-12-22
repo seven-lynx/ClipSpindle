@@ -482,3 +482,36 @@ test('a project nobody planned is refused, and a directory that is not one is le
   assert.throws(() => assembleProject({ dir: empty }), ProjectError);
 });
 
+// A scene that has been spoken is placed at what its own audio measured, not at the number a person
+// typed before hearing it: a caption that outlives its scene, or a cut that lands mid-sentence, is the
+// failure this closes. The written length is kept beside it, so a film that runs long can name the
+// scene and the difference.
+test('a spoken scene is placed at its measured length, and the written one is kept beside it', (t) => {
+  const dir = planned(t);
+  filled(dir, 'scene-01');
+  filled(dir, 'scene-02');
+  lengths(dir, [5, 7, 4]);
+
+  updateScene(dir, 'scene-01', { 'visual.measured_seconds': 6.5, 'visual.measured': true });
+
+  const report = assembleProject({ dir });
+
+  assert.deepEqual(
+    lasts(report),
+    [156, 168, 96],
+    '6.5s is 156 frames at 24, and the scenes that were not spoken keep the lengths their storyboard states',
+  );
+  assert.deepEqual(
+    report.scenes.map((scene) => scene.written_frames),
+    [120, null, null],
+    'the plan the film disagreed with is kept where there is one, and nowhere else',
+  );
+  assert.deepEqual(placedAt(report), [0, 156, 324], 'the scene after it starts where the measured one ended');
+  assert.equal(report.duration_seconds, 17.5, 'the film is the sum of the frames it holds');
+
+  const cut = readProject(dir).roughCut.scenes;
+  assert.equal(cut[0].frames, 156);
+  assert.equal(cut[0].written_frames, 120, 'the cut says both, so the difference is in the file');
+  assert.equal(cut[1].written_frames, undefined, 'a scene placed at the length it states carries one number');
+});
+

@@ -16,6 +16,82 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
+- **a9297fc** · 2026-12-20 · Render the cli badge the record left stale, a third time — the write
+  that did it for `ada7c1a` and `108e426`, cleared by the same two commands: the key says
+  `building`, the entry says `live`, and `scripts/badges.mjs` folds the entry. Filed under #22,
+  which is where the ruling on the two fields lives; until it lands, recording a step costs this
+  repair, and nothing in this tree can prevent it. Proved by `test/package.test.js`.
+
+- **fd8e960** · 2026-12-20 · Speak again only when the words change — the speech is now named by
+  what made it. The words, the program and its arguments - where a rate lives - are hashed into
+  twelve hex characters, and that key names the file: `assets/audio/<key>.wav`, with a record
+  beside it holding the three facts and the length the file measured. A run compares keys before
+  it starts anything, so two scenes that state one line share one recording and one program, an
+  edited caption resolves to a new key and is spoken again, and an unchanged project starts no
+  program at all - the second run says how many it spoke and how many it reused rather than
+  leaving that to be inferred from a fast one. Deleting the record, and nothing else, speaks a
+  scene again: the audio is never removed first. Each scene records the file it was filed under as
+  `visual.audio`, so the storyboard alone finds the speech. `docs/formats.md` states the key and
+  what it is made of. Proved by `test/voice.test.js`. The cli badge the record left stale is
+  repaired in this commit too, and #22 is the ruling it waits on.
+
+- **f36c0a6** · 2026-12-20 · Measure what was said — a scene that has been spoken carries the length
+  its own audio came out to. The walk probes the file with the `ffprobe` a delivery is read back
+  with: `measureSeconds` in `src/export.js`, the parse the film's own measurement already made. It
+  records `visual.measured_seconds` with `visual.measured: true` beside it, through a list of scene
+  fields the engine records rather than a person edits (`RECORDED_SCENE_FIELDS` in
+  `src/storyboard.js`), so no variant can claim to know how long a recording is. `assemble` places
+  that scene at the measured length, rounded once in `framesOf`, and keeps the typed length beside
+  it in the cut as `written_frames` when the two disagree - so the film's `-t`, the cut's duration
+  and the record all follow the sum of what was heard. A scene nobody has spoken carries neither
+  key and keeps the length its storyboard states, and a machine with no probe still speaks the
+  words and records no length. `docs/formats.md` says which number the film is and which the record
+  keeps. Proved by `test/assemble.test.js` and `test/voice.test.js`.
+
+- **108e426** · 2026-12-20 · Render the cli badge the record left stale, once more — the write that
+  records a step put `building` back into `docs/badges/cli.svg` from the `states` key while
+  `docs/platforms.json` calls `cli` `live`, the field `scripts/badges.mjs` folds, so
+  `test/package.test.js` was red on a tree that had changed no claim of its own. The key and the
+  entry say the same word again and the image is the renderer's bytes. Filed as #22 rather than
+  settled here, because which of the two fields wins is a ruling: until it lands, every recorded
+  step writes the disagreement back, and this repair is what clears it. Proved by
+  `test/package.test.js`.
+
+- **0d90679** · 2026-12-20 · Run the program scene by scene — `generate` now speaks before it draws.
+  `src/voice.js` walks the scenes that state `narration`, hands the project's program each scene's
+  words as `{text}` and the file to write as `{output}`, and writes one `assets/audio/<scene>.wav`
+  per scene - nothing at all for a scene with no words, because a silent file and no file are the
+  same to a renderer. The engine fills the two words itself rather than through a shell, so a
+  caption holding a quote or a semicolon reaches the program as one argument. A non-zero exit is
+  retried `retries` times, each try a line of the job log, and the last one is a refusal naming the
+  scene, the program and the lines it printed - a `GenerationError`, so a caller keeps one name for
+  a run the project cannot have. A program that exits `0` without writing its file is refused the
+  same way, and a cancel reaches a program that is already speaking: the wait polls the marker, so
+  a silent engine is stopped as readily as a talkative one, and no partial file is kept.
+  `docs/formats.md` states where the audio lands and how a refusal reads. Proved by
+  `test/voice.test.js`.
+
+- **ada7c1a** · 2026-12-20 · Render the cli badge the record left stale, again — recording a step
+  wrote the same two files into disagreement `6719612` had already repaired: `docs/badges/cli.svg`
+  rendered `building` from a `states` key while `docs/platforms.json` calls `cli` `live`, which is
+  the field `scripts/badges.mjs` folds. The image is the renderer's own bytes again and the
+  bookkeeping key nothing in this tree reads is gone, so the suite passes in the tree this segment
+  builds on. The recurrence is the record's rather than the tree's: nothing tracked here writes that
+  key back. Proved by `test/package.test.js`.
+
+- **e2bd2ac** · 2026-12-20 · Name the program that speaks — a project names the program that says a
+  scene's words, in `generation.voice`, beside the one that draws them. `runtime.command` and
+  `runtime.args` are read, with `timeout_ms` and `retries` as the numbers that bound a run, and the
+  two placeholders are the whole interface: `{text}` is a scene's words and `{output}` the file to
+  write, both filled by the engine with no shell in the way. A block outside that shape is
+  reported key by key under a code of its own, `generation-voice-invalid`, so a reader knows which
+  of the two programs a field belongs to; a command naming neither placeholder is refused when the
+  block is read rather than at the first scene; and a command this machine does not have is
+  `validate`'s `generation-voice-unknown`, asked whatever the backend is, because a voice is not a
+  model. A project that states no block is every film so far - words a person recorded, played from
+  the file the cut names. `docs/formats.md` states the block, the two words and what absence
+  leaves, in `## Backends` beside the pair it mirrors. Proved by `test/validate.test.js`.
+
 - **1278509** · 2026-12-20 · Publish the count the segment closed and fold its badge — the last step
   recorded made `docs/platforms.json` say `30/41`, which is the count `board` prints now that
   `27-post-the-film` is closed, and the progress badge rendered from it is committed here. The

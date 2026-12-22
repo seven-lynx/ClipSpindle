@@ -982,6 +982,86 @@ hand. That failure is retried the way any other failure is - a profile spends it
 never answers. A stop a person asked for is not retried: it is honoured once, and the run says what it
 kept rather than what it failed to make.
 
+### The voice
+
+A film is drawn and it is also spoken. A scene states the words that are said under `narration`, and
+something has to say them: `generation.voice` names the program that does, stated the way the one
+that draws is - a command, the words it is handed, and the numbers that bound a run - and the block is
+read before any scene is spoken.
+
+```text
+generation:
+  voice:
+    runtime:
+      command: "espeak"      # a name on PATH, or a path
+      args:
+        - "-w"
+        - "{output}"
+        - "{text}"
+    timeout_ms: 120000       # one call, in milliseconds
+    retries: 1               # further attempts a non-zero exit gets
+```
+
+`{text}` is the scene's words and `{output}` the file the program writes, and the engine replaces the
+two itself, once each, for each scene: no shell is started and no word is re-split, so a caption
+holding a quote or a semicolon reaches the program as one argument. A command that names neither is
+refused when the block is read - a finding under `generation-voice-invalid`, naming
+`generation.voice.runtime.command` - because a program that cannot be told what to say would
+otherwise be started once per scene to write nothing.
+
+`timeout_ms` bounds one call and `retries` says how many further attempts a non-zero exit gets; a
+block that states neither takes the hour a generator's call is held to and makes no second attempt.
+A value outside the shape - a command that is not a word, `args` that is not a list of words, a
+bound that is not a whole number above zero - is reported key by key, in the register the `local`
+pair already uses.
+
+A run speaks every scene that states `narration` and says nothing about a scene that does not: a
+silent file and no file are the same to a renderer, and only one of them is honest about it. The
+speech lands in `assets/audio/`, the directory `init` makes, named by the key below rather than by the
+scene, and the program is started in the project directory, so a path in the block resolves against
+the project rather than against whatever directory the command was run from.
+
+A program that exits non-zero is tried again as many times as `retries` states, each try a line in
+the log, and the last one is the run's answer: the sentence names the scene, the program and the last
+lines it printed, so a voice engine's own words reach the person who can act on them. A program that
+exits `0` without writing its file is refused the same way, because a run that carried on would time
+a scene to audio nobody wrote. A stop a person asked for is not retried: the program is killed, no
+partial file is kept, and the run says it was cancelled.
+
+A scene that has been spoken carries the length its audio really is - `visual.measured_seconds`, the
+number a probe read out of the file, with `visual.measured: true` beside it. `assemble` places that
+scene at the measured length rather than at the `duration_seconds` a person typed, and keeps the
+typed length beside it in the cut as `written_frames` when the two disagree, so a film that runs long
+because a sentence took longer than planned can name the scene and the difference. A scene nobody has
+spoken carries neither key and keeps the length its storyboard states, exactly as it did before there
+was a voice.
+
+### The key
+
+The words, the program, and the arguments it is handed - where a rate lives, `-s 175` in `args` - are
+hashed into twelve hex characters, and that key names the speech: `assets/audio/<key>.wav`, with
+`assets/audio/<key>.json` beside it recording the three facts and the length the file measured.
+
+The key is the rule. Two scenes that state the same words and the same voice resolve to one key, so
+they share one recording and the program is started once, which is right - the same speech is the
+same speech. A caption edited by one letter resolves to another key and is spoken again even when its
+length would not have changed. A scene's id is not in the key, so reordering a film renames nothing
+on disk.
+
+A key whose record is not there is spoken again, and nothing deletes the audio first: a file that is
+about to be replaced is the one thing a cancelled run should find. A run counts both sides - it says
+how many scenes it spoke and how many it found already spoken - rather than leaving a person to infer
+it from a fast run.
+
+The program is the project's choice and never this tree's. A system voice, an offline engine and a
+script that calls one are the same block, and `src/` names no speaker: the engine fills two words and
+starts a program, the way it does for a model it never names either. A command this machine does not
+have is `validate`'s finding, `generation-voice-unknown`, with `generation.voice.runtime.command` as
+the field to fix, and it is that answer rather than a scene that fails halfway through a run.
+
+A project that states no `generation.voice` is a project with no voice, and it runs exactly as it
+always has: the words are recorded by a person, and the cut names the file they are played from.
+
 ### What the task carries
 
 A program is handed one task file, named in `argv`, as one JSON object: `backend`, `model`, `scene`,

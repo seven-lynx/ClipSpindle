@@ -43,6 +43,10 @@
 // handed back before. Where an asset's record is *saved* belongs to whoever owns the job record; this
 // module hands the same settings to the backend and to nothing else.
 //
+// The voice is the second walk, and it belongs to `src/voice.js`: this module says when it happens -
+// before the first picture, because a film is timed to what it hears - and wraps its refusal as a
+// `GenerationError`, so a caller keeps one name for a run the project cannot have.
+//
 // This module reads no flag and no `process.argv`. The caller names the directory and the backend;
 // the CLI is one caller of it, and a future GUI is a second caller rather than a second pipeline.
 
@@ -51,6 +55,7 @@ import { kitLook } from './brand.js';
 import { SHOT_CAMERAS, SHOT_STYLES } from './formats.js';
 import { STORYBOARD_FILE, readProject, sceneLabel } from './project.js';
 import { updateScene } from './storyboard.js';
+import { VoiceError, speakScenes } from './voice.js';
 
 /**
  * The two visual types a model makes, and the ones a run asks for.
@@ -401,6 +406,24 @@ export async function priceRun({ backend, project = null, scenes = [], max_secon
 }
 
 /**
+ * Speak the scenes the project's voice covers, with this module's one refusal class around it.
+ *
+ * A `VoiceError` - a block that names no usable program, a machine without it, a program that exits
+ * non-zero after its retries - leaves as a `GenerationError`, because a caller already knows one name
+ * for a run the project cannot have and a second spelling of the same event would be a second thing
+ * to handle. The sentence is the voice's own, unedited: it names the scene, the program and the last
+ * lines it printed, and a re-wrap is the place that would lose one of the three.
+ */
+async function spoken({ dir, project, storyboard, onVoice, cancel, probe }) {
+  try {
+    return await speakScenes({ dir, project, storyboard, onEvent: onVoice, cancel, probe });
+  } catch (error) {
+    if (error instanceof VoiceError) throw new GenerationError(error.message, error);
+    throw error;
+  }
+}
+
+/**
  * Fill the scenes of the project in `dir` from `backend`.
  *
  * Returns `{ dir, backend, model, cost, budget, scenes, skipped, cancelled, unloaded }`: what each
@@ -427,6 +450,13 @@ export async function priceRun({ backend, project = null, scenes = [], max_secon
  * `{ max_seconds, applied, reason }` - where `applied` is false and `reason` names the absence when
  * no scene stated a cost, because a budget held against nothing is not a budget met.
  *
+ * `voice` is `src/voice.js`'s report for the scenes that state narration - `null` for a project that
+ * names no program to speak, which is every project written before the block existed. It runs before
+ * the first picture and before the early return, because a film is timed to what it hears and a
+ * project of cards and words owes no model while owing the walk. `onVoice` is handed each event the
+ * walk reaches, in the log's vocabulary, and `cancel` is the marker a job holds so a stop reaches a
+ * program that is already speaking.
+ *
  * A scene moves `planned|stale -> queued -> generating -> ready`, or to `failed` with the backend's
  * own reason in the report. Throws `GenerationError` for a project with no storyboard, an id the
  * storyboard does not hold and a backend that is not on this machine, `BudgetError` for a queue over
@@ -442,6 +472,9 @@ export async function generateProject({
   onCost,
   max_seconds = null,
   takes = 1,
+  cancel = null,
+  onVoice = null,
+  probe = undefined,
 } = {}) {
   const made = assertBackend(backend);
   if (!Number.isInteger(takes) || takes < 1) {
@@ -472,7 +505,23 @@ export async function generateProject({
     skipped,
     cancelled: false,
     unloaded: false,
+    voice: null,
   };
+
+  // The voice is spoken first, and before the early return: what a film is timed to is the audio, and
+  // a walk that only spoke when a picture was owed would leave a project of cards silent while this
+  // report said there was nothing to do. `ids` is not passed on, because it names the scenes a caller
+  // wants filled from a model and the voice is not a model - every scene that states words is spoken,
+  // and speaking an unchanged one again is the next step's question rather than this one's.
+  report.voice = await spoken({
+    dir: loaded.dir,
+    project: loaded.project,
+    storyboard: loaded.storyboard,
+    onVoice,
+    cancel,
+    probe,
+  });
+  report.cancelled = report.voice.cancelled;
 
   if (work.length === 0) return report;
 

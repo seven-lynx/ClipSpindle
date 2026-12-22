@@ -12,8 +12,9 @@
 //                                there is no project to report on
 //   the machine is the other half   what the project says is one question, and whether this machine
 //                                can run it is another: a renderer that is not installed, the
-//                                `ffprobe` that reads a delivery back, and a `local` job whose weights
-//                                are gone or whose program is not there,
+//                                `ffprobe` that reads a delivery back, a `local` job whose weights
+//                                are gone or whose program is not there, and a voice whose program is
+//                                not installed,
 //                                are findings beside the rest, made before a render starts rather
 //                                than one scene at a time. They are asked of the modules that refuse
 //                                such a run - `./backends/local.js` for the model's pair,
@@ -142,6 +143,30 @@ function machineFindings({ dir, project, storyboard, renderer = DEFAULT_RENDERER
         `no program ${show(PROBE_PROGRAM)} is on this machine - export reads the film it wrote back ` +
         `before it writes the record, so install it beside ${show(renderer)}, or name one as the ` +
         "renderer's probe",
+    });
+  }
+
+  // The voice is the second program a project may name, and it is asked whatever the backend is: a
+  // `mock` project that narrates still starts a program to speak, because narration is not a model -
+  // nothing here is generated, it is read aloud. A block that names no command at all is
+  // `validateProject`'s finding, the project's own question; one that names a command is this
+  // machine's, and it is reported with the field to fix for the reason the pair below is.
+  const voiceCommand = project?.generation?.voice?.runtime?.command;
+
+  if (
+    typeof voiceCommand === 'string' &&
+    voiceCommand !== '' &&
+    findCommand(voiceCommand, { cwd: dir }) === null
+  ) {
+    findings.push({
+      code: 'generation-voice-unknown',
+      scope: 'machine',
+      file: PROJECT_FILE,
+      field: 'generation.voice.runtime.command',
+      command: voiceCommand,
+      message:
+        `${PROJECT_FILE}: generation.voice.runtime.command ${show(voiceCommand)} is not a program on ` +
+        'this machine - a run starts the program that speaks, so install it or name another',
     });
   }
 
