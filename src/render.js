@@ -69,7 +69,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 
-import { DRAWN_TYPES } from './assemble.js';
+import { DRAWN_TYPES, TRANSITION_SECONDS, TRANSITIONS } from './assemble.js';
 import { DEFAULT_KIT, BrandError, applyBrand, listBrandKits, readBrandKit } from './brand.js';
 import { CLIP_DEFAULTS, framesOf, sceneFrames, secondsOf, shownSeconds, startFrames } from './formats.js';
 import { OverlayError, fontFile, overlayFrame, planOverlays } from './overlays.js';
@@ -110,7 +110,18 @@ export const PREVIEW_FILE = 'edit/preview.mp4';
 export const PREVIEW_LONG_EDGE = 480;
 
 /** How long a `fade` join lasts, before it is shortened to fit a scene shorter than it. */
-export const FADE_SECONDS = 0.5;
+export const FADE_SECONDS = TRANSITION_SECONDS.fade;
+
+/** The ffmpeg `xfade` transition each named join draws, one distinct filter per join. */
+export const XFADE_TRANSITIONS = Object.freeze({
+  fade: 'fade',
+  dissolve: 'dissolve',
+  wipe: 'wipeleft',
+  slide: 'slideleft',
+  zoom: 'zoomin',
+  circle: 'circleopen',
+  flash: 'fadewhite',
+});
 
 /**
  * The colour a drawn scene - a title card, a placeholder - is filled with when the kit states no
@@ -225,15 +236,15 @@ function round(value) {
 }
 
 /**
- * The frames a fade between two scenes lasts: `FADE_SECONDS` at the film's rate, and never more than
- * half of either scene.
+ * The frames a join of `kind` between two scenes lasts: that transition's default length at the
+ * film's rate, and never more than half of either scene.
  *
- * Whole frames, because a fade is a join on the same grid as the scenes it joins - a transition of
- * half a frame is one the encoder would place wherever it liked, and the total it leaves would drift
- * off the grid by a sliver at every fade in the film.
+ * Whole frames, because a join sits on the same grid as the scenes it joins - a transition of half a
+ * frame is one the encoder would place wherever it liked, and the total it leaves would drift off the
+ * grid by a sliver at every join in the film.
  */
-function fadeFrames(before, after, fps) {
-  const stated = framesOf(FADE_SECONDS, fps) ?? 0;
+function joinFrames(kind, before, after, fps) {
+  const stated = framesOf(TRANSITION_SECONDS[kind] ?? 0, fps) ?? 0;
   return Math.max(0, Math.min(stated, Math.floor(before / 2), Math.floor(after / 2)));
 }
 
@@ -553,7 +564,7 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
       frames,
       start_seconds: shownSeconds(start, fitted.fps),
       duration_seconds: shownSeconds(frames, fitted.fps),
-      transition_in: transition === 'fade' ? 'fade' : 'cut',
+      transition_in: transition !== null && TRANSITIONS.includes(transition) ? transition : 'cut',
       drawn,
       still: !drawn && imageInput(named),
       clip: clipOf(scene),
@@ -577,16 +588,16 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   scenes.forEach((scene, index) => {
     if (index === 0) return;
 
-    if (scene.transition_in !== 'fade') {
+    if (scene.transition_in === 'cut') {
       joins.push({ index, kind: 'cut' });
       at += scene.frames;
       return;
     }
 
-    const overlap = fadeFrames(scenes[index - 1].frames, scene.frames, fitted.fps);
+    const overlap = joinFrames(scene.transition_in, scenes[index - 1].frames, scene.frames, fitted.fps);
     joins.push({
       index,
-      kind: 'fade',
+      kind: scene.transition_in,
       overlap: secondsOf(overlap, fitted.fps),
       offset: secondsOf(at - overlap, fitted.fps),
     });
@@ -998,9 +1009,9 @@ export function filterText(plan) {
     const out = position === plan.joins.length - 1 ? '[v]' : `[x${position + 1}]`;
     const script = `[s${join.index}]`;
     lines.push(
-      join.kind === 'fade'
-        ? `${held}${script}xfade=transition=fade:duration=${join.overlap}:offset=${join.offset}${out}`
-        : `${held}${script}concat=n=2:v=1:a=0${out}`,
+      join.kind === 'cut'
+        ? `${held}${script}concat=n=2:v=1:a=0${out}`
+        : `${held}${script}xfade=transition=${XFADE_TRANSITIONS[join.kind]}:duration=${join.overlap}:offset=${join.offset}${out}`,
     );
     held = out;
   });

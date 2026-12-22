@@ -77,7 +77,18 @@ export const DRAWN_TYPES = Object.freeze(['title_card', 'placeholder']);
  * states the closed list under `## Transition types`, beside the visual types it is shaped after -
  * `test/formats.test.js` holds that section and this list to the same names in the same order.
  */
-export const TRANSITIONS = Object.freeze(['cut', 'fade']);
+export const TRANSITION_SECONDS = Object.freeze({
+  cut: 0,
+  fade: 0.5,
+  dissolve: 0.75,
+  wipe: 0.5,
+  slide: 0.5,
+  zoom: 0.5,
+  circle: 0.75,
+  flash: 0.25,
+});
+
+export const TRANSITIONS = Object.freeze(Object.keys(TRANSITION_SECONDS));
 
 /** The transition the first scene of a cut opens with: out of nothing, so a fade rather than a cut. */
 export const OPENING_TRANSITION = 'fade';

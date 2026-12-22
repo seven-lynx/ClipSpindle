@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { assembleProject } from '../src/assemble.js';
+import { TRANSITIONS, TRANSITION_SECONDS, assembleProject } from '../src/assemble.js';
 import { applyBrand, BRAND_DIRECTORY, writeBrandKit } from '../src/brand.js';
 import {
   CAPTION_EXTENSION,
@@ -47,6 +47,7 @@ import {
   PREVIEW_FILE,
   PREVIEW_LONG_EDGE,
   RenderError,
+  XFADE_TRANSITIONS,
   filterText,
   fitFrame,
   planRender,
@@ -55,6 +56,7 @@ import {
   scaleFrame,
 } from '../src/render.js';
 import { updateScene, writeStoryboard } from '../src/storyboard.js';
+import { timelineOf, writeTimeline } from '../src/timeline.js';
 import { parse, toValue } from '../src/yaml.js';
 
 /** A temporary directory, removed when the test ends. */
@@ -619,6 +621,61 @@ test('a scene shorter than a fade takes half of itself instead', (t) => {
   const plan = planRender({ dir: faded(dir) });
 
   assert.equal(plan.joins[0].kind, 'fade');
+  assert.equal(plan.joins[0].overlap, 7 / 24, 'half of the shorter scene, in whole frames: 7 of 14');
+});
+
+test('each of the eight joins renders as its own transition and fade keeps its number', (t) => {
+  const filters = new Map();
+  for (const name of TRANSITIONS) {
+    const dir = cut(t);
+    const timeline = timelineOf({ dir });
+    writeTimeline({
+      dir,
+      scenes: timeline.scenes.map((scene, index) => ({
+        id: scene.id,
+        start_frame: scene.start_frame,
+        transition_in: index === 0 ? scene.transition_in : index === 1 ? name : 'cut',
+      })),
+    });
+
+    const plan = planRender({ dir });
+    assert.equal(plan.scenes[1].transition_in, name);
+    const script = filterText(plan);
+
+    if (name === 'cut') {
+      assert.ok(script.includes('[s0][s1]concat=n=2:v=1:a=0'), script);
+      continue;
+    }
+
+    const filter = XFADE_TRANSITIONS[name];
+    assert.ok(filter !== undefined && !filters.has(filter), `${name} draws as its own transition`);
+    filters.set(filter, name);
+    assert.equal(plan.joins[0].kind, name);
+    assert.equal(plan.joins[0].overlap, TRANSITION_SECONDS[name]);
+    assert.ok(
+      script.includes(`xfade=transition=${filter}:duration=${TRANSITION_SECONDS[name]}`),
+      `${name} renders as ${filter}: ${script}`,
+    );
+  }
+  assert.equal(TRANSITION_SECONDS.fade, 0.5, 'fade keeps the half second it has always had');
+});
+
+test('a join longer than half its scene is shortened rather than swallowing it', (t) => {
+  const dir = cut(t);
+  updateScene(dir, 'scene-02', { duration_seconds: 0.6 });
+  assembleProject({ dir });
+  const timeline = timelineOf({ dir });
+  writeTimeline({
+    dir,
+    scenes: timeline.scenes.map((scene, index) => ({
+      id: scene.id,
+      start_frame: scene.start_frame,
+      transition_in: index === 0 ? scene.transition_in : index === 1 ? 'dissolve' : 'cut',
+    })),
+  });
+
+  const plan = planRender({ dir });
+  assert.equal(plan.joins[0].kind, 'dissolve');
   assert.equal(plan.joins[0].overlap, 7 / 24, 'half of the shorter scene, in whole frames: 7 of 14');
 });
 

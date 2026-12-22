@@ -335,7 +335,7 @@ records the two numbers, and until then a reader is told nobody has said they lo
 A scene whose visual is a moving clip may state `visual.clip` to choose the window it cuts from and
 how it fills a beat longer than the clip:
 
-```yaml
+```text
     visual:
       type: generated_video
       source: "assets/generated/scene-01.mp4"
@@ -878,14 +878,23 @@ A scene's `transition_in` is one of these and nothing else. The list is closed f
 visual types are: a transition it does not hold is one the renderer has no way to draw, so a cut that
 names one is refused rather than rendered as something else.
 
-| Transition | What it does |
-|---|---|
-| `cut` | The next scene starts where the last one ended: the transition every scene after the first joins with. |
-| `fade` | The next scene arrives over the fade length, and the two scenes overlap by it: the transition the first scene opens with, because there is nothing before it to cut from. |
+| Transition | What it does | Default join (s) |
+|---|---|---|
+| `cut` | The next scene starts where the last one ended: the transition every scene after the first joins with. | `0` |
+| `fade` | The next scene arrives over the fade length, and the two scenes overlap by it: the transition the first scene opens with, because there is nothing before it to cut from. | `0.5` |
+| `dissolve` | The two scenes mix through each other. | `0.75` |
+| `wipe` | The next scene wipes across the last from the left. | `0.5` |
+| `slide` | The next scene slides in from the left over the last. | `0.5` |
+| `zoom` | The next scene zooms in over the last. | `0.5` |
+| `circle` | The next scene opens in a circle over the last. | `0.75` |
+| `flash` | The next scene arrives through a flash to white. | `0.25` |
 
-A film with a fade in it is therefore that much shorter than the cut's start times say, which is why
-`duration_seconds` in the delivery record reports what the film really is rather than what the
-schedule promised.
+Every join except `cut` overlaps the two scenes by its default length, and a join longer than half
+of either scene is shortened to half the shorter one rather than swallowing it. The renderer maps
+each name to its own ffmpeg `xfade` transition (`fade`, `dissolve`, `wipeleft`, `slideleft`, `zoomin`,
+`circleopen`, `fadewhite`), so each join draws as itself. A film with a join in it is therefore that
+much shorter than the cut's start times say, which is why `duration_seconds` in the delivery record
+reports what the film really is rather than what the schedule promised.
 
 ## Asset states
 

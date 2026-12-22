@@ -108,7 +108,11 @@ const cutText = (dir) => readFileSync(join(dir, ROUGH_CUT_FILE), 'utf8').replace
 test('the cut is edit/rough-cut.yaml, and the two lists it reads are closed', () => {
   assert.equal(ROUGH_CUT_FILE, 'edit/rough-cut.yaml', 'the path docs/formats.md gives the edit data');
   assert.deepEqual(DRAWN_TYPES, ['title_card', 'placeholder'], 'the scenes a cut places with no file');
-  assert.deepEqual(TRANSITIONS, ['cut', 'fade'], 'the transitions a cut knows how to draw');
+  assert.deepEqual(
+    TRANSITIONS,
+    ['cut', 'fade', 'dissolve', 'wipe', 'slide', 'zoom', 'circle', 'flash'],
+    'the eight joins a cut knows how to draw',
+  );
   assert.equal(OPENING_TRANSITION, 'fade', 'a cut opens out of nothing');
   assert.equal(CUT_TRANSITION, 'cut', 'and continues without a join a viewer has to wait through');
 
@@ -368,14 +372,14 @@ test('a transition the renderer cannot draw is refused, and the file is left as 
     'scenes:',
     '  - id: scene-01',
     '    start_seconds: 0',
-    '    transition_in: "dissolve"',
+    '    transition_in: "spiral"',
     '',
   ].join('\n');
   writeFileSync(join(dir, ROUGH_CUT_FILE), before);
 
   assert.throws(() => assembleProject({ dir }), (error) => {
     assert.ok(error instanceof AssembleError);
-    assert.match(error.message, /scene-01 transition_in "dissolve" is not one of cut, fade/);
+    assert.match(error.message, /scene-01 transition_in "spiral" is not one of cut, fade, dissolve/);
     return true;
   });
 

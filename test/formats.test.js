@@ -28,7 +28,7 @@ import test from 'node:test';
 
 import { DEFAULT_CALL_LIMIT_MS } from '../src/backends/local.js';
 import { BACKEND_NAMES } from '../src/backends/select.js';
-import { TRANSITIONS } from '../src/assemble.js';
+import { TRANSITIONS, TRANSITION_SECONDS } from '../src/assemble.js';
 import {
   BRAND_DIRECTORY,
   CAPTION_RANGES,
@@ -322,6 +322,18 @@ test('the doc and the module name the same shot styles', () => {
 // snake_case shape: the list is the order a cut reaches them in, and `tableCells` reads it.
 test('the doc and the module name the same transitions', () => {
   assert.deepEqual(tableCells(section('Transition types')), [...TRANSITIONS]);
+});
+
+test('the eight joins are the closed list, and fade keeps its half second', () => {
+  assert.equal(TRANSITIONS.length, 8);
+  assert.equal(new Set(TRANSITIONS).size, TRANSITIONS.length, 'no join is listed twice');
+  assert.ok(Object.isFrozen(TRANSITIONS));
+  assert.ok(Object.isFrozen(TRANSITION_SECONDS));
+  assert.equal(TRANSITION_SECONDS.fade, 0.5, 'fade keeps the number it has');
+  assert.equal(TRANSITION_SECONDS.cut, 0);
+  for (const name of TRANSITIONS.filter((entry) => entry !== 'cut')) {
+    assert.ok(TRANSITION_SECONDS[name] > 0, `${name} states a default length`);
+  }
 });
 
 test('the doc and the module name the same aspect ratios', () => {

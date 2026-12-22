@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A clip has a window — a scene may state `visual.clip` with
+- **pending** · 2026-12-21 · Eight joins — `TRANSITIONS` is now the closed list `cut`, `fade`,
+  `dissolve`, `wipe`, `slide`, `zoom`, `circle` and `flash`, each with its default length in
+  `TRANSITION_SECONDS` (`fade` keeps its `0.5`), and the renderer maps each join to its own ffmpeg
+  `xfade` transition while `cut` stays `concat`. A join longer than half of either scene is shortened
+  to half the shorter one rather than swallowing it, an unknown name is refused with the eight names,
+  and the timeline reads and writes every join. `docs/formats.md` states the table and defaults.
+  Proved by `test/formats.test.js`, `test/render.test.js` and `test/timeline.test.js`.
+
+- **a877067** · 2026-12-21 · A clip has a window — a scene may state `visual.clip` with
   `in_point_seconds`, `slow_down` and `hold`, and the render graph cuts that window with `trim`,
   stretches it at the stated playback rate with `setpts`, and holds the last frame with `tpad`
   when the clip is shorter than its beat rather than ending early. Two scenes naming one clip
