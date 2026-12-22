@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · The kit states its motion —
+- **pending** · 2026-12-22 · A lower third —
+  a kit may state named `lower_third` entries with a `name` and `title`, and a scene names one in
+  `lower_third`. The overlay planner gives it `LOWER_THIRD_SECONDS` of a band of its own, derived
+  clear of every caption band and reserved from the card's room, and the renderer draws a `drawbox`
+  in the kit's accent with the words in its type. A missing entry is `lower-third-missing`; an
+  overflowing one is `overlay-overflow`. `docs/formats.md` states the block, scene field and bands.
+  Proved by `test/overlays.test.js` and `test/render.test.js`.
+
+- **765d3d0** · 2026-12-22 · The kit states its motion —
   `motion` is now a known kit block stating `move`, `join` and `grade`, each held to a closed list:
   `SHOT_CAMERAS`, `TRANSITIONS` and `GRADES`. A scene stating no camera inherits `motion.move`, a
   cut entry stating no transition inherits `motion.join` after the opening fade, and the plan and

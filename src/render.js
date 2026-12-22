@@ -757,7 +757,12 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   // for its own frame, the way a card's rectangle is scaled rather than placed twice.
   let overlays;
   try {
-    overlays = planOverlays({ dir: loaded.dir, font: typeFile, theme: brand?.captions ?? null });
+    overlays = planOverlays({
+      dir: loaded.dir,
+      font: typeFile,
+      theme: brand?.captions ?? null,
+      lowerThirds: brand?.lower_third ?? null,
+    });
   } catch (error) {
     if (error instanceof OverlayError) throw new RenderError(error.message, error);
     throw error;
@@ -772,6 +777,14 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   // `src/overlays.js` measured against the project's resolution is that module's answer, and
   // `filterText` draws it rather than measuring the words a second time.
   const titles = overlays.titles.map((layer) => ({
+    ...layer,
+    rect: layer.rect === null ? null : scaleRect(layer.rect, overlays.frame, frame),
+    line_height: scalePixels(layer.line_height, overlays.frame, frame),
+    row_height: scalePixels(layer.row_height, overlays.frame, frame),
+  }));
+
+  // The lower thirds ride the report the same way, moved into the frame this film is drawn in.
+  const lower_thirds = overlays.lower_thirds.map((layer) => ({
     ...layer,
     rect: layer.rect === null ? null : scaleRect(layer.rect, overlays.frame, frame),
     line_height: scalePixels(layer.line_height, overlays.frame, frame),
@@ -800,7 +813,12 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   // names fonts yet neither a file nor a family is the only way to reach it. Reported once, here, so a
   // film with three cards says `overlay-font-missing` once rather than once per card.
   const font = titleFont(brand);
-  if (font === null && brand !== null && brand.fonts.length > 0 && titles.some((layer) => layer.placed)) {
+  if (
+    font === null &&
+    brand !== null &&
+    brand.fonts.length > 0 &&
+    (titles.some((layer) => layer.placed) || lower_thirds.some((layer) => layer.placed))
+  ) {
     addFinding(missingFont(brand.relative));
   }
 
@@ -833,6 +851,7 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
     audio,
     sfx,
     titles,
+    lower_thirds,
     captions,
     brand,
     grade: brand?.grade ?? DEFAULT_GRADE,
@@ -1043,6 +1062,33 @@ function drawtexts(layer, { color, font, theme = null, enable = null }) {
   );
 }
 
+/** The filled rectangle an accent shape becomes, with the same enable window as its words. */
+function drawbox(rect, { color, enable = null }) {
+  return [
+    `drawbox=x=${rect.x}`,
+    `y=${rect.y}`,
+    `w=${rect.width}`,
+    `h=${rect.height}`,
+    `color=${escapeGraph(color)}`,
+    't=fill',
+    ...(enable === null ? [] : [`enable=${escapeGraph(`between(t,${enable.from},${enable.to})`)}`]),
+  ].join(':');
+}
+
+/**
+ * The two colours a lower third is drawn in: the kit's accent fills the band, and the words take the
+ * kit's background role on it. A kit with no accent falls back to a black band and its text role, so
+ * the text is never black on black.
+ */
+function lowerThirdColors(plan) {
+  const accent = plan.brand?.colors?.accent;
+  const stated = typeof accent === 'string' && accent !== '';
+  return {
+    shape: stated ? accent : DRAWN_BACKGROUND,
+    text: stated ? brandColor(plan, 'background', DRAWN_BACKGROUND) : brandColor(plan, 'text', DRAWN_TEXT),
+  };
+}
+
 /** The logo a plan draws, or `null` when the kit states none or its file is not there. */
 function placedLogo(plan) {
   const logo = plan.brand?.logo ?? null;
@@ -1098,6 +1144,7 @@ export function filterText(plan) {
   const logoInput = plan.scenes.length + tracks.length + soundCues.length;
   const cards = new Map();
   const cues = new Map();
+  const lowerThirds = new Map();
 
   // One card per scene: a drawn scene states one `on_screen_text`, and a layer that did not fit keeps
   // no rectangle to be drawn in - its `overlay-overflow` finding is the whole of what it says.
@@ -1114,6 +1161,14 @@ export function filterText(plan) {
     if (layer.placed && layer.rect !== null) {
       if (!cues.has(layer.scene)) cues.set(layer.scene, []);
       cues.get(layer.scene).push(layer);
+    }
+  }
+
+  // One lower third per scene: a scene names one in the storyboard, and a layer whose words did not
+  // fit keeps no rectangle to be drawn in.
+  for (const layer of plan.lower_thirds ?? []) {
+    if (layer.placed && layer.rect !== null && !lowerThirds.has(layer.scene)) {
+      lowerThirds.set(layer.scene, layer);
     }
   }
 
@@ -1152,6 +1207,15 @@ export function filterText(plan) {
 
     const card = cards.get(scene.id);
     if (card !== undefined) chain.push(...drawtexts(card, { color: layerColor(plan, card), font }));
+
+    const lower = lowerThirds.get(scene.id);
+    if (lower !== undefined) {
+      const local = (seconds) => Math.max(0, Math.round((seconds - scene.start_seconds) * 1000) / 1000);
+      const enable = { from: local(lower.start_seconds), to: local(lower.end_seconds) };
+      const colors = lowerThirdColors(plan);
+      chain.push(drawbox(lower.rect, { color: colors.shape, enable }));
+      chain.push(...drawtexts(lower, { color: colors.text, font, enable }));
+    }
 
     const sceneCues = cues.get(scene.id) ?? [];
     if (sceneCues.length > 0) {

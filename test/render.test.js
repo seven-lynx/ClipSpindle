@@ -40,7 +40,7 @@ import {
   srtText,
 } from '../src/export.js';
 import { initProject } from '../src/init.js';
-import { planOverlays } from '../src/overlays.js';
+import { LOWER_THIRD_SECONDS, planOverlays } from '../src/overlays.js';
 import { planProject } from '../src/planner.js';
 import { PROJECT_FILE, ROUGH_CUT_FILE, STORYBOARD_FILE, readProject } from '../src/project.js';
 import {
@@ -1210,6 +1210,51 @@ test('a missing logo is reported once for the whole film', (t) => {
   assert.equal(missing[0].message, `brands/default.yaml: logo "${path}" is not a file`);
   assert.equal(plan.brand.logo.presence, 'missing');
   assert.equal(filterText(plan).includes('overlay='), false, 'and there is no logo to draw');
+});
+
+test('a kit lower third is drawn as an accent band with the name and title in the kit type', (t) => {
+  const dir = cut(t);
+  const path = fontFile(dir);
+  writeBrandKit({
+    dir,
+    kit: {
+      ...KIT,
+      fonts: [{ family: 'Inter', path }],
+      lower_third: { founder: { name: 'Maya Chen', title: 'Founder, Acme' } },
+    },
+  });
+  updateScene(dir, 'scene-01', { lower_third: 'founder' });
+
+  const plan = planRender({ dir });
+  const lower = plan.lower_thirds.find((layer) => layer.scene === 'scene-01');
+  const script = filterText(plan);
+
+  assert.ok(lower, 'the scene names the lower third it draws');
+  assert.equal(lower.start_seconds, 0);
+  assert.equal(lower.end_seconds, LOWER_THIRD_SECONDS, 'up for three seconds');
+  assert.deepEqual(lower.lines, ['Maya Chen', 'Founder, Acme']);
+  assert.deepEqual(plan.brand.lower_third, {
+    founder: { name: 'Maya Chen', title: 'Founder, Acme' },
+  });
+  assert.ok(
+    script.includes(
+      `drawbox=x=${lower.rect.x}:y=${lower.rect.y}:w=${lower.rect.width}:h=${lower.rect.height}:` +
+        `color=${KIT.colors.accent}:t=fill:enable=between(t\\,0\\,${LOWER_THIRD_SECONDS})`,
+    ),
+    script,
+  );
+  assert.ok(script.includes('drawtext=text=Maya Chen:fontfile='), script);
+  assert.ok(script.includes('inter.ttf'), 'the kit type draws the name');
+  assert.ok(script.includes('text=Founder\\, Acme'), 'and the title is drawn beside it');
+  assert.ok(script.includes(`fontcolor=${KIT.colors.background}`), 'on the accent band');
+
+  const preview = planRender({ dir, longEdge: PREVIEW_LONG_EDGE });
+  const scaled = preview.lower_thirds.find((layer) => layer.scene === 'scene-01');
+  assert.ok(scaled.rect.width < lower.rect.width, 'a preview draws the same lower third smaller');
+  assert.ok(
+    Math.abs(scaled.rect.y / preview.frame.height - lower.rect.y / plan.frame.height) < 0.01,
+    'at the same place in the picture',
+  );
 });
 
 test('a project with no kit draws the card in the colour this build has always used', (t) => {

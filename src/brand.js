@@ -87,7 +87,16 @@ export const COLOR_ROLES = Object.freeze(['background', 'text', 'accent']);
 export const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 /** The blocks a kit is written in, in the order the file prints them. */
-const KIT_FIELDS = Object.freeze(['colors', 'logo', 'fonts', 'end_card', 'captions', 'look', 'motion']);
+const KIT_FIELDS = Object.freeze([
+  'colors',
+  'logo',
+  'fonts',
+  'end_card',
+  'captions',
+  'look',
+  'motion',
+  'lower_third',
+]);
 
 export { DEFAULT_GRADE };
 
@@ -140,6 +149,14 @@ const LOOK_KEYS = Object.freeze(['style', 'style_prefix', 'grade']);
  * the plan and task record. Each answers to a closed list from `src/formats.js`.
  */
 const MOTION_KEYS = Object.freeze(['move', 'join', 'grade']);
+
+/**
+ * The fields a named lower third states, in the order `docs/formats.md` prints them.
+ *
+ * A lower third is a name and a title on a band the kit's accent fills. The block holds named entries
+ * so a scene names which one it draws rather than carrying its typography.
+ */
+const LOWER_THIRD_KEYS = Object.freeze(['name', 'title']);
 
 /** The keys a `captions` block states, in the order `docs/formats.md` prints them. */
 const CAPTION_KEYS = Object.freeze(['position', 'scale', 'color', 'stroke', 'background']);
@@ -358,6 +375,41 @@ function checked(relative, kit) {
         `${relative}: motion.${field} ${show(value)} is not a ${kind} this build draws - ` +
           `the ${kind}s there are ${list.join(', ')}`,
       );
+    }
+  }
+
+  if (kit.lower_third !== undefined) {
+    if (!isBlock(kit.lower_third)) {
+      throw new BrandError(`${relative}: lower_third is not a block - lower_third names entries by name`);
+    }
+
+    for (const [name, entry] of Object.entries(kit.lower_third)) {
+      if (!WORD.test(name)) {
+        throw new BrandError(
+          `${relative}: lower_third key ${show(name)} is not a name - a lower third is a word`,
+        );
+      }
+      if (!isBlock(entry)) {
+        throw new BrandError(
+          `${relative}: lower_third.${name} is not a block - it names a name and a title`,
+        );
+      }
+      for (const field of Object.keys(entry)) {
+        if (!LOWER_THIRD_KEYS.includes(field)) {
+          throw new BrandError(
+            `${relative}: lower_third.${name}.${field} is not a field of a lower third - ` +
+              `lower_third states ${LOWER_THIRD_KEYS.join(', ')}`,
+          );
+        }
+      }
+      for (const field of LOWER_THIRD_KEYS) {
+        if (typeof entry[field] !== 'string' || entry[field].trim() === '') {
+          throw new BrandError(
+            `${relative}: lower_third.${name}.${field} is not a sentence - ` +
+              'a lower third states a name and a title',
+          );
+        }
+      }
     }
   }
 
@@ -923,13 +975,13 @@ function summarise({ name, colors, logo, fonts, end_card, findings }) {
 /**
  * Apply the kit the project holds under `name` to a frame.
  *
- * Returns `{ dir, name, relative, colors, logo, fonts, end_card, captions, look, motion, grade,
- * findings, ok, summary }`: the colours the kit states by role, the logo and the fonts with where each
- * file is, the end card placed in the frame, the caption theme resolved against that same frame, the
- * stated look and motion, the grade the film is cut under, and every fault that keeps one of them from
- * being drawn. Nothing is written and nothing is copied - one kit, applied at whichever frame a caller
- * is drawing, which is what "by name across exports" buys: a second format asks again rather than
- * making a second kit.
+ * Returns `{ dir, name, relative, colors, logo, fonts, end_card, captions, look, motion, lower_third,
+ * grade, findings, ok, summary }`: the colours the kit states by role, the logo and the fonts with
+ * where each file is, the end card placed in the frame, the caption theme resolved against that same
+ * frame, the stated look, motion and named lower thirds, the grade the film is cut under, and every
+ * fault that keeps one of them from being drawn. Nothing is written and nothing is copied - one kit,
+ * applied at whichever frame a caller is drawing, which is what "by name across exports" buys: a
+ * second format asks again rather than making a second kit.
  *
  * The frame is the project's own `output.resolution` unless a caller passes one, so an export that
  * renders a different size draws the same kit rather than a kit of its own.
@@ -971,6 +1023,7 @@ export function applyBrand({ dir, name = DEFAULT_KIT, frame = null } = {}) {
     captions,
     look: kit.look ?? null,
     motion: kit.motion ?? null,
+    lower_third: kit.lower_third ?? null,
     grade: kit.motion?.grade ?? kit.look?.grade ?? DEFAULT_GRADE,
     findings,
     ok: findings.length === 0,

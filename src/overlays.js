@@ -99,6 +99,17 @@ export const SAFE_MARGIN = 0.06;
 /** The band overlay text is placed in: the lower third, as fractions of the frame's height. */
 export const CAPTION_BAND = Object.freeze({ top: 0.62, bottom: 0.9 });
 
+/** How long a scene's lower third stays on screen, in seconds. */
+export const LOWER_THIRD_SECONDS = 3;
+
+/**
+ * The band a lower third sits in when the caption is not on the bottom band.
+ *
+ * It is the bottom of the safe area, clear of a top or center caption and leaving the card room
+ * above it for a title card.
+ */
+export const LOWER_THIRD_BAND = Object.freeze({ top: 0.72, bottom: 0.9 });
+
 /**
  * The three places a caption may sit in the picture, the third being the band this build draws in.
  *
@@ -120,6 +131,23 @@ export const CAPTION_BANDS = Object.freeze({
   top: Object.freeze({ top: 0.06, bottom: 0.34 }),
   center: Object.freeze({ top: 0.36, bottom: 0.64 }),
   bottom: CAPTION_BAND,
+});
+
+/**
+ * The band a lower third sits in, keyed by where the caption sits.
+ *
+ * A bottom caption already owns the lower third of the picture, so the mark sits just above it; every
+ * other place leaves the bottom band free. The rows are derived from `CAPTION_BANDS` and
+ * `LOWER_THIRD_BAND` rather than written twice, for the reason `CARD_BANDS` is.
+ */
+export const LOWER_THIRD_BANDS = Object.freeze({
+  top: LOWER_THIRD_BAND,
+  center: LOWER_THIRD_BAND,
+  bottom: Object.freeze({
+    top: CAPTION_BANDS.bottom.top - (LOWER_THIRD_BAND.bottom - LOWER_THIRD_BAND.top),
+    bottom: CAPTION_BANDS.bottom.top,
+  }),
+  none: LOWER_THIRD_BAND,
 });
 
 /**
@@ -423,6 +451,19 @@ export function cardBand(height, position) {
 }
 
 /**
+ * The band a lower third sits in, in the pixels of a picture, for the place the caption sits - or
+ * for none. A place no row answers for falls back to `none`, for the reason `cardBand` does.
+ */
+export function lowerThirdBand(height, position) {
+  const fractions = LOWER_THIRD_BANDS[position ?? 'none'] ?? LOWER_THIRD_BANDS.none;
+
+  return {
+    top: Math.round(height * fractions.top),
+    bottom: Math.round(height * fractions.bottom),
+  };
+}
+
+/**
  * The frame an overlay is placed in: the picture the project's ratio is drawn in, the margin text keeps
  * from the sides, and the three numbers the safe area gives a line of text - how wide an average glyph
  * is, how many characters fit across one line, and how many lines the band holds.
@@ -543,8 +584,23 @@ function captionFrame(frame, theme) {
  * that needs more is reported `overlay-overflow` rather than drawn over the caption it shares the scene
  * with, which is the same refusal a caption too long for its band gets.
  */
-function cardFrame(frame, position) {
-  const band = cardBand(frame.height, position);
+function cardFrame(frame, position, lowerThird = null) {
+  let band = cardBand(frame.height, position);
+
+  if (lowerThird !== null && lowerThird.top >= band.top && lowerThird.bottom <= band.bottom) {
+    band = { top: band.top, bottom: lowerThird.top };
+  }
+
+  return {
+    ...frame,
+    band,
+    max_lines: Math.max(1, Math.floor((band.bottom - band.top) / frame.line_height)),
+  };
+}
+
+/** The frame a lower third is wrapped and placed in: the film's line height and its own band. */
+function lowerThirdFrame(frame, position) {
+  const band = lowerThirdBand(frame.height, position);
 
   return {
     ...frame,
@@ -869,7 +925,7 @@ function centredRect(lineCount, frame) {
 
 /** The finding that says overlay text does not fit, in the words a person can act on. */
 function overflowing({ id, field, reason, overlong, lines, frame }) {
-  const noun = field === 'on_screen_text' ? 'card' : 'caption';
+  const noun = field === 'on_screen_text' ? 'card' : field === 'lower_third' ? 'lower third' : 'caption';
 
   return {
     code: 'overlay-overflow',
@@ -925,6 +981,65 @@ function textLayer({ id, field, text, timing, frame, place = rectOf }) {
   };
 }
 
+/**
+ * One named lower third on its scene: its name and title wrapped onto the band's lines, the rectangle
+ * the accent shape fills, and the seconds it is up - or, when the words do not fit, every word kept,
+ * no rectangle, and the finding that says so.
+ */
+function lowerThirdLayer({ id, entry, timing, frame }) {
+  const name = statedText(entry?.name);
+  const title = statedText(entry?.title);
+  if (name === null || title === null) return { layer: null, finding: null };
+
+  const lines = [
+    ...wrapOverlayText(name, frame.chars_per_line),
+    ...wrapOverlayText(title, frame.chars_per_line),
+  ];
+  const overlong = lines.find((line) => overlayTextWidth(line) > frame.chars_per_line) ?? null;
+  const reason = overlong !== null ? 'word-too-long' : lines.length > frame.max_lines ? 'too-many-lines' : null;
+  const fits = reason === null;
+  const height = lines.length * frame.line_height;
+
+  return {
+    layer: {
+      ...timing,
+      name,
+      title,
+      lines,
+      rect: fits
+        ? {
+            x: frame.margin,
+            y: frame.band.top + Math.round((frame.band.bottom - frame.band.top - height) / 2),
+            width: frame.width - frame.margin * 2,
+            height,
+          }
+        : null,
+      placed: fits,
+      line_height: frame.line_height,
+      row_height: frame.line_height,
+    },
+    finding: fits ? null : overflowing({ id, field: 'lower_third', reason, overlong, lines, frame }),
+  };
+}
+
+/** The finding that says a scene names a lower third the kit does not state. */
+function missingLowerThird({ id, name, lowerThirds }) {
+  const held = Object.keys(lowerThirds ?? {});
+
+  return {
+    code: 'lower-third-missing',
+    file: STORYBOARD_FILE,
+    scene: id,
+    field: 'lower_third',
+    name,
+    message:
+      `${STORYBOARD_FILE}: ${id} lower_third ${show(name)} is not in the kit - ` +
+      (held.length === 0
+        ? 'the kit states no lower third'
+        : `the lower thirds it states are ${held.join(', ')}`),
+  };
+}
+
 /** The scenes of the storyboard by the label the cut refers to them by. */
 function scenesById(storyboard) {
   const scenes = new Map();
@@ -938,11 +1053,12 @@ function scenesById(storyboard) {
 const count = (value, word) => `${value} ${value === 1 ? word : `${word}s`}`;
 
 /** What the overlays add up to, in one sentence: the line that closes the report. */
-function summarise({ audio, captions, titles, findings }) {
+function summarise({ audio, captions, titles, lower_thirds, findings }) {
   const named = ['narration', 'music'].filter((field) => audio[field] !== null);
   const parts = [
     captions.enabled ? count(captions.cues.length, 'caption') : 'captions off',
     count(titles.length, 'title card'),
+    ...(lower_thirds.length > 0 ? [count(lower_thirds.length, 'lower third')] : []),
     named.length === 0 ? 'no audio' : named.join(' and '),
   ];
 
@@ -953,11 +1069,11 @@ function summarise({ audio, captions, titles, findings }) {
 /**
  * Plan the overlays of the project in `dir`.
  *
- * Returns `{ dir, frame, audio, captions, titles, brand, findings, ok, summary }`: the frame the
- * numbers were computed against, the narration and music rows, the caption block with one cue per
- * sentence a scene says, one card per scene drawn from its own text, the brand kit, and every
- * fault that keeps a layer from being placed. Nothing is written - the report is what a renderer
- * draws from and what a person reads.
+ * Returns `{ dir, frame, audio, captions, titles, lower_thirds, brand, findings, ok, summary }`: the
+ * frame the numbers were computed against, the narration and music rows, the caption block with one
+ * cue per sentence a scene says, one card per scene drawn from its own text, each lower third a scene
+ * names, the brand kit, and every fault that keeps a layer from being placed. Nothing is written - the
+ * report is what a renderer draws from and what a person reads.
  *
  * `font` is the file the film's type is drawn from, which the caller reads from the kit: a caption is
  * wrapped to the budget that file's metrics allow, and a caller that names none gets the estimate and
@@ -970,6 +1086,10 @@ function summarise({ audio, captions, titles, findings }) {
  * and line height with nothing drawn around the words - so a project that wrote no kit plans the film it
  * has always planned.
  *
+ * `lowerThirds` is the kit's `lower_third` block, a map from the name a scene writes to its `{ name,
+ * title }` entry. A scene that names one the map does not hold is reported `lower-third-missing`; a
+ * layer that does not fit its band is reported and keeps no rectangle, for the rule the caption has.
+ *
  * The cut decides which scenes are in the film and where each one starts; the storyboard decides what
  * a scene says and how long it lasts. A cut entry whose scene the storyboard no longer holds, and a
  * scene whose start or length is not a number, contribute nothing: `assemble` owns both facts, and its
@@ -977,13 +1097,13 @@ function summarise({ audio, captions, titles, findings }) {
  *
  * Findings come in a fixed order, so one change in a project moves one line rather than shuffling the
  * report: the audio the cut names, then the brand kit, then each scene in cut order - its card, then
- * its caption.
+ * its lower third, then its caption.
  *
  * Throws `OverlayError` for a project with no storyboard, no cut or no frame, `ProjectError` from
  * `readProject` for a directory that is not a project or a file that will not read, and `TypeError`
  * for a dir that is not a path.
  */
-export function planOverlays({ dir, font = null, theme = null } = {}) {
+export function planOverlays({ dir, font = null, theme = null, lowerThirds = null } = {}) {
   const loaded = readProject(dir);
 
   if (loaded.storyboard === null) {
@@ -1002,19 +1122,39 @@ export function planOverlays({ dir, font = null, theme = null } = {}) {
   findings.push(...audio.findings);
 
   const brand = brandLayer(loaded.dir, loaded.project, findings);
+  const lowerThirdKit =
+    lowerThirds !== null && typeof lowerThirds === 'object' && !Array.isArray(lowerThirds)
+      ? lowerThirds
+      : {};
+  const scenes = scenesById(loaded.storyboard);
+  const lowerThirdFor = (scene) => {
+    const name = statedText(scene?.lower_third);
+    if (name === null) return null;
+    const entry = Object.prototype.hasOwnProperty.call(lowerThirdKit, name) ? lowerThirdKit[name] : null;
+    return { name, entry };
+  };
+  const hasLowerThird = scheduled.some((entry) => {
+    const id = statedText(entry?.id);
+    const scene = id === null ? undefined : scenes.get(id);
+    const named = lowerThirdFor(scene);
+    return named !== null && named.entry !== null && named.entry !== undefined;
+  });
   // The theme is resolved before a cue is wrapped, because the lines a caption is drawn on are the
   // theme's: a scale is a size the wrapping follows rather than a size painted over words placed at
   // another one.
   const resolved = theme ?? defaultCaptionTheme(frame);
   const captions = captionsLayer(loaded, resolved);
   const captionPlacement = captionFrame(frame, resolved);
+  const captionPosition = captions.enabled ? resolved.position : null;
+  const lowerThirdPlacement = lowerThirdFrame(frame, captionPosition);
   // A card is placed in the room the caption's band leaves, and in the whole safe area when the film
-  // draws no caption at all. The room is the film's rather than the scene's, so a card does not hop down
-  // the picture because the scene beside this one happens to say nothing.
-  const cardPlacement = cardFrame(frame, captions.enabled ? resolved.position : null);
-  const scenes = scenesById(loaded.storyboard);
+  // draws no caption at all; a lower third reserves its own band from that room. The room is the film's
+  // rather than the scene's, so a card does not hop down the picture because the scene beside this one
+  // happens to say nothing.
+  const cardPlacement = cardFrame(frame, captionPosition, hasLowerThird ? lowerThirdPlacement.band : null);
   const titles = [];
   const cues = [];
+  const lowerThirdLayers = [];
 
   for (const entry of scheduled) {
     const id = statedText(entry?.id);
@@ -1046,6 +1186,27 @@ export function planOverlays({ dir, font = null, theme = null } = {}) {
       if (card.finding !== null) findings.push(card.finding);
     }
 
+    const named = lowerThirdFor(scene);
+    if (named !== null) {
+      if (named.entry === null || named.entry === undefined) {
+        findings.push(missingLowerThird({ id, name: named.name, lowerThirds: lowerThirdKit }));
+      } else {
+        const placed = lowerThirdLayer({
+          id,
+          entry: named.entry,
+          timing: {
+            ...timing,
+            end_seconds: roundedSeconds(
+              Math.min(timing.end_seconds, timing.start_seconds + LOWER_THIRD_SECONDS),
+            ),
+          },
+          frame: lowerThirdPlacement,
+        });
+        if (placed.layer !== null) lowerThirdLayers.push(placed.layer);
+        if (placed.finding !== null) findings.push(placed.finding);
+      }
+    }
+
     if (captions.enabled) {
       const sentences = sentencesOf(scene?.narration);
       for (const window of sentenceWindows({
@@ -1071,6 +1232,7 @@ export function planOverlays({ dir, font = null, theme = null } = {}) {
     audio: audio.audio,
     captions: { ...captions, cues },
     titles,
+    lower_thirds: lowerThirdLayers,
     brand: brand.brand,
     findings,
   };
