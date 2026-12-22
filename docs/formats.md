@@ -1707,6 +1707,7 @@ either: exporting the same cut twice writes the same bytes.
 | `software` | The name and version of this tool, read from `package.json` rather than passed in. |
 | `path` | Where the film sits, project-relative. |
 | `duration_seconds` | What the film really is rather than what the cut's start times promised: a fade overlaps two scenes and makes the film that much shorter, and a kit's end card makes it the `held_seconds` the card is up. |
+| `loudness_lufs` | The integrated loudness the finished film measured, in LUFS, or no line at all when no meter could measure it. |
 | `scenes` | One line per segment, in the film's order, each with the `id` it had and the `duration_seconds` it drew - the kit's end card included, as `end-card`. |
 
 A `captions` line joins the record only when a caption file was written, because an export with
@@ -1873,6 +1874,12 @@ maps `[a]` at `aac` `192k`.
 The video is `libx264` in `yuv420p`, `+faststart`, closed at the length the plan reports with `-t` - a
 length that counts the cut, the fades and the card - so a music bed longer than the film cannot make a
 longer film. A delivery encodes `medium` at `crf 20`.
+
+A delivery levels its mix through `loudnorm` in one pass to the `-14` LUFS target
+(`LOUDNESS_TARGET_LUFS` in `src/quality.js`) with a `-1` dBTP true-peak ceiling
+(`TRUE_PEAK_CEILING_DB` in `src/render.js`), and the delivery record keeps the loudness the finished
+film measured as `loudness_lufs`. A preview is not levelled: it is the cut as it was drawn, and the
+two are never confused for a delivery.
 
 A render that fails removes the output it started, so the file a person opens is always a film that
 finished. An export from an earlier run is left where it is, because comparing the next attempt

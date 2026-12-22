@@ -73,6 +73,7 @@ import { DRAWN_TYPES, TRANSITION_SECONDS, TRANSITIONS } from './assemble.js';
 import { DEFAULT_GRADE, DEFAULT_KIT, BrandError, applyBrand, listBrandKits, readBrandKit } from './brand.js';
 import { CLIP_DEFAULTS, framesOf, sceneFrames, secondsOf, shownSeconds, startFrames } from './formats.js';
 import { OverlayError, fontFile, overlayFrame, planOverlays } from './overlays.js';
+import { LOUDNESS_TARGET_LUFS } from './quality.js';
 import {
   PROJECT_FILE,
   ROUGH_CUT_FILE,
@@ -129,6 +130,14 @@ export const DEFAULT_MUSIC_GAIN_DB = -12;
 export const DUCK_THRESHOLD = 0.05;
 export const DUCK_RATIO = 8;
 export const DUCK_RELEASE_MS = 250;
+
+/**
+ * The true-peak ceiling a delivery is levelled to, in dBTP, beside the `-14` LUFS target.
+ *
+ * `loudnorm` takes the target as `I` and the ceiling as `TP` in one pass; the same number is stated
+ * under `## Preview and render` in `docs/formats.md`.
+ */
+export const TRUE_PEAK_CEILING_DB = -1;
 
 /** The ffmpeg `xfade` transition each named join draws, one distinct filter per join. */
 export const XFADE_TRANSITIONS = Object.freeze({
@@ -533,7 +542,7 @@ function summarise({ scenes, frame, duration_seconds, captions, findings }) {
  * directory that is not a project or a file that will not read; and `TypeError` for a dir that is not a
  * path.
  */
-export function planRender({ dir, aspect_ratio = null, longEdge = null, path = PREVIEW_FILE } = {}) {
+export function planRender({ dir, aspect_ratio = null, longEdge = null, path = PREVIEW_FILE, leveled = false } = {}) {
   const loaded = readProject(dir);
 
   if (loaded.storyboard === null) {
@@ -820,6 +829,7 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
     brand,
     grade: brand?.grade ?? DEFAULT_GRADE,
     subtitles: loaded.project?.output?.subtitles === true,
+    leveled,
     duration_seconds,
     path: absolute,
     relative: path,
@@ -1130,7 +1140,10 @@ export function filterText(plan) {
   const narration = tracks.find((track) => track.role === 'narration');
   const music = tracks.find((track) => track.role === 'music');
   const soundCues = sfxCues(plan);
-  const mixed = soundCues.length > 0 ? 'mix' : 'a';
+  const hasAudio = tracks.length > 0 || soundCues.length > 0;
+  const levelled = plan.leveled === true && hasAudio;
+  const finalLabel = levelled ? 'pre' : 'a';
+  const mixed = soundCues.length > 0 ? 'mix' : finalLabel;
 
   if (narration !== undefined && music !== undefined) {
     lines.push(`[${narration.index}:a]${narration.chain},asplit=2[voice][key]`);
@@ -1153,15 +1166,21 @@ export function filterText(plan) {
     soundCues.forEach((cue, position) => {
       const delay = Math.round((cue.frame * 1000) / frame.fps);
       const gain = cue.gain_db === 0 ? '' : `,volume=${cue.gain_db}dB`;
-      const label = tracks.length === 0 && soundCues.length === 1 ? 'a' : `s${position}`;
+      const label = tracks.length === 0 && soundCues.length === 1 ? finalLabel : `s${position}`;
       lines.push(`[${cue.index}:a]aresample=48000${gain},adelay=${delay}:all=1[${label}]`);
       labels.push(label);
     });
 
     if (labels.length > 1) {
       const inputs = labels.map((label) => `[${label}]`).join('');
-      lines.push(`${inputs}amix=inputs=${labels.length}:duration=longest:normalize=0[a]`);
+      lines.push(`${inputs}amix=inputs=${labels.length}:duration=longest:normalize=0[${finalLabel}]`);
     }
+  }
+
+  if (levelled) {
+    lines.push(
+      `[${finalLabel}]loudnorm=I=${LOUDNESS_TARGET_LUFS}:TP=${TRUE_PEAK_CEILING_DB},aresample=48000[a]`,
+    );
   }
 
   return lines.join(';\n');
@@ -1455,8 +1474,9 @@ export async function renderProject({
   renderer = DEFAULT_RENDERER,
   quality = DELIVERY_QUALITY,
   limitMs = DEFAULT_RENDER_LIMIT_MS,
+  leveled = false,
 } = {}) {
-  const plan = planRender({ dir, aspect_ratio, longEdge, path });
+  const plan = planRender({ dir, aspect_ratio, longEdge, path, leveled });
 
   if (!plan.ok) {
     throw new RenderError(plan.findings.map((finding) => finding.message).join('\n'));

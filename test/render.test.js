@@ -51,6 +51,7 @@ import {
   PREVIEW_FILE,
   PREVIEW_LONG_EDGE,
   RenderError,
+  TRUE_PEAK_CEILING_DB,
   XFADE_TRANSITIONS,
   gradeFilters,
   filterText,
@@ -61,6 +62,7 @@ import {
   scaleFrame,
 } from '../src/render.js';
 import { updateScene, writeStoryboard } from '../src/storyboard.js';
+import { LOUDNESS_TARGET_LUFS } from '../src/quality.js';
 import { timelineOf, writeTimeline } from '../src/timeline.js';
 import { parse, toValue } from '../src/yaml.js';
 
@@ -923,6 +925,32 @@ test('the ducking settings a graph carries are the ones the doc states', (t) => 
   assert.match(doc, new RegExp(`\`${DEFAULT_MUSIC_GAIN_DB}\` dB`));
 });
 
+test('a delivery is levelled to the loudness target, and a preview is not', (t) => {
+  const dir = withAudio(t);
+
+  const preview = planRender({ dir });
+  const previewScript = filterText(preview);
+  assert.equal(preview.leveled, false);
+  assert.equal(previewScript.includes('loudnorm'), false, 'a preview is the cut as it was drawn');
+
+  const delivery = planRender({ dir, leveled: true });
+  const deliveryScript = filterText(delivery);
+  assert.equal(delivery.leveled, true);
+  assert.ok(
+    deliveryScript.includes(
+      `[pre]loudnorm=I=${LOUDNESS_TARGET_LUFS}:TP=${TRUE_PEAK_CEILING_DB},aresample=48000[a]`,
+    ),
+    deliveryScript,
+  );
+  assert.ok(
+    deliveryScript.includes('[voice][ducked]amix=inputs=2:duration=longest[pre]'),
+    'the level sits after the ducked mix, not before it',
+  );
+
+  const silent = planRender({ dir: cut(t), leveled: true });
+  assert.equal(filterText(silent).includes('loudnorm'), false, 'a film with no mix has nothing to level');
+});
+
 test('a scene with an in-point starts mid-clip and the graph says so', (t) => {
   const dir = windowed(cut(t), 'scene-01', { in_point_seconds: 1.5 });
   const plan = planRender({ dir });
@@ -1299,6 +1327,33 @@ test('a preview is written beside the cut, and records nothing', async (t) => {
   assert.equal(rendered.frame.resolution, '270x480', 'the film at a size a screen holds');
   assert.equal(rendered.duration_seconds, 16);
   assert.equal(existsSync(join(dir, EXPORTS_DIRECTORY)), false, 'a preview is not a delivery');
+
+  const argv = JSON.parse(readFileSync(join(dir, PREVIEW_FILE), 'utf8'));
+  const script = argv[argv.indexOf('-filter_complex') + 1];
+  assert.equal(script.includes('loudnorm'), false, 'and it is not levelled like one');
+});
+
+/** A renderer that behaves as a meter when handed `ebur128`, and as the film's writer otherwise. */
+const METERED = `import { writeFileSync } from 'node:fs';
+if (process.argv.includes('ebur128')) {
+  process.stderr.write('Summary:\\n  Integrated loudness:\\n    I:         -14.2 LUFS\\n');
+} else {
+  writeFileSync(process.argv.at(-1), JSON.stringify(process.argv.slice(2)));
+}
+`;
+
+test('an export levels the mix and records the loudness it measured', async (t) => {
+  const dir = withAudio(t);
+  const exported = await exportProject({ dir, renderer: program(dir, METERED) });
+  const argv = JSON.parse(readFileSync(join(dir, 'exports/vertical.mp4'), 'utf8'));
+  const script = argv[argv.indexOf('-filter_complex') + 1];
+
+  assert.ok(
+    script.includes(`loudnorm=I=${LOUDNESS_TARGET_LUFS}:TP=${TRUE_PEAK_CEILING_DB}`),
+    'a delivery passes its mix through the measured level',
+  );
+  assert.equal(exported.record.loudness_lufs, -14.2, 'what the meter measured');
+  assert.equal(recordOf(dir, 'vertical').loudness_lufs, -14.2, 'and the record file keeps it');
 });
 
 test('an export writes the delivery and the record of what it made', async (t) => {

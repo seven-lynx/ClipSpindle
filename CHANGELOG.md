@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A cue on the cut — `edit/rough-cut.yaml` now takes an `sfx` list of
+- **pending** · 2026-12-21 · The delivery levels itself — an export passes its mix through
+  `loudnorm` in one pass to the `-14` LUFS target with a `-1` dBTP true-peak ceiling, and the delivery
+  record keeps the integrated loudness the finished film measured as `loudness_lufs`. A preview is
+  not levelled, so the cut as it was drawn and the delivery are never confused. `docs/formats.md`
+  states the target constant, the ceiling and the record key. Proved by `test/render.test.js` and
+  `test/formats.test.js`.
+
+- **4f7aedb** · 2026-12-21 · A cue on the cut — `edit/rough-cut.yaml` now takes an `sfx` list of
   cues, each naming a second (`time_seconds`) or a join (`join`, the scene it opens), a project-relative
   `file` and a `gain_db` level. The filter graph delays each cue to its resolved frame before mixing
   it over the narration and bed, and a cue whose file is missing is an `asset-missing` finding naming
