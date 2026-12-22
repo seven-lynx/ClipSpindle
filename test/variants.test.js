@@ -14,6 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
+import { assembleProject } from '../src/assemble.js';
 import {
   BRAND_DIRECTORY,
   BrandError,
@@ -26,15 +27,18 @@ import {
   LOGO_RANGES,
   applyBrand,
   kitLook,
+  kitMotion,
   listBrandKits,
   readBrandKit,
   writeBrandKit,
 } from '../src/brand.js';
+import { GRADES, SHOT_CAMERAS, TRANSITIONS } from '../src/formats.js';
 import { settingsFor } from '../src/generate.js';
 import { initProject } from '../src/init.js';
 import { overlayFrame } from '../src/overlays.js';
 import { planProject } from '../src/planner.js';
 import { ProjectError, readProject } from '../src/project.js';
+import { updateScene } from '../src/storyboard.js';
 import {
   VARIANTS_FILE,
   VARIANT_TARGETS,
@@ -113,6 +117,8 @@ test('the lists a kit and a variant answer to are closed and frozen', () => {
   assert.ok(Object.isFrozen(LOGO_CORNERS));
   assert.ok(Object.isFrozen(LOGO_DEFAULTS));
   assert.ok(Object.isFrozen(LOGO_RANGES));
+  assert.deepEqual([...GRADES], ['house', 'warm_print'], 'the grades a kit may name');
+  assert.ok(Object.isFrozen(GRADES));
 
   assert.match('#0b1f3a', COLOR_PATTERN);
   assert.doesNotMatch('navy', COLOR_PATTERN, 'a colour is hex, not a name');
@@ -585,6 +591,94 @@ test('a project with no kit has no look, which is an absence rather than a fault
   assert.equal(kitLook({ dir: planned(t) }), null, 'no brands directory, no look, no finding');
 });
 
+test('a kit states one motion the film wears, and scenes stating none inherit it', (t) => {
+  const dir = planned(t);
+  for (const id of ['scene-01', 'scene-02', 'scene-03']) {
+    updateScene(dir, id, { 'visual.type': 'title_card' });
+  }
+  writeBrandKit({
+    dir,
+    kit: { motion: { move: 'push_in', join: 'dissolve', grade: 'warm_print' } },
+  });
+
+  const motion = kitMotion({ dir });
+  assert.deepEqual(motion, { move: 'push_in', join: 'dissolve', grade: 'warm_print' });
+
+  const brand = applyBrand({ dir });
+  assert.deepEqual(brand.motion, motion, 'the kit report carries the motion block');
+  assert.equal(brand.grade, 'warm_print', 'and resolves its grade');
+
+  const { project, storyboard } = readProject(dir);
+  const inherited = settingsFor(project, storyboard.scenes[0], null, motion);
+  assert.equal(inherited.camera, 'push_in', 'a scene stating no camera inherits the kit\'s move');
+  assert.equal(inherited.grade, 'warm_print', 'and the grade rides the task');
+
+  const own = settingsFor(
+    project,
+    {
+      id: 'scene-01',
+      visual: { type: 'generated_video', prompt: 'a doorway', shot: { camera: 'pan' } },
+    },
+    null,
+    motion,
+  );
+  assert.equal(own.camera, 'pan', 'a scene stating its own move keeps it');
+
+  const cut = assembleProject({ dir });
+  assert.deepEqual(
+    cut.scenes.map((scene) => scene.transition_in),
+    ['fade', 'dissolve', 'dissolve'],
+    'the opening fades and every later scene inherits the kit\'s join',
+  );
+
+  recordVariant({ dir, name: 'alt-motion', patch: { hook: { duration_seconds: 6 } } });
+  const alt = planVariant({ dir, name: 'alt-motion' });
+  const asked = settingsFor(project, alt.storyboard.scenes[0], null, motion);
+  assert.equal(asked.camera, 'push_in', 'a variant scene inherits the kit\'s move unprompted');
+  assert.equal(asked.grade, 'warm_print');
+});
+
+test('a motion block a kit cannot draw is refused by name', (t) => {
+  const dir = planned(t);
+
+  assert.throws(
+    () => writeBrandKit({ dir, name: 'wild', kit: { motion: { move: 'dolly_zoom' } } }),
+    (error) =>
+      error instanceof BrandError &&
+      /motion\.move "dolly_zoom" is not a move this build draws/.test(error.message) &&
+      error.message.includes(SHOT_CAMERAS.join(', ')),
+    'a move outside the closed list is refused with the moves there are',
+  );
+
+  assert.throws(
+    () => writeBrandKit({ dir, name: 'wild', kit: { motion: { join: 'teleport' } } }),
+    (error) =>
+      error instanceof BrandError &&
+      /motion\.join "teleport" is not a join this build draws/.test(error.message) &&
+      error.message.includes(TRANSITIONS.join(', ')),
+    'a join outside the closed list is refused with the joins there are',
+  );
+
+  assert.throws(
+    () => writeBrandKit({ dir, name: 'wild', kit: { motion: { grade: 'sepia' } } }),
+    (error) =>
+      error instanceof BrandError &&
+      /motion\.grade "sepia" is not a grade this build draws/.test(error.message) &&
+      error.message.includes(GRADES.join(', ')),
+    'a grade outside the closed list is refused with the grades there are',
+  );
+
+  assert.throws(
+    () => writeBrandKit({ dir, name: 'wild', kit: { motion: 'slow' } }),
+    (error) => error instanceof BrandError && /motion is not a block/.test(error.message),
+  );
+
+  assert.throws(
+    () => writeBrandKit({ dir, name: 'wild', kit: { motion: { tempo: 'fast' } } }),
+    (error) => error instanceof BrandError && /motion\.tempo is not a field of a motion/.test(error.message),
+  );
+});
+
 test('a look that is not a look is refused naming the file and the field', (t) => {
   const dir = planned(t);
 
@@ -608,7 +702,9 @@ test('a look that is not a look is refused naming the file and the field', (t) =
 
   assert.throws(
     () => writeBrandKit({ dir, name: 'wild', kit: { look: { grade: 'very warm indeed' } } }),
-    (error) => error instanceof BrandError && /look\.grade is not a word/.test(error.message),
-    'a grade is one word, because a report has to fit it on one line',
+    (error) =>
+      error instanceof BrandError &&
+      /look\.grade "very warm indeed" is not a grade this build draws/.test(error.message),
+    'a grade outside the closed list is refused with the grades there are',
   );
 });

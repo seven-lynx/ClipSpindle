@@ -35,7 +35,8 @@
 //   silence is not a value  a scene with no duration cannot be scheduled, and a scene the storyboard
 //                            no longer holds leaves the cut; both are said in the report. Nothing is
 //                            filled in with a default the project did not state, except the one
-//                            transition a cut needs to open and the one it needs to continue.
+//                            transition a cut needs to open and the default join its kit's motion
+//                            block names (a cut when none does).
 //
 // A cut with no scene is not a cut: nothing is written and `path` is `null`, the rule `writeJob`
 // follows for a job with no step. The YAML subset has no empty sequence, and a file recording that
@@ -48,7 +49,20 @@
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { MEASURED_SECONDS_KEY, REVISION_KEY, SCHEMA_VERSION, framesOf, rateOf, shownSeconds, startFrames } from './formats.js';
+import { kitMotion } from './brand.js';
+import {
+  CUT_TRANSITION,
+  MEASURED_SECONDS_KEY,
+  OPENING_TRANSITION,
+  REVISION_KEY,
+  SCHEMA_VERSION,
+  TRANSITION_SECONDS,
+  TRANSITIONS,
+  framesOf,
+  rateOf,
+  shownSeconds,
+  startFrames,
+} from './formats.js';
 import {
   PROJECT_FILE,
   ROUGH_CUT_FILE,
@@ -60,6 +74,8 @@ import {
 } from './project.js';
 import { stringify } from './yaml.js';
 
+export { CUT_TRANSITION, OPENING_TRANSITION, TRANSITION_SECONDS, TRANSITIONS };
+
 /**
  * The types drawn at assembly time: a scene with no media file behind it, placed from its text.
  *
@@ -68,33 +84,6 @@ import { stringify } from './yaml.js';
  * and every other type names one.
  */
 export const DRAWN_TYPES = Object.freeze(['title_card', 'placeholder']);
-
-/**
- * The transitions a cut may name.
- *
- * Closed for the reason `ASPECT_RATIOS` in `src/project.js` is: a transition this list does not hold
- * is one the renderer has no way to draw. `docs/formats.md` shows both in its rough-cut example and
- * states the closed list under `## Transition types`, beside the visual types it is shaped after -
- * `test/formats.test.js` holds that section and this list to the same names in the same order.
- */
-export const TRANSITION_SECONDS = Object.freeze({
-  cut: 0,
-  fade: 0.5,
-  dissolve: 0.75,
-  wipe: 0.5,
-  slide: 0.5,
-  zoom: 0.5,
-  circle: 0.75,
-  flash: 0.25,
-});
-
-export const TRANSITIONS = Object.freeze(Object.keys(TRANSITION_SECONDS));
-
-/** The transition the first scene of a cut opens with: out of nothing, so a fade rather than a cut. */
-export const OPENING_TRANSITION = 'fade';
-
-/** The transition every later scene joins with: a cut, until a person says otherwise. */
-export const CUT_TRANSITION = 'cut';
 
 /**
  * The keys this module writes. Every other block in the file is the author's and is printed back.
@@ -291,8 +280,8 @@ function writeCut(dir, cut) {
  * not a measurement. A scene's `frames` is its length at the project's rate, rounded once here: what
  * its own audio measured when it has been spoken, and the storyboard's `duration_seconds` otherwise -
  * kept beside it as `written_frames` in the cut when the two disagree. The first scene opens with
- * `fade` and the rest join with `cut`, unless the file names a
- * transition of its own, which has to be one of `TRANSITIONS`.
+ * `fade` and the rest join with the kit's `motion.join` (a `cut` when the kit states none), unless
+ * the file names a transition of its own, which has to be one of `TRANSITIONS`.
  *
  * Throws `AssembleError` for a project with no storyboard, no usable `output.fps` and for a transition
  * the renderer cannot draw, `ProjectError` from `readProject` for a directory that is not a project or
@@ -311,6 +300,8 @@ export function assembleProject({ dir } = {}) {
   const absent = absentAssets(loaded);
   const authored = authoredScenes(loaded.roughCut);
   const fps = rateFor(loaded.project);
+  const motion = kitMotion({ dir: loaded.dir });
+  const defaultJoin = motion?.join ?? CUT_TRANSITION;
 
   const placed = [];
   const skipped = [];
@@ -348,7 +339,7 @@ export function assembleProject({ dir } = {}) {
       ? decided.transition_in
       : placed.length === 0
         ? OPENING_TRANSITION
-        : CUT_TRANSITION;
+        : defaultJoin;
 
     if (!TRANSITIONS.includes(transition)) {
       throw new AssembleError(

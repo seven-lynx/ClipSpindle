@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · The logo sits in the corner —
+- **pending** · 2026-12-22 · The kit states its motion —
+  `motion` is now a known kit block stating `move`, `join` and `grade`, each held to a closed list:
+  `SHOT_CAMERAS`, `TRANSITIONS` and `GRADES`. A scene stating no camera inherits `motion.move`, a
+  cut entry stating no transition inherits `motion.join` after the opening fade, and the plan and
+  task take `motion.grade` before `look.grade`. `docs/formats.md` states the block and the grades
+  list. Proved by `test/formats.test.js` and `test/variants.test.js`.
+
+- **3a04393** · 2026-12-22 · The logo sits in the corner —
   a kit's logo may state its project-relative `path`, `corner`, `size` and `opacity`, and the render
   graph overlays it once on the finished film after the joins, so every frame carries the mark at
   the named corner, size and opacity. A bare logo path uses the `top-right`, `0.12`, `1` defaults;

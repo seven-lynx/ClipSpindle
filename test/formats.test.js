@@ -40,7 +40,7 @@ import {
   writeBrandKit,
 } from '../src/brand.js';
 import { CAPTION_EXTENSION, EXPORT_FORMATS, PROBE_PROGRAM, exportProject } from '../src/export.js';
-import { ASSET_STATES, SCHEMA_VERSION, SHOT_CAMERAS, SHOT_STYLES, VISUAL_TYPES } from '../src/formats.js';
+import { ASSET_STATES, GRADES, SCHEMA_VERSION, SHOT_CAMERAS, SHOT_STYLES, VISUAL_TYPES } from '../src/formats.js';
 import { SHOT_LEAVES, settingsFor } from '../src/generate.js';
 import { BRIEF_FILE } from '../src/init.js';
 import { LOG_EVENTS } from '../src/logs.js';
@@ -321,6 +321,10 @@ test('the doc and the module name the same camera moves', () => {
 
 test('the doc and the module name the same shot styles', () => {
   assert.deepEqual(tableNames(section('Shot styles')), [...SHOT_STYLES]);
+});
+
+test('the doc and the module name the same grades', () => {
+  assert.deepEqual(tableNames(section('Grades')), [...GRADES]);
 });
 
 // A transition is a bare word like a visual type, but held to the module's order rather than to a
@@ -1046,6 +1050,13 @@ test('the doc says where a kit lives and what a kit may state', () => {
     read('src/brand.js').includes('brand-color-invalid'),
     'the finding the section names is the one the engine raises',
   );
+});
+
+test('the doc states every motion field and the closed lists it answers to', () => {
+  const text = subsection(BRANDS, 'The motion');
+  for (const name of ['move', 'join', 'grade', 'SHOT_CAMERAS', 'TRANSITIONS', 'GRADES']) {
+    assert.ok(text.includes(`\`${name}\``), `the motion section names ${name}`);
+  }
 });
 
 // The newest block a kit may state, held from both ends: the example under `### The file` states every

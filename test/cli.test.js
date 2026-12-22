@@ -913,12 +913,12 @@ test('brand --write writes the kit the engine writes, and keeps what the file he
 
   // A kit is written the way a person writes one: the blocks `brands/<name>.yaml` holds, in a file of
   // its own, outside the project - `--file` is read as typed rather than as a path inside the project.
-  // `motion` is a block this build does not know, so the same run shows what becomes of one.
+  // `sound` is a block this build does not know, so the same run shows what becomes of one.
   writeFileSync(
     file,
     [
-      'motion:',
-      '  ease: gentle',
+      'sound:',
+      '  tempo: steady',
       'end_card:',
       '  text: Try it today.',
       'colors:',
@@ -948,14 +948,14 @@ test('brand --write writes the kit the engine writes, and keeps what the file he
       colors: { background: '#0b1f3a', text: '#ffffff' },
       logo: 'assets/graphics/brand/logo.svg',
       end_card: { text: 'Try it today.' },
-      motion: { ease: 'gentle' },
+      sound: { tempo: 'steady' },
     },
     'the blocks the file stated, and no others',
   );
 
   // The order is `writeBrandKit`'s: the fields `KIT_FIELDS` names, in its order, and then the one this
   // build does not know - a block is added to a kit rather than dropped from it.
-  assert.deepEqual(Object.keys(kit), ['colors', 'logo', 'end_card', 'motion'], 'known fields first');
+  assert.deepEqual(Object.keys(kit), ['colors', 'logo', 'end_card', 'sound'], 'known fields first');
 
   // The write is the engine's, so the file is compared with `writeBrandKit` on a second identical
   // project rather than trusted: the same tree goes in and the same bytes come out.
@@ -980,7 +980,7 @@ test('brand --write writes the kit the engine writes, and keeps what the file he
   // And a kit the verb wrote is a kit the verb reads: one row, naming the file and its blocks.
   const read = clipspindle(['brand'], dir);
   assert.equal(read.status, 0, read.stderr);
-  assert.match(read.stdout, /^  dusk  brands\/dusk\.yaml  colors, logo, end_card, motion$/m);
+  assert.match(read.stdout, /^  dusk  brands\/dusk\.yaml  colors, logo, end_card, sound$/m);
 });
 
 test('brand --write refuses a kit it cannot write, in the engine words', (t) => {

@@ -47,6 +47,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 import { CUT_TRANSITION, OPENING_TRANSITION, TRANSITIONS } from './assemble.js';
+import { kitMotion } from './brand.js';
 import { previewProject } from './export.js';
 import {
   REVISION_KEY,
@@ -314,6 +315,8 @@ export function writeTimeline({ dir, scenes, revision } = {}) {
 
   const loaded = readProject(dir);
   const current = scheduledScenes(loaded.roughCut);
+  const motion = kitMotion({ dir: loaded.dir });
+  const defaultJoin = motion?.join ?? CUT_TRANSITION;
 
   if (current.length === 0) {
     throw new TimelineError(
@@ -389,7 +392,7 @@ export function writeTimeline({ dir, scenes, revision } = {}) {
       );
     }
 
-    const join = written.length === 0 ? OPENING_TRANSITION : CUT_TRANSITION;
+    const join = written.length === 0 ? OPENING_TRANSITION : defaultJoin;
     const transition = entry.transition_in ?? join;
     if (!TRANSITIONS.includes(transition)) {
       throw new TimelineError(

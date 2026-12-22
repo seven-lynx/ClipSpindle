@@ -560,17 +560,19 @@ exits 0, and `DEFAULT_KIT` is the name a caller who names none gets.
 names, a card's words are drawn in `colors.text` and in the type `fonts` names, the `captions` theme
 draws the narration in the band it names, and the `end_card` closes the film. A project that wrote no
 kit renders as this build always has - a black drawn scene, white type, the lower third for a caption
-and no card - so a kit changes a value in one place and never the shape of the film. The `look` block's
-grade is written into every task and drawn across every frame by the shared grade chain stated under
-The look.
+and no card - so a kit changes a value in one place and never the shape of the film. The `look` block
+states the style every shot inherits and the prose every prompt carries, and the `motion` block
+supplies the film's default move, default join and grade, drawn across every frame by the shared
+grade chain stated under The look.
 
-The blocks are `colors`, `logo`, `fonts`, `end_card`, `captions` and `look`, in that order:
+The blocks are `colors`, `logo`, `fonts`, `end_card`, `captions`, `look` and `motion`, in that order:
 `KIT_FIELDS` in `src/brand.js`, which is the order the writer prints them, with a block this build
 does not know following rather than dropped. A kit that states only some of them sets only those -
 nothing is filled in with a value the file did not state, so a kit that names no accent has no
 accent, one that names no end card ends without one, one that states no `captions` block draws
 captions the way this build always has, and one that states no `look` shoots each scene with the
-words the scene itself wrote.
+words the scene itself wrote. A kit that states no `motion` leaves the film's camera leaves, joins
+and grade to the defaults the scene and this build already use.
 
 ### The colours
 
@@ -690,11 +692,11 @@ states the colour and the margin and this build draws no radius.
 
 `look` is the film's one style, stated once where every shot answers to it: `style` is a name from
 the `Shot styles` list that a scene stating no style of its own inherits, `style_prefix` is the
-prose every prompt the film shoots carries, and `grade` names the grade the frames are cut under -
-recorded on the task beside the other leaves and drawn across every scene. A kit that states no
-`grade` is cut under this build's grade, `house`. A look belongs to the kit rather than to the scene
-because ten shots from one model still read as ten shots without one: the light changes, the lens
-changes, the palette drifts, and no scene is at fault.
+prose every prompt the film shoots carries. A kit may still state `look.grade` as the older place a
+grade was named; it is used when `motion.grade` names none, and a kit that states neither is cut under
+this build's grade, `house`. A look belongs to the kit rather than to the scene because ten shots from
+one model still read as ten shots without one: the light changes, the lens changes, the palette
+drifts, and no scene is at fault.
 
 The grade chain is the same for every scene, in frame order: color levels (`colorlevels`), a little
 contrast (`eq`), a vignette (`vignette`), grain (`noise`) and an upscale to the film's frame (`scale`
@@ -708,8 +710,23 @@ after the kit moves, and a scene that states its own `visual.shot.style` is shot
 alone, unprefixed, because a scene that named its own style chose one over the film's.
 
 A `look` that is not a block, a field a look does not hold, a `style` no shot style list carries, a
-prefix that is not a sentence and a `grade` that is not a bare word are each refused naming the
-file and the field, the way a block of a kit is refused when it is not a block.
+prefix that is not a sentence and a `grade` outside `GRADES` are each refused naming the file and
+the field, the way a block of a kit is refused when it is not a block.
+
+### The motion
+
+`motion` is the film's default movement, stated once in the kit: `move` is a name from
+`SHOT_CAMERAS` that a scene stating no `visual.shot.camera` inherits, `join` is a name from
+`TRANSITIONS` that a cut entry stating no `transition_in` inherits after the opening scene, and
+`grade` is a name from `GRADES` that the plan and task record. A motion block that states no field
+leaves that field as it was: a scene without a camera gets no camera leaf, a cut entry without a
+transition gets `cut`, and a film without a grade gets `house` - or `look.grade` when the kit states
+one. A scene's own camera, a cut entry's own transition and the task's own leaves win over the kit's
+defaults.
+
+A `motion` that is not a block, a field a motion does not hold, a `move` outside `SHOT_CAMERAS`, a
+`join` outside `TRANSITIONS` and a `grade` outside `GRADES` are each refused naming the file and the
+field - a move this build cannot draw is never silently ignored.
 
 ### The file
 
@@ -738,14 +755,18 @@ captions:
 look:
   style: cinematic
   style_prefix: "low light, held close, 35 mm"
+motion:
+  move: push_in
+  join: fade
   grade: warm_print
 ```
 
 One kit, with every block a kit of this build holds: three colours by role, a logo and a font the
 project holds, the card it ends on, the theme its captions are drawn in, and the look its shots are
-graded toward. Written to `brands/default.yaml` by `brand --write default --file`, it is the
-`default` kit `brand` draws without being asked a name. The logo is the bare path shorthand for the
-default corner, size and opacity; its block form is stated under The logo and the fonts.
+graded toward, and the motion its shots and joins inherit. Written to `brands/default.yaml` by
+`brand --write default --file`, it is the `default` kit `brand` draws without being asked a name. The
+logo is the bare path shorthand for the default corner, size and opacity; its block form is stated
+under The logo and the fonts.
 
 ## Job record
 
@@ -950,6 +971,17 @@ each name to its own ffmpeg `xfade` transition (`fade`, `dissolve`, `wipeleft`, 
 `circleopen`, `fadewhite`), so each join draws as itself. A film with a join in it is therefore that
 much shorter than the cut's start times say, which is why `duration_seconds` in the delivery record
 reports what the film really is rather than what the schedule promised.
+
+## Grades
+
+A kit's `motion.grade` - or the older `look.grade` - is one of these and nothing else. The names are
+what the plan and task record, and every scene is drawn through the shared grade chain stated under
+The look.
+
+| Grade | What it names |
+|---|---|
+| `house` | This build's own grade, and the default when a kit states none. |
+| `warm_print` | The warmer print grade a kit may ask the film to be cut under. |
 
 ## Asset states
 

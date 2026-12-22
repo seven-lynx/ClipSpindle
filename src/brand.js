@@ -47,7 +47,7 @@
 import { mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative as relativeTo, resolve } from 'node:path';
 
-import { SHOT_STYLES } from './formats.js';
+import { DEFAULT_GRADE, GRADES, SHOT_CAMERAS, SHOT_STYLES, TRANSITIONS } from './formats.js';
 import {
   CAPTION_POSITIONS,
   OVERLAY_PRESENCE,
@@ -87,7 +87,9 @@ export const COLOR_ROLES = Object.freeze(['background', 'text', 'accent']);
 export const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 /** The blocks a kit is written in, in the order the file prints them. */
-const KIT_FIELDS = Object.freeze(['colors', 'logo', 'fonts', 'end_card', 'captions', 'look']);
+const KIT_FIELDS = Object.freeze(['colors', 'logo', 'fonts', 'end_card', 'captions', 'look', 'motion']);
+
+export { DEFAULT_GRADE };
 
 /**
  * The corners a logo may sit in, in the order `docs/formats.md` lists them.
@@ -125,10 +127,19 @@ export const LOGO_RANGES = Object.freeze({
  *
  * A look belongs to the film rather than to the scene: `style` is the name from `SHOT_STYLES` a
  * scene that states none inherits, `style_prefix` is the prose every prompt the film shoots
- * carries, and `grade` is the word the frames pass through - recorded on the task now, drawn by
- * the renderer when the look pass arrives.
+ * carries, and `grade` is the older place a kit could name the grade the frames pass through -
+ * later motion blocks state it as their own.
  */
 const LOOK_KEYS = Object.freeze(['style', 'style_prefix', 'grade']);
+
+/**
+ * The fields a `motion` block states, in the order `docs/formats.md` prints them.
+ *
+ * Motion is the film's default movement: `move` is a camera move a scene states none of inherits,
+ * `join` is the transition between scenes that states none of inherits, and `grade` is the grade
+ * the plan and task record. Each answers to a closed list from `src/formats.js`.
+ */
+const MOTION_KEYS = Object.freeze(['move', 'join', 'grade']);
 
 /** The keys a `captions` block states, in the order `docs/formats.md` prints them. */
 const CAPTION_KEYS = Object.freeze(['position', 'scale', 'color', 'stroke', 'background']);
@@ -161,9 +172,6 @@ export const CAPTION_RANGES = Object.freeze({
 
 /** A kit name is a word: a file name under `brands/`, and a key a caller can type. */
 const WORD = /^[A-Za-z_][A-Za-z0-9_-]*$/;
-
-/** The grade name a film is cut under when its kit states none: this build's own. */
-export const DEFAULT_GRADE = 'house';
 
 /**
  * The three words a report says about a file, taken from `src/overlays.js` rather than spelled again:
@@ -319,8 +327,38 @@ function checked(relative, kit) {
     throw new BrandError(`${relative}: look.style_prefix is not a sentence - it states the prose every prompt carries`);
   }
 
-  if (kit.look?.grade !== undefined && (typeof kit.look.grade !== 'string' || !WORD.test(kit.look.grade))) {
-    throw new BrandError(`${relative}: look.grade is not a word - it names one grade the film is cut under`);
+  if (kit.look?.grade !== undefined && (typeof kit.look.grade !== 'string' || !GRADES.includes(kit.look.grade))) {
+    throw new BrandError(
+      `${relative}: look.grade ${show(kit.look.grade)} is not a grade this build draws - ` +
+        `the grades there are ${GRADES.join(', ')}`,
+    );
+  }
+
+  if (kit.motion !== undefined && !isBlock(kit.motion)) {
+    throw new BrandError(`${relative}: motion is not a block - motion names a move, a join and a grade`);
+  }
+
+  for (const field of Object.keys(kit.motion ?? {})) {
+    if (!MOTION_KEYS.includes(field)) {
+      throw new BrandError(
+        `${relative}: motion.${field} is not a field of a motion - motion states ${MOTION_KEYS.join(', ')}`,
+      );
+    }
+  }
+
+  for (const [field, list, kind] of [
+    ['move', SHOT_CAMERAS, 'move'],
+    ['join', TRANSITIONS, 'join'],
+    ['grade', GRADES, 'grade'],
+  ]) {
+    const value = kit.motion?.[field];
+    if (value === undefined) continue;
+    if (typeof value !== 'string' || !list.includes(value)) {
+      throw new BrandError(
+        `${relative}: motion.${field} ${show(value)} is not a ${kind} this build draws - ` +
+          `the ${kind}s there are ${list.join(', ')}`,
+      );
+    }
   }
 
   return kit;
@@ -337,6 +375,18 @@ function checked(relative, kit) {
 export function kitLook({ dir } = {}) {
   if (!listBrandKits({ dir }).includes(DEFAULT_KIT)) return null;
   return readBrandKit({ dir, name: DEFAULT_KIT }).kit?.look ?? null;
+}
+
+/**
+ * The motion the project's default kit states, or `null` when it states none.
+ *
+ * A scene that states no camera, a cut entry that states no transition, and the film's grade read
+ * this once: a project that wrote no kit has none - not an empty directory, and not a fault - and
+ * a kit that states no `motion` block is the same absence written in a file that draws colors.
+ */
+export function kitMotion({ dir } = {}) {
+  if (!listBrandKits({ dir }).includes(DEFAULT_KIT)) return null;
+  return readBrandKit({ dir, name: DEFAULT_KIT }).kit?.motion ?? null;
 }
 
 /** Every kit the project holds, by name, in the order a listing gives them. */
@@ -873,12 +923,13 @@ function summarise({ name, colors, logo, fonts, end_card, findings }) {
 /**
  * Apply the kit the project holds under `name` to a frame.
  *
- * Returns `{ dir, name, relative, colors, logo, fonts, end_card, captions, findings, ok, summary }`:
- * the colours the kit states by role, the logo and the fonts with where each file is, the end card
- * placed in the frame, the caption theme resolved against that same frame, and every fault that keeps
- * one of them from being drawn. Nothing is written and nothing is copied - one kit, applied at whichever
- * frame a caller is drawing, which is what "by name across exports" buys: a second format asks again
- * rather than making a second kit.
+ * Returns `{ dir, name, relative, colors, logo, fonts, end_card, captions, look, motion, grade,
+ * findings, ok, summary }`: the colours the kit states by role, the logo and the fonts with where each
+ * file is, the end card placed in the frame, the caption theme resolved against that same frame, the
+ * stated look and motion, the grade the film is cut under, and every fault that keeps one of them from
+ * being drawn. Nothing is written and nothing is copied - one kit, applied at whichever frame a caller
+ * is drawing, which is what "by name across exports" buys: a second format asks again rather than
+ * making a second kit.
  *
  * The frame is the project's own `output.resolution` unless a caller passes one, so an export that
  * renders a different size draws the same kit rather than a kit of its own.
@@ -919,7 +970,8 @@ export function applyBrand({ dir, name = DEFAULT_KIT, frame = null } = {}) {
     end_card,
     captions,
     look: kit.look ?? null,
-    grade: kit.look?.grade ?? DEFAULT_GRADE,
+    motion: kit.motion ?? null,
+    grade: kit.motion?.grade ?? kit.look?.grade ?? DEFAULT_GRADE,
     findings,
     ok: findings.length === 0,
     summary: summarise({ name, colors, logo, fonts, end_card, findings }),
