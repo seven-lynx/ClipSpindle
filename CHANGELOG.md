@@ -16,7 +16,13 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · The morning report — `job` prints each scene as takes made, the kept
+- **pending** · 2026-12-21 · A beat is told in several shots — `product-ad` now seeds twelve
+  shot-length scenes and `feature-guide` fourteen, each with its own purpose and every word marked
+  `TODO:`, while both durations still add up to their stated length exactly; `repo-tour` and
+  `repo-short` keep their repository beats. `docs/formats.md` describes the shot beats. Proved by
+  `test/templates.test.js`.
+
+- **217a469** · 2026-12-21 · The morning report — `job` prints each scene as takes made, the kept
   take and the refused takes with its seconds, and closes with the total seconds spent and the
   one command to run next (`generate` until the record is complete, then `assemble`). `job --json`
   carries the same numbers as `report` beside the record and log, the same object `GET /api/job`
