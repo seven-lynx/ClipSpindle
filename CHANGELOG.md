@@ -16,27 +16,23 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · A lower third —
-  a kit may state named `lower_third` entries with a `name` and `title`, and a scene names one in
-  `lower_third`. The overlay planner gives it `LOWER_THIRD_SECONDS` of a band of its own, derived
-  clear of every caption band and reserved from the card's room, and the renderer draws a `drawbox`
-  in the kit's accent with the words in its type. A missing entry is `lower-third-missing`; an
-  overflowing one is `overlay-overflow`. `docs/formats.md` states the block, scene field and bands.
-  Proved by `test/overlays.test.js` and `test/render.test.js`.
+- **pending** · 2026-12-22 · A line names a picture, a move and a take —
+  a script scene may state `move`, `join` and `cue` beside its visual and narration: `move` reaches
+  `visual.shot.camera` and `join` reaches `transition_in`, each refused with its line number and the
+  names this build draws before a file is written, and `cue` reaches the scene's `cue` unchanged.
+  `docs/formats.md` states the three keys and both closed lists. Proved by `test/planner.test.js`.
 
-- **765d3d0** · 2026-12-22 · The kit states its motion —
-  `motion` is now a known kit block stating `move`, `join` and `grade`, each held to a closed list:
-  `SHOT_CAMERAS`, `TRANSITIONS` and `GRADES`. A scene stating no camera inherits `motion.move`, a
-  cut entry stating no transition inherits `motion.join` after the opening fade, and the plan and
-  task take `motion.grade` before `look.grade`. `docs/formats.md` states the block and the grades
-  list. Proved by `test/formats.test.js` and `test/variants.test.js`.
-
-- **3a04393** · 2026-12-22 · The logo sits in the corner —
+- **10dbca1** · 2026-12-22 · 38-a-kit-that-dresses-a-shot: A kit that dresses a shot (#41) —
   a kit's logo may state its project-relative `path`, `corner`, `size` and `opacity`, and the render
   graph overlays it once on the finished film after the joins, so every frame carries the mark at
-  the named corner, size and opacity. A bare logo path uses the `top-right`, `0.12`, `1` defaults;
-  a missing logo is reported once rather than once per frame and draws no overlay.
-  `docs/formats.md` states the block and the constants. Proved by `test/render.test.js` and
+  the named corner, size and opacity. `motion` is a known kit block stating `move`, `join` and
+  `grade`, each held to a closed list: `SHOT_CAMERAS`, `TRANSITIONS` and `GRADES`, with a scene
+  inheriting `motion.move`, a cut entry inheriting `motion.join`, and the plan and task taking
+  `motion.grade` before `look.grade`. A kit may also state named `lower_third` entries with a
+  `name` and `title`, and a scene names one in `lower_third` for `LOWER_THIRD_SECONDS` of its own
+  band, drawn in the kit's accent; a missing entry is `lower-third-missing` and an overflowing one
+  is `overlay-overflow`. `docs/formats.md` states the blocks, scene field, constants and closed
+  lists. Proved by `test/formats.test.js`, `test/overlays.test.js`, `test/render.test.js` and
   `test/variants.test.js`.
 
 - **d420575** · 2026-12-22 · Merge pull request #40 from
