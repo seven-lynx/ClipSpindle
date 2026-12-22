@@ -118,6 +118,8 @@ const STEP_KEYS = [
   'path',
   'bytes',
   'seconds',
+  'cost',
+  'currency',
   'frames',
   'steps',
   'size',
@@ -377,6 +379,11 @@ test('the doc states the contract a driver keeps', () => {
   assert.match(text, /`\{"fraction": 0\.5\}`/, 'progress is a fraction on a line of its own');
   assert.match(text, /writes the clip to the `output` path the task names/, 'and the asset lands where it was asked for');
   assert.match(text, /not listening is a refusal rather than a timeout/, 'a composer that is not there is a refusal');
+  assert.match(text, /endpoint and the token are the program's, not the project's/, 'the endpoint and token are the driver\'s');
+  assert.match(text, /`COMFY_URL`/, 'the endpoint arrives in an environment variable');
+  assert.match(text, /`COMFY_TOKEN`/, 'and so does the token');
+  assert.match(text, /never from `project\.yaml`/, 'and neither is read from the project file');
+  assert.match(text, /`\{"cost": 0\.12, "currency": "USD"\}`/, 'the money is reported as one JSON line');
 });
 
 // The program is printed in the doc rather than shipped in `src/`, so the one claim a copy cannot be
@@ -394,6 +401,10 @@ test('the driver the doc prints is one complete program', () => {
   assert.match(program, /sys\.argv\[1\]|sys\.argv\[2\]/, 'it reads the task file it is handed');
   assert.match(program, /"fraction"/, 'it prints the fraction the run reads');
   assert.match(program, /open\(output, "wb"\)/, 'and writes the clip at the path the task names');
+  assert.match(program, /os\.environ\.get\("COMFY_URL"/, 'it reads its endpoint from the environment');
+  assert.match(program, /os\.environ\.get\("COMFY_TOKEN"\)/, 'and its token from the environment');
+  assert.match(program, /Authorization/, 'sending the token as a bearer credential');
+  assert.match(program, /"cost"/, 'and reports what the shot cost in money when given a price');
   assert.doesNotMatch(program, /^(import|from) (comfyui|torch|numpy|requests)/m, 'with nothing to install beside Python 3');
 });
 

@@ -5,7 +5,7 @@
 // what differs is where the answer comes from. The mock invents a placeholder, and this backend asks
 // a program the caller points at to write a real asset, then reports what that program did.
 //
-// Five decisions hold the module together:
+// Six decisions hold the module together:
 //
 //   presence is a fact       `inspect` answers whether the model file and the program that runs it
 //                            are on this machine now, and names the one that is missing. A machine
@@ -35,6 +35,11 @@
 //                            never retried. The value is an option because nothing here knows what a
 //                            generator takes on the machine in front of it, and the hour is a default
 //                            no scene of this engine's asks for more than.
+//   a price is the program's to report  what a rented endpoint charges is not a fact this tree knows, so
+//                            a program may print one more JSON object, `{"cost": 0.12, "currency":
+//                            "USD"}`, and the run hands it back beside the asset for the job record to
+//                            keep. A program that names no price leaves the record with no money line
+//                            rather than a zero this tree invented.
 //
 // The module reads no flag and no `process.argv`: the caller names the project directory, the model
 // and the program. Both are the project's now - `generation.local.model` and
@@ -380,7 +385,7 @@ export function createLocalBackend({
    * person asked for outranks it - that is why `stopping` is read first - and the answer still comes
    * from `close`, so what the program said is read whole rather than cut in half by the clock.
    */
-  function spawnProgram(path, taskFile, { id, onProgress, limitMs }) {
+  function spawnProgram(path, taskFile, { id, onProgress, onPrice, limitMs }) {
     return new Promise((settle, refuse) => {
       let said = '';
       let buffer = '';
@@ -403,13 +408,22 @@ export function createLocalBackend({
         }
 
         const fraction = tick?.fraction;
-        if (typeof fraction !== 'number' || !Number.isFinite(fraction)) {
-          keep(text);
-          return;
+        const progress = typeof fraction === 'number' && Number.isFinite(fraction);
+        if (progress) {
+          last = { scene: id, fraction: Math.min(1, Math.max(0, fraction)) };
+          if (typeof onProgress === 'function') onProgress(last);
         }
 
-        last = { scene: id, fraction: Math.min(1, Math.max(0, fraction)) };
-        if (typeof onProgress === 'function') onProgress(last);
+        const cost = tick?.cost;
+        const currency = tick?.currency;
+        const price =
+          typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 &&
+          typeof currency === 'string' && currency.trim() !== ''
+            ? { amount: cost, currency: currency.trim() }
+            : null;
+        if (price !== null && typeof onPrice === 'function') onPrice(price);
+
+        if (!progress && price === null) keep(text);
       };
 
       const started = spawn(path, [...programArgs, taskFile], {
@@ -522,7 +536,15 @@ export function createLocalBackend({
 
     try {
       mkdirSync(dirname(absolute), { recursive: true });
-      await spawnProgram(findCommand(program, { cwd: root }), taskFile, { id, onProgress, limitMs: limit });
+      let paid = null;
+      await spawnProgram(findCommand(program, { cwd: root }), taskFile, {
+        id,
+        onProgress,
+        onPrice: (price) => {
+          paid = price;
+        },
+        limitMs: limit,
+      });
 
       if (!isFile(absolute)) {
         throw new BackendError(
@@ -538,6 +560,7 @@ export function createLocalBackend({
         absolute,
         bytes: statSync(absolute).size,
         settings,
+        ...(paid === null ? {} : { cost: paid }),
       };
     } catch (error) {
       // An output this run started goes with it. An asset from an earlier run stays, because that is

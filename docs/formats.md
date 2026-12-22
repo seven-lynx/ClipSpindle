@@ -749,6 +749,8 @@ steps:
     path: assets/generated/scene-01.1.mp4
     bytes: 48213
     seconds: 685.8
+    cost: 0.12
+    currency: "USD"
     frames: 120
     steps: 50
     size: "704x1280"
@@ -788,6 +790,10 @@ step above is two lines. An absent value is therefore absent rather than `null`:
 - `path` and `bytes` - the file the step wrote, project-relative, and how large it is.
 - `seconds` - the wall seconds the step spent, summed across its takes: what the render cost. A
   single-shot run has no `takes` list and states the one shooting's seconds here.
+- `cost` and `currency` - the money the step cost, when the program that made it reported one: `cost`
+  is the amount and `currency` the code it was billed in. A program that names no price states
+  neither line, because a zero this tree invented would be a claim about a machine nobody asked. The
+  seconds are the run's own clock; the money is the program's, in the currency its endpoint stated.
 - `frames` - the frame count the clip came out at: the shot's stated `frames` where it has one,
   else the scene's `duration_seconds` at the project's `fps`, and one for a generated still.
 - `steps`, `size` and `refine` - the profile's numbers the step ran at: how many sampling steps
@@ -1302,6 +1308,19 @@ A composer that is not listening is a refusal rather than a timeout. The run sto
 not answered within the hour, and a refused connection needs no hour: the program says what it could
 not reach and exits, so a person reads a port instead of waiting for a limit.
 
+The endpoint and the token are the program's, not the project's: a driver reads the address from
+`COMFY_URL` and the credential from `COMFY_TOKEN`, from the environment and never from `project.yaml`,
+because a project is data a person commits and a token is not. The token is sent as
+`Authorization: Bearer`, and one the composer refuses is a sentence naming `COMFY_TOKEN` rather than
+the hour a call is bounded to. Nothing else about the contract changes: the same program shoots for a
+composer on this machine and for a rented box, and only the two variables differ.
+
+What the shot cost in money is the program's to report for the same reason: it is the endpoint that
+bills, not this tree. A driver that was given a price prints one more JSON object on a line of its
+own, `{"cost": 0.12, "currency": "USD"}`, and the job record keeps the amount and the code beside the
+seconds it measured. A driver that was given no price prints none, so a local run carries no invented
+zero. The program below reads `COMFY_PRICE_PER_HOUR` and `COMFY_CURRENCY` for that line.
+
 The program below speaks to a composer already running on this machine - a ComfyUI install with a
 text-to-video model in it - and needs nothing installed beside Python 3: it is the standard library
 only. It asks the composer which files and nodes it has before building a graph, so a build that names
@@ -1315,8 +1334,9 @@ run like any other.
 
 Named by project.yaml as generation.local.runtime, with the weights at generation.local.model. Python 3
 and the standard library only. The composer is http://127.0.0.1:8188 unless COMFY_URL says otherwise;
-COMFY_MODEL, COMFY_CLIP and COMFY_VAE name a file when the composer has more than one of a kind, and
-COMFY_STEPS and COMFY_CFG are the two knobs a slow card turns down.
+COMFY_TOKEN carries the credential for a rented endpoint; COMFY_MODEL, COMFY_CLIP and COMFY_VAE name
+a file when the composer has more than one of a kind; COMFY_STEPS and COMFY_CFG are the two knobs a
+slow card turns down; and COMFY_PRICE_PER_HOUR with COMFY_CURRENCY name what the shot costs in money.
 """
 
 import json
@@ -1329,8 +1349,11 @@ import urllib.request
 import uuid
 
 COMPOSER = os.environ.get("COMFY_URL", "http://127.0.0.1:8188").rstrip("/")
+TOKEN = os.environ.get("COMFY_TOKEN")
 STEPS = int(os.environ.get("COMFY_STEPS", "25"))
 CFG = float(os.environ.get("COMFY_CFG", "6.0"))
+PRICE = os.environ.get("COMFY_PRICE_PER_HOUR")
+CURRENCY = os.environ.get("COMFY_CURRENCY", "USD")
 
 
 def said(fraction):
@@ -1350,27 +1373,53 @@ def refuse(line):
     sys.exit(1)
 
 
-def get(path):
-    with urllib.request.urlopen(COMPOSER + path, timeout=60) as answer:
+def request(path, body=None, timeout=60):
+    """One call on the composer, with the token the environment named and no other."""
+    headers = {"Authorization": "Bearer " + TOKEN} if TOKEN else {}
+    if body is None:
+        asked = urllib.request.Request(COMPOSER + path, headers=headers)
+    else:
+        headers["Content-Type"] = "application/json"
+        asked = urllib.request.Request(
+            COMPOSER + path, data=json.dumps(body).encode("utf-8"), headers=headers
+        )
+    with urllib.request.urlopen(asked, timeout=timeout) as answer:
         return json.load(answer)
+
+
+def get(path):
+    return request(path)
 
 
 def post(path, body):
-    data = json.dumps(body).encode("utf-8")
-    request = urllib.request.Request(COMPOSER + path, data=data, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request, timeout=120) as answer:
-        return json.load(answer)
+    return request(path, body=body, timeout=120)
 
 
 def composer():
     """What this composer can do, or the refusal a person reads when it is not listening."""
     try:
         return get("/object_info")
+    except urllib.error.HTTPError as error:
+        if error.code in (401, 403):
+            refuse("the composer at %s refused the token - check COMFY_TOKEN (%s)" % (COMPOSER, error.code))
+        refuse(
+            "the composer at %s is not listening - start it, or name another with COMFY_URL (%s)"
+            % (COMPOSER, error.code)
+        )
     except urllib.error.URLError as error:
         refuse(
             "the composer at %s is not listening - start it, or name another with COMFY_URL (%s)"
             % (COMPOSER, error.reason)
         )
+
+
+def paid(started):
+    """What the shot cost in money, when the environment named a price per hour."""
+    if not PRICE:
+        return
+    cost = round((time.time() - started) * float(PRICE) / 3600.0, 6)
+    sys.stdout.write(json.dumps({"cost": cost, "currency": CURRENCY}) + "\n")
+    sys.stdout.flush()
 
 
 def choices(info, node, field):
@@ -1552,7 +1601,8 @@ def main():
     query = urllib.parse.urlencode(
         {"filename": item["filename"], "subfolder": item.get("subfolder", ""), "type": item.get("type", "output")}
     )
-    with urllib.request.urlopen(COMPOSER + "/view?" + query, timeout=300) as answer:
+    headers = {"Authorization": "Bearer " + TOKEN} if TOKEN else {}
+    with urllib.request.urlopen(urllib.request.Request(COMPOSER + "/view?" + query, headers=headers), timeout=300) as answer:
         data = answer.read()
 
     if data[:4] == b"\x1aE\xdf\xa3":
@@ -1564,6 +1614,7 @@ def main():
 
     say("%s: %d bytes at %s" % (scene, len(data), task.get("path") or output))
     said(1)
+    paid(started)
 
 
 if __name__ == "__main__":

@@ -70,6 +70,12 @@ console.log("clipspindle fixture: weights loaded");
 for (const fraction of [0, 0.5, 1]) console.log(JSON.stringify({ fraction }));
 `;
 
+/** A rented program: it writes the asset and reports what the shot cost in money. */
+const CHARGES = `${PREAMBLE}
+writeFileSync(task.output, JSON.stringify({ ...task, file: basename(process.argv[2]) }));
+console.log(JSON.stringify({ fraction: 1, cost: 0.12, currency: "USD" }));
+`;
+
 /** A program that fails the way a model does: a line of its own, and an exit code. */
 const FAILS = `${PREAMBLE}
 process.stderr.write("the model refused the prompt\\n");
@@ -328,6 +334,18 @@ test('the program is handed the task the run built, and the asset lands under as
   assert.equal(task.file, TASK_FILE, 'the task is one file, at the name the module header gives');
   assert.deepEqual(task.settings, SETTINGS, 'and it carries the settings the run was given');
   assert.deepEqual(video.settings, SETTINGS, 'the result hands back exactly the settings it was given');
+  assert.equal('cost' in video, false, 'a program that named no price states no money line');
+});
+
+test('a program that reports what it cost hands the amount and the currency back beside the asset', async (t) => {
+  const dir = project(t);
+  const backend = createLocalBackend({ dir, model: weights(dir), runtime: program(dir, CHARGES) });
+  await backend.load();
+
+  const video = await backend.run({ scene: VIDEO, settings: SETTINGS });
+
+  assert.deepEqual(video.cost, { amount: 0.12, currency: 'USD' }, 'the price the rented endpoint reported');
+  assert.equal(generated(dir).join(','), 'scene-01.mp4', 'and the asset still landed where it was asked for');
 });
 
 test('progress is the fractions the program printed, and a line that is not progress is ignored', async (t) => {

@@ -172,6 +172,11 @@ function statedSettings(settings) {
 
 /** One step as this module holds it: every key present, `null` where the record says nothing. */
 function heldStep(step) {
+  const cost = typeof step.cost === 'number' && Number.isFinite(step.cost) && step.cost >= 0 ? step.cost : null;
+  const currency =
+    typeof step.currency === 'string' && step.currency.trim() !== '' ? step.currency.trim() : null;
+  const priced = cost !== null && currency !== null;
+
   return {
     id: step.id,
     state: step.state,
@@ -181,6 +186,8 @@ function heldStep(step) {
     path: step.path ?? null,
     bytes: step.bytes ?? null,
     seconds: typeof step.seconds === 'number' && Number.isFinite(step.seconds) ? step.seconds : null,
+    cost: priced ? cost : null,
+    currency: priced ? currency : null,
     frames: Number.isInteger(step.frames) && step.frames >= 0 ? step.frames : null,
     steps: Number.isInteger(step.steps) && step.steps >= 1 ? step.steps : null,
     size: typeof step.size === 'string' && step.size !== '' ? step.size : null,
@@ -202,6 +209,8 @@ function stepEntry(step) {
     'path',
     'bytes',
     'seconds',
+    'cost',
+    'currency',
     'frames',
     'steps',
     'size',
@@ -250,6 +259,14 @@ export function describeStep(step) {
 
   const parts = [];
   if (typeof step.seconds === 'number' && Number.isFinite(step.seconds)) parts.push(`${step.seconds}s`);
+  if (
+    typeof step.cost === 'number' &&
+    Number.isFinite(step.cost) &&
+    typeof step.currency === 'string' &&
+    step.currency !== ''
+  ) {
+    parts.push(`${step.cost} ${step.currency}`);
+  }
   const takes = Array.isArray(step.takes) ? step.takes.length : 0;
   if (takes > 0) {
     parts.push(
@@ -547,6 +564,8 @@ function recording(made, opened, totalTakes = null) {
           path: first?.path ?? asset?.path ?? null,
           bytes: first?.bytes ?? asset?.bytes ?? null,
           seconds,
+          cost: asset?.cost?.amount ?? null,
+          currency: asset?.cost?.currency ?? null,
           frames: framesOf(recorded, asset?.type ?? task?.scene?.visual?.type),
           steps: recorded?.steps ?? null,
           size: recorded?.size ?? null,

@@ -769,6 +769,33 @@ test('the record states what a render cost: seconds, frames, steps, size and ref
   }
 });
 
+test('the record keeps the money a rented program reported beside its seconds', async (t) => {
+  const dir = planned(t);
+  const base = createMockBackend({ dir });
+  const charging = {
+    ...base,
+    run: async (task, options) => ({
+      ...(await base.run(task, options)),
+      cost: { amount: 0.12, currency: 'USD' },
+    }),
+  };
+  await runJob({ dir, backend: charging });
+
+  const record = readJob({ dir, job: 'generate' });
+  for (const step of record.steps) {
+    assert.equal(step.cost, 0.12, 'the money the program reported is recorded');
+    assert.equal(step.currency, 'USD', 'in the currency it named');
+    assert.equal(typeof step.seconds, 'number', 'beside the seconds the run measured');
+  }
+
+  const plain = planned(t);
+  await runJob({ dir: plain, backend: createMockBackend({ dir: plain }) });
+  for (const step of readJob({ dir: plain, job: 'generate' }).steps) {
+    assert.equal(step.cost, undefined, 'a program that named no price lands no money line');
+    assert.equal(step.currency, undefined, 'and no currency line either');
+  }
+});
+
 test('two runs under different profiles compare leaf by leaf in the record', async (t) => {
   const low = planned(t);
   const high = quality(t);
@@ -818,6 +845,11 @@ test('a step prints as one line of what it cost rather than its block', () => {
   });
 
   assert.equal(line, '2.4s, 4 takes, kept 2, 50 steps, 704x1280, refined, 61 frames');
+  assert.equal(
+    describeStep({ id: 'scene-01', state: 'done', seconds: 12.5, cost: 0.12, currency: 'USD' }),
+    '12.5s, 0.12 USD',
+    'the money reads beside the seconds',
+  );
   assert.equal(describeStep({ id: 'scene-02', state: 'pending' }), null, 'an untouched step adds no line');
   assert.equal(describeStep(null), null, 'and nothing is not a step');
 });

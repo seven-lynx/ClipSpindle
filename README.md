@@ -48,8 +48,10 @@ want to do rather than by source layout.
 A project that names `local` needs a model and a program that runs it, and the program is yours. The
 tool hands it a task file and reads a fraction back, so a driver may be a wrapper around a composer
 on this machine or around a rented endpoint - and the tool still opens no connection of its own,
-because the program does. `docs/formats.md` gives one written out in full, to copy into a project
-and run.
+because the program does. A driver reads its endpoint and its token from the environment and never
+from `project.yaml`, because a project is data a person commits and a token is not; a driver that
+knows what its endpoint charges reports the money beside the seconds in the job record.
+`docs/formats.md` gives one written out in full, to copy into a project and run.
 
 A project that wants its narration spoken names a program under `generation.voice`; the engine fills
 its two placeholders, `{text}` and `{output}`, and starts it once per scene. `docs/formats.md` works
