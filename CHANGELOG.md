@@ -16,12 +16,21 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · Eight joins — `TRANSITIONS` is now the closed list `cut`, `fade`,
+- **pending** · 2026-12-21 · The shots are graded into one film — every scene in the render
+  graph passes the same grade chain in frame order: color levels, contrast, a vignette, grain and an
+  upscale to the film's frame. A kit may name its grade in `look.grade`, a project that states none
+  gets this build's `house`, and the plan reports which grade was drawn. A 480p generated clip and
+  a 720p screenshot in one cut are compared at one size, and the graph shows the shared upscale.
+  `docs/formats.md` states the chain and the default. Proved by `test/render.test.js` and
+  `test/formats.test.js`.
+
+- **6a112d2** · 2026-12-21 · Eight joins — `TRANSITIONS` is now the closed list `cut`, `fade`,
   `dissolve`, `wipe`, `slide`, `zoom`, `circle` and `flash`, each with its default length in
   `TRANSITION_SECONDS` (`fade` keeps its `0.5`), and the renderer maps each join to its own ffmpeg
-  `xfade` transition while `cut` stays `concat`. A join longer than half of either scene is shortened
-  to half the shorter one rather than swallowing it, an unknown name is refused with the eight names,
-  and the timeline reads and writes every join. `docs/formats.md` states the table and defaults.
+  `xfade` transition while `cut` stays `concat`. A join longer than half of either scene is
+  shortened to half the shorter one rather than swallowing it, an unknown name is refused with the
+  eight names, and the timeline reads and writes every join. `docs/formats.md` states the table and
+  defaults.
   Proved by `test/formats.test.js`, `test/render.test.js` and `test/timeline.test.js`.
 
 - **a877067** · 2026-12-21 · A clip has a window — a scene may state `visual.clip` with
@@ -37,8 +46,9 @@ promotes the heading below to a version and a date.
   `repo-short` keep their repository beats. `docs/formats.md` describes the shot beats. Proved by
   `test/templates.test.js`.
 
-- **f6ee8bb** · 2026-12-21 · Merge pull request #36 from seven-lynx/feat/34-a-night-of-shots — the
-  merge that put the night-of-shots segment on `main`, with `b4c397e` and `217a469` in its branch.
+- **f6ee8bb** · 2026-12-21 · Merge pull request #36 from seven-lynx/feat/34-a-night-of-shots
+  — the merge that put the night-of-shots segment on `main`, with `b4c397e` and `217a469` in its
+  branch.
   Proved by `test/changelog.test.js`.
 
 - **217a469** · 2026-12-21 · The morning report — `job` prints each scene as takes made, the kept

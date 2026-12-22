@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { TRANSITIONS, TRANSITION_SECONDS, assembleProject } from '../src/assemble.js';
-import { applyBrand, BRAND_DIRECTORY, writeBrandKit } from '../src/brand.js';
+import { DEFAULT_GRADE, applyBrand, BRAND_DIRECTORY, writeBrandKit } from '../src/brand.js';
 import {
   CAPTION_EXTENSION,
   DEFAULT_FORMAT,
@@ -48,6 +48,7 @@ import {
   PREVIEW_LONG_EDGE,
   RenderError,
   XFADE_TRANSITIONS,
+  gradeFilters,
   filterText,
   fitFrame,
   planRender,
@@ -679,6 +680,46 @@ test('a join longer than half its scene is shortened rather than swallowing it',
   assert.equal(plan.joins[0].overlap, 7 / 24, 'half of the shorter scene, in whole frames: 7 of 14');
 });
 
+test('every scene passes the same grade chain, and a clip and a screenshot meet at one size', (t) => {
+  const dir = cut(t);
+  writeFileSync(join(dir, 'assets/generated/screenshot.png'), 'not really a screenshot');
+  updateScene(dir, 'scene-02', {
+    'visual.type': 'generated_image',
+    'visual.source': 'assets/generated/screenshot.png',
+  });
+
+  const plan = planRender({ dir });
+  const { args, script } = renderArgv({ plan });
+  const grade = gradeFilters(plan.frame);
+  const chains = [...script.matchAll(/\[(\d+):v\]([^\n;]+)/g)].map((match) => match[2]);
+
+  assert.equal(chains.length, 3, 'one chain per scene: clip, screenshot and drawn card');
+  for (const chain of chains) {
+    assert.ok(chain.includes(grade.join(',')), `the whole grade chain is in the chain: ${chain}`);
+  }
+  assert.ok(
+    grade.map((filter) => filter.split('=')[0]).join(',') === 'colorlevels,eq,vignette,noise,scale',
+    'levels, contrast, vignette, grain and the upscale keep that frame order',
+  );
+  assert.ok(chains[0].includes(`scale=${plan.frame.width}:${plan.frame.height}:flags=lanczos`));
+  assert.ok(chains[1].includes(`scale=${plan.frame.width}:${plan.frame.height}:flags=lanczos`));
+  assert.ok(args.includes('-loop'), 'the screenshot is held for its scene while the clip plays');
+});
+
+test('a kit may state its grade, and a project that states none gets this build\'s', (t) => {
+  const plain = cut(t);
+  assert.equal(planRender({ dir: plain }).grade, DEFAULT_GRADE);
+
+  const stated = cut(t);
+  writeBrandKit({ dir: stated, kit: { look: { grade: 'warm_print' } } });
+  assert.equal(planRender({ dir: stated }).grade, 'warm_print');
+  assert.deepEqual(
+    gradeFilters(planRender({ dir: stated }).frame),
+    gradeFilters(planRender({ dir: plain }).frame),
+    'the grade chain is the build\'s one grade, whichever name the kit gave it',
+  );
+});
+
 test('a project with nothing to draw is refused with the step that is owed', (t) => {
   const unplanned = initProject({ name: 'fresh', cwd: workspace(t) }).dir;
 
@@ -760,7 +801,8 @@ test('the graph fits every scene, joins them, and mixes the audio under both', (
     script.includes(
       '[0:v]scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,' +
         'setsar=1,fps=24,trim=duration=5,setpts=PTS-STARTPTS,' +
-        'tpad=stop_mode=clone:stop_duration=5,trim=duration=5,format=yuv420p,',
+        'tpad=stop_mode=clone:stop_duration=5,trim=duration=5,format=yuv420p,' +
+        `${gradeFilters(planRender({ dir: faded(withAudio(t)) }).frame).join(',')},`,
     ),
     script,
   );

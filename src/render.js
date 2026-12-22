@@ -70,7 +70,7 @@ import { mkdirSync, rmSync, statSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 
 import { DRAWN_TYPES, TRANSITION_SECONDS, TRANSITIONS } from './assemble.js';
-import { DEFAULT_KIT, BrandError, applyBrand, listBrandKits, readBrandKit } from './brand.js';
+import { DEFAULT_GRADE, DEFAULT_KIT, BrandError, applyBrand, listBrandKits, readBrandKit } from './brand.js';
 import { CLIP_DEFAULTS, framesOf, sceneFrames, secondsOf, shownSeconds, startFrames } from './formats.js';
 import { OverlayError, fontFile, overlayFrame, planOverlays } from './overlays.js';
 import {
@@ -159,6 +159,25 @@ export const END_CARD_SCENE = 'end-card';
  * module and this is the one place that has to tell them apart.
  */
 export const IMAGE_EXTENSIONS = Object.freeze(['.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif']);
+
+/**
+ * The one grade every scene passes through, in frame order: levels, a little contrast, a vignette,
+ * grain and an upscale to the film's frame.
+ *
+ * The chain is the same for every scene - generated clip, screenshot, screen recording or drawn card -
+ * so four sources meet at one size and one balance rather than reading as four cuts. The grain hides
+ * the softness a small model leaves, and the final `scale` is the upscale that puts every source on
+ * the one frame the film is drawn in.
+ */
+export function gradeFilters(frame) {
+  return [
+    'colorlevels=rimin=0.02:gimin=0.02:bimin=0.02:rimax=0.98:gimax=0.98:bimax=0.98',
+    'eq=contrast=1.06:brightness=0.01:saturation=1.04',
+    'vignette=angle=PI/5',
+    'noise=alls=8:allf=t+u',
+    `scale=${frame.width}:${frame.height}:flags=lanczos`,
+  ];
+}
 
 /** The two qualities a render runs at: what a person watches, and what a person ships. */
 export const PREVIEW_QUALITY = Object.freeze({ preset: 'veryfast', crf: 30 });
@@ -731,6 +750,7 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
     titles,
     captions,
     brand,
+    grade: brand?.grade ?? DEFAULT_GRADE,
     subtitles: loaded.project?.output?.subtitles === true,
     duration_seconds,
     path: absolute,
@@ -982,7 +1002,7 @@ export function filterText(plan) {
     } else {
       chain.push(`trim=duration=${scene.duration_seconds}`, 'setpts=PTS-STARTPTS');
     }
-    chain.push('format=yuv420p');
+    chain.push('format=yuv420p', ...gradeFilters(frame));
 
     const card = cards.get(scene.id);
     if (card !== undefined) chain.push(...drawtexts(card, { color: layerColor(plan, card), font }));

@@ -131,6 +131,9 @@ export const CAPTION_RANGES = Object.freeze({
 /** A kit name is a word: a file name under `brands/`, and a key a caller can type. */
 const WORD = /^[A-Za-z_][A-Za-z0-9_-]*$/;
 
+/** The grade name a film is cut under when its kit states none: this build's own. */
+export const DEFAULT_GRADE = 'house';
+
 /**
  * The three words a report says about a file, taken from `src/overlays.js` rather than spelled again:
  * narration, music, a logo and a font are the same three answers, and a second vocabulary would let
@@ -796,6 +799,8 @@ export function applyBrand({ dir, name = DEFAULT_KIT, frame = null } = {}) {
     fonts,
     end_card,
     captions,
+    look: kit.look ?? null,
+    grade: kit.look?.grade ?? DEFAULT_GRADE,
     findings,
     ok: findings.length === 0,
     summary: summarise({ name, colors, logo, fonts, end_card, findings }),
