@@ -335,6 +335,8 @@ export function createLocalBackend({
 
     const seconds = task?.scene?.duration_seconds;
 
+    // One task is one take: `costOf` multiplies this by the profile's takes, so a quality run's
+    // four shootings of the scene are four of these seconds rather than one.
     return {
       scene: id,
       type,

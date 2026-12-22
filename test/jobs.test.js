@@ -222,7 +222,7 @@ test('a run hands its cost to the caller before it fills anything', async (t) =>
     seen,
     [
       {
-        cost: { duration_seconds: null, memory_mb: null, scenes: ['scene-01', 'scene-02'] },
+        cost: { duration_seconds: null, memory_mb: null, takes: 1, scenes: ['scene-01', 'scene-02'] },
         calls: ['inspect', 'estimate', 'estimate'],
       },
     ],

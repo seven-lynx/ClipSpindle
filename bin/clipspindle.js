@@ -233,6 +233,7 @@ function costLine(cost, max_seconds = null) {
   const count = cost.scenes.length === 1 ? 'scene' : 'scenes';
   return line(
     `generate: ${cost.scenes.length} ${count} to fill`,
+    cost.takes > 1 ? `${cost.takes} takes each` : null,
     cost.duration_seconds === null ? 'no duration stated' : `${seconds(cost.duration_seconds)} estimated`,
     cost.memory_mb === null ? 'no memory stated' : `${cost.memory_mb} MB peak`,
     budgetClause(cost, max_seconds),

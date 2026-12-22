@@ -328,8 +328,8 @@ test('the doc states every leaf a driver is handed, where it states the driver',
   const card = Object.keys(settingsFor(null, { id: 'scene-01' }));
   assert.deepEqual(
     card,
-    ['prompt', 'duration_seconds', 'resolution', 'aspect_ratio', 'fps', 'profile'],
-    'the six leaves a card is described by, in the order the engine writes them',
+    ['prompt', 'duration_seconds', 'resolution', 'aspect_ratio', 'fps', 'profile', 'steps', 'size', 'refine', 'interpolation'],
+    'the six leaves a card is described by, then the four the profile states',
   );
 
   for (const leaf of [...card, ...SHOT_LEAVES]) {

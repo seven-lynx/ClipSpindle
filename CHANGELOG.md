@@ -16,7 +16,16 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · The quality profile states its knobs — `takes`, `steps`, `size`, `refine`
+- **pending** · 2026-12-21 · The cost is printed before the night — `costOf` and `priceRun`
+  (`src/generate.js`) take the run's `takes` and fold each scene's estimate that many times, the
+  answer states the count, and `generateProject`, `runJob` and the printed cost line carry it, so a
+  `quality` queue is priced at its four shootings and a budget below them refuses before the first
+  scene. `settingsFor` hands the task the profile's `steps`, `size`, `refine` and `interpolation`
+  beside the leaves it already states, and `src/backends/local.js` records that an estimate is one
+  take. `docs/formats.md` states the four leaves the driver is handed. Proved by
+  `test/generate.test.js`.
+
+- **9583fc2** · 2026-12-21 · The quality profile states its knobs — `takes`, `steps`, `size`, `refine`
   and `interpolation` join `RESOURCE_PROFILES` as five numbers stated per backend
   (`src/profiles.js`), `quality` maximising them (four takes, 50 steps, 704x1280, a refine pass,
   interpolation 2) and `low-memory` keeping its own (one take, 25 steps, 480x848, no refine,

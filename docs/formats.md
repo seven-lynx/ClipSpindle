@@ -1072,7 +1072,9 @@ task resolves against the project it belongs to.
 
 For a scene that states only a prompt, `settings` is the six leaves a card is described by: the
 `prompt`, the scene's `duration_seconds`, the `resolution`, `aspect_ratio` and `fps` the project
-settles for every scene, and the `profile` the run is under.
+settles for every scene, and the `profile` the run is under. Four more leaves the profile states
+for the backend follow: the `steps` one shooting runs, the `size` it is generated at, whether a
+`refine` pass follows, and `interpolation` - the frames made for each generated one (`1` is none).
 
 A scene that states a shot adds nine leaves, and nothing else in the task changes:
 
@@ -1084,6 +1086,10 @@ A scene that states a shot adds nine leaves, and nothing else in the task change
   "aspect_ratio": "16:9",
   "fps": 16,
   "profile": "low-memory",
+  "steps": 25,
+  "size": "480x848",
+  "refine": false,
+  "interpolation": 1,
   "subject": "a robot, in a corridor",
   "action": "it turns its head and keeps walking",
   "camera": "push_in",
@@ -1141,9 +1147,10 @@ The leaves it reads are the task's own: `prompt` and the shot's `subject`, `acti
 `style` - the move from `## Camera moves` and the look from `## Shot styles` it is asked to phrase -
 and `negative`, the `seconds` or `frames` the shot runs, the `fps` those frames are counted at, the
 `resolution` or `aspect_ratio` the picture is drawn at,
-the `seed` it is asked for with, the `reference` it must stay, the `duration_seconds` a scene plays and
-the `profile` the run is under. Every one of them arrives for every scene, so a card and a shot reach
-the same program through one contract.
+the `seed` it is asked for with, the `reference` it must stay, the `duration_seconds` a scene plays,
+the `profile` the run is under and the four leaves the profile states for the backend: `steps`,
+`size`, `refine` and `interpolation`. Every one of them arrives for every scene, so a card and a shot
+reach the same program through one contract.
 
 A composer that is not listening is a refusal rather than a timeout. The run stops a program that has
 not answered within the hour, and a refused connection needs no hour: the program says what it could

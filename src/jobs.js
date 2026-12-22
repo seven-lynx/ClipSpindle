@@ -583,7 +583,7 @@ export async function runJob({ dir, backend, job = DEFAULT_JOB, onCost = null, m
   // function `generateProject` prices with, over the same scenes.
   if (max_seconds !== null) {
     const { work } = selectScenes({ storyboard: planned.storyboard, ids: owed.map((step) => step.id) });
-    await priceRun({ backend: made, project: planned.project, scenes: work, max_seconds });
+    await priceRun({ backend: made, project: planned.project, scenes: work, max_seconds, takes: profile.takes });
   }
 
   const slot =
