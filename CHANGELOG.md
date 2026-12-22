@@ -103,6 +103,52 @@ promotes the heading below to a version and a date.
   `test/quality.test.js`, with `test/render.test.js` holding the report to the same no-clock rule as
   the record.
 
+- **f218d2d** · 2026-12-20 · Publish the state a person states, and the fold that agrees with it —
+  the record writes back a `states` key the entry did not carry, and the writer derives `building`
+  for a platform with no release tag while the entry says `live`, so `ship` refused a tree the
+  suite accepted. `cli` now states `override: "live"`, the file's own word for a person's answer
+  beating the fold's, and `states` publishes the same `live`; `docs/badges/cli.svg` is the
+  renderer's bytes for it. `docs/platforms.json` publishes `31/41`. #22 still owns whether the
+  file should carry the state twice at all. Proved by `test/package.test.js`.
+
+- **ebf0955** · 2026-12-20 · A short cut of the same repository — `TEMPLATES` gains `repo-short`:
+  the same repository at the length a post allows, eighteen seconds, two beats - what it is and
+  where to read more - every scene a `placeholder` in `planned` behind a `TODO:` marked word. It
+  states no `output` of its own, so a project made from it starts at the default shape, field for
+  field, and `test/templates.test.js` holds that, its two beats, its length and the cut of them.
+  `docs/formats.md:229` lists four templates now, and `test/init.test.js` holds the list at four.
+  The closing record's fold carries `docs/platforms.json` `30/41` → `31/41` and both badges.
+  Proved by `test/templates.test.js`.
+
+- **81b563f** · 2026-12-20 · A template shaped like a repository — `TEMPLATES` grows a third entry,
+  `repo-tour`: forty-five seconds at sixteen by nine, four beats that are what the repository is,
+  the demo, how to run it and who it is for, every scene a `placeholder` in `planned` behind a
+  `TODO:` marked word. It is the shape the tool says it is for - a film about a repository - and
+  neither product template has it. `docs/formats.md:229` now says the list holds three and lists
+  it in the catalog's order, and `test/templates.test.js` holds its length, its beats, its marks,
+  its `output` block, the doc's order, and the cut `assemble` makes of its scenes with nothing
+  generated. `test/init.test.js` holds the closed list at three. The record's own fold rides this
+  commit too: `docs/platforms.json` moves from the stale `27/41` on `main` to the `30/41` this
+  tree's closed segments make, and both badges are redrawn with it. The `states` key the writer
+  inserts turns `cli` to `building` beside the `live` its entry states, which is #22's question
+  rather than this step's answer. Proved by `test/templates.test.js`.
+
+- **440503d** · 2026-12-21 · Stamp a replan’s revision one past the writing it replaces — `plan`
+  `--overwrite` handed the number it had just read to `bumpedRevision`, which takes the file’s data
+  and reads `revision` off it, so every replan stamped `revision: 1` and an edit read before it - a
+  page left open, a script that read the board before a replan - was accepted rather than refused.
+  `src/storyboard.js` now hands `writeStoryboard` the data it read, the way `updateScene` already
+  did, and the file `docs/formats.md` describes is the file the tool writes. Proved by
+  `test/planner.test.js`.
+
+- **75a9142** · 2026-12-21 · Add the clipspindle user guide: `docs/user-guide.md` is the CLI written
+  for a person rather than a plan - organized by what you want to do, with every assertion traced
+  to a `file:line` or to a read-only command run, and the write verbs marked as documented rather
+  than re-executed. `README.md` links it beside the format contract, and the stamped entry below
+  is what `changelog.mjs --stamp` filled in when this commit touched the file. No source or test
+  file is touched. Proved by `test/changelog.test.js`, which holds every entry to a proof in the
+  tree, and by the badge and README checks, which are green on a docs-only diff.
+
 - **b866a74** · 2026-12-21 · Write a dotted key quoted so the writer records what
   checkPatch accepts — `docs/formats.md` lists `visual.prompt` as a field a variant may change
   and `checkPatch` agrees, but `fromValue` in `src/yaml.js` refused every key that was not a bare

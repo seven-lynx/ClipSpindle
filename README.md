@@ -30,7 +30,9 @@ spring-launch/
 
 `docs/formats.md` is the contract for all of that: the schema version, the files a person writes,
 the visual types and asset states the validator enforces, the closed list of aspect ratios, the
-record a job leaves, and the YAML subset the reader accepts.
+record a job leaves, and the YAML subset the reader accepts. `docs/user-guide.md` is the guide for
+the person using it: every verb, its flags and defaults, and the recipes, organized by what you
+want to do rather than by source layout.
 
 ## Requirements
 
