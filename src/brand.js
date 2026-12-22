@@ -90,6 +90,37 @@ export const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 const KIT_FIELDS = Object.freeze(['colors', 'logo', 'fonts', 'end_card', 'captions', 'look']);
 
 /**
+ * The corners a logo may sit in, in the order `docs/formats.md` lists them.
+ *
+ * Closed for the reason `COLOR_ROLES` is: the renderer places a mark in a corner it knows, and a
+ * corner outside this list would be a logo nobody sees or one drawn somewhere the kit never named.
+ */
+export const LOGO_CORNERS = Object.freeze(['top-left', 'top-right', 'bottom-left', 'bottom-right']);
+
+/** The keys a `logo` block states, in the order `docs/formats.md` prints them. */
+const LOGO_KEYS = Object.freeze(['path', 'corner', 'size', 'opacity']);
+
+/** What a logo that names no placement is drawn as: the corner and size this build has always used. */
+export const LOGO_DEFAULTS = Object.freeze({
+  corner: 'top-right',
+  size: 0.12,
+  opacity: 1,
+});
+
+/**
+ * The range each logo number is held to, by the field a report names it by.
+ *
+ * `size` is a fraction of the frame's width, so a preview draws the same mark at the same place,
+ * and `opacity` is the alpha the mark is drawn at. A size under a fiftieth of the frame is a mark
+ * nobody can see and one over half is a mark that stops being a corner logo; opacity is inside zero
+ * and one because that is the whole of what an alpha is.
+ */
+export const LOGO_RANGES = Object.freeze({
+  size: Object.freeze({ min: 0.02, max: 0.5 }),
+  opacity: Object.freeze({ min: 0, max: 1 }),
+});
+
+/**
  * The fields a `look` block states, in the order `docs/formats.md` prints them.
  *
  * A look belongs to the film rather than to the scene: `style` is the name from `SHOT_STYLES` a
@@ -238,8 +269,25 @@ function checked(relative, kit) {
     }
   }
 
-  if (kit.logo !== undefined && typeof kit.logo !== 'string') {
-    throw new BrandError(`${relative}: logo is not a path`);
+  if (kit.logo !== undefined) {
+    if (typeof kit.logo === 'string') {
+      // A bare path is the shorthand for a logo with no placement stated; `logoLayer` fills in defaults.
+    } else if (isBlock(kit.logo)) {
+      for (const field of Object.keys(kit.logo)) {
+        if (!LOGO_KEYS.includes(field)) {
+          throw new BrandError(
+            `${relative}: logo.${field} is not a field of a logo - logo states ${LOGO_KEYS.join(', ')}`,
+          );
+        }
+      }
+      if (typeof kit.logo.path !== 'string') {
+        throw new BrandError(`${relative}: logo.path is not a path`);
+      }
+    } else {
+      throw new BrandError(
+        `${relative}: logo is not a path or a block - logo names path, corner, size and opacity`,
+      );
+    }
   }
 
   if (kit.fonts !== undefined && (!Array.isArray(kit.fonts) || kit.fonts.some((font) => !isBlock(font)))) {
@@ -453,10 +501,81 @@ function referenced(dir, relative, field, path, findings) {
   return { path, presence };
 }
 
-/** The logo a kit names, or `null` when it names none. */
+/** The finding that says a logo's placement cannot be drawn, in the field the kit states it in. */
+function logoFinding({ relative, field, value, message }) {
+  return {
+    code: 'brand-logo-invalid',
+    file: relative,
+    scene: null,
+    field: `logo.${field}`,
+    value: value ?? null,
+    message,
+  };
+}
+
+/** The corner a logo sits in, or this build's corner with the finding that says why not. */
+function logoCorner(value, relative, findings) {
+  if (value === undefined) return LOGO_DEFAULTS.corner;
+  if (typeof value === 'string' && LOGO_CORNERS.includes(value)) return value;
+
+  findings.push(
+    logoFinding({
+      relative,
+      field: 'corner',
+      value,
+      message:
+        `${relative}: logo.corner ${show(value)} is not a corner this build draws - ` +
+        `the corners there are ${LOGO_CORNERS.join(', ')}`,
+    }),
+  );
+  return LOGO_DEFAULTS.corner;
+}
+
+/** A logo number inside its range, or the fallback with the finding that says why not. */
+function logoNumber(value, { relative, field, fallback, findings }) {
+  if (value === undefined) return fallback;
+
+  const range = LOGO_RANGES[field];
+  if (typeof value === 'number' && Number.isFinite(value) && value >= range.min && value <= range.max) {
+    return value;
+  }
+
+  findings.push(
+    logoFinding({
+      relative,
+      field,
+      value,
+      message: `${relative}: logo.${field} ${show(value)} is not a number between ${range.min} and ${range.max}`,
+    }),
+  );
+  return fallback;
+}
+
+/**
+ * The logo a kit names, or `null` when it names none.
+ *
+ * A bare path is the shorthand for the defaults; a block states the corner, size and opacity the film
+ * draws it at, and each value that is not one this build knows is reported rather than drawn.
+ */
 function logoLayer(dir, kit, relative, findings) {
-  const path = statedText(kit.logo);
-  return path === null ? null : referenced(dir, relative, 'logo', path, findings);
+  if (kit.logo === undefined) return null;
+
+  const stated = typeof kit.logo === 'string' ? { path: kit.logo } : kit.logo;
+  const path = statedText(stated.path);
+  if (path === null) return null;
+
+  const file = referenced(dir, relative, 'logo', path, findings);
+  return {
+    ...file,
+    corner: logoCorner(stated.corner, relative, findings),
+    size: logoNumber(stated.size, { relative, field: 'size', fallback: LOGO_DEFAULTS.size, findings }),
+    opacity: logoNumber(stated.opacity, {
+      relative,
+      field: 'opacity',
+      fallback: LOGO_DEFAULTS.opacity,
+      findings,
+    }),
+  };
 }
 
 /**

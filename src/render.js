@@ -169,6 +169,14 @@ export const DRAWN_BACKGROUND = 'black';
 export const DRAWN_TEXT = 'white';
 
 /**
+ * The margin a logo keeps from its corner, as a fraction of the frame's shorter edge.
+ *
+ * One proportion for every shape, so a mark that clears the edge on a landscape frame also clears it
+ * on a portrait one and a preview keeps the same distance at its smaller pixels.
+ */
+export const LOGO_MARGIN = 0.04;
+
+/**
  * The id of the segment a film ends on when the kit states an end card.
  *
  * A name rather than a position, because the card is the film's last segment wherever it is read: the
@@ -1035,6 +1043,34 @@ function drawtexts(layer, { color, font, theme = null, enable = null }) {
   );
 }
 
+/** The logo a plan draws, or `null` when the kit states none or its file is not there. */
+function placedLogo(plan) {
+  const logo = plan.brand?.logo ?? null;
+  return logo !== null && logo.presence === 'present' ? logo : null;
+}
+
+/**
+ * The filter chain that draws the logo over the finished film: one input, scaled to the fraction of
+ * the frame's width the kit states, drawn at its opacity, and placed in the corner it names.
+ *
+ * The overlay sits after the joins rather than on every scene, so every frame carries one mark and
+ * a logo missing from disk is reported once rather than once per scene.
+ */
+function logoFilter(plan, logo, input) {
+  const width = Math.max(2, Math.round(plan.frame.width * logo.size));
+  const margin = Math.max(
+    0,
+    Math.round(Math.min(plan.frame.width, plan.frame.height) * LOGO_MARGIN),
+  );
+  const x = logo.corner.endsWith('left') ? String(margin) : `main_w-overlay_w-${margin}`;
+  const y = logo.corner.startsWith('top') ? String(margin) : `main_h-overlay_h-${margin}`;
+
+  return [
+    `[${input}:v]scale=${width}:-1,format=rgba,colorchannelmixer=aa=${logo.opacity}[logo]`,
+    `[vraw][logo]overlay=x=${x}:y=${y}:format=auto[v]`,
+  ];
+}
+
 /**
  * The filter graph a plan is drawn by: one chain per scene, the joins between them, and the audio mix.
  *
@@ -1049,12 +1085,17 @@ function drawtexts(layer, { color, font, theme = null, enable = null }) {
  * its own for the same reason: the words are up for exactly the seconds the card is held, and the
  * segment that holds them is the one `duration_seconds` counts. A caption rides the scene it captions
  * on the same fact - a cue's window is its scene's, so a line is up for exactly the seconds that scene
- * is in the film, at whatever size the theme draws it.
+ * is in the film, at whatever size the theme draws it. A kit's logo is the exception: it is overlaid
+ * once after the joins, so one mark sits on every frame rather than one copy per scene.
  */
 export function filterText(plan) {
   const { frame } = plan;
   const lines = [];
   const font = titleFont(plan.brand);
+  const tracks = audioTracks(plan);
+  const soundCues = sfxCues(plan);
+  const logo = placedLogo(plan);
+  const logoInput = plan.scenes.length + tracks.length + soundCues.length;
   const cards = new Map();
   const cues = new Map();
 
@@ -1134,11 +1175,12 @@ export function filterText(plan) {
     lines.push(`[${index}:v]${chain.join(',')}[s${index}]`);
   });
 
-  if (plan.joins.length === 0) lines.push('[s0]null[v]');
+  const finalVideo = logo === null ? 'v' : 'vraw';
+  if (plan.joins.length === 0) lines.push(`[s0]null[${finalVideo}]`);
 
   let held = '[s0]';
   plan.joins.forEach((join, position) => {
-    const out = position === plan.joins.length - 1 ? '[v]' : `[x${position + 1}]`;
+    const out = position === plan.joins.length - 1 ? `[${finalVideo}]` : `[x${position + 1}]`;
     const script = `[s${join.index}]`;
     lines.push(
       join.kind === 'cut'
@@ -1148,10 +1190,10 @@ export function filterText(plan) {
     held = out;
   });
 
-  const tracks = audioTracks(plan);
+  if (logo !== null) lines.push(...logoFilter(plan, logo, logoInput));
+
   const narration = tracks.find((track) => track.role === 'narration');
   const music = tracks.find((track) => track.role === 'music');
-  const soundCues = sfxCues(plan);
   const hasAudio = tracks.length > 0 || soundCues.length > 0;
   const levelled = plan.leveled === true && hasAudio;
   const finalLabel = levelled ? 'pre' : 'a';
@@ -1265,6 +1307,7 @@ function layerColor(plan, layer) {
 export function renderArgv({ plan, renderer = DEFAULT_RENDERER, quality = DELIVERY_QUALITY } = {}) {
   const program = programOf(renderer);
   const tracks = audioTracks(plan);
+  const soundCues = sfxCues(plan);
   const args = ['-y', '-hide_banner', '-loglevel', 'error'];
 
   for (const scene of plan.scenes) {
@@ -1285,11 +1328,18 @@ export function renderArgv({ plan, renderer = DEFAULT_RENDERER, quality = DELIVE
   }
 
   for (const track of tracks) args.push('-i', track.absolute);
-  for (const cue of sfxCues(plan)) args.push('-i', cue.absolute);
+  for (const cue of soundCues) args.push('-i', cue.absolute);
+
+  const logo = placedLogo(plan);
+  if (logo !== null) {
+    const absolute = resolve(plan.dir, logo.path);
+    if (imageInput(absolute)) args.push('-loop', '1');
+    args.push('-i', absolute);
+  }
 
   const script = filterText(plan);
   args.push('-filter_complex', script, '-map', '[v]');
-  if (tracks.length === 0 && sfxCues(plan).length === 0) args.push('-an');
+  if (tracks.length === 0 && soundCues.length === 0) args.push('-an');
   else args.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
 
   args.push(

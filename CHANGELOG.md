@@ -16,7 +16,20 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · A driver on a rented box —
+- **pending** · 2026-12-22 · The logo sits in the corner —
+  a kit's logo may state its project-relative `path`, `corner`, `size` and `opacity`, and the render
+  graph overlays it once on the finished film after the joins, so every frame carries the mark at
+  the named corner, size and opacity. A bare logo path uses the `top-right`, `0.12`, `1` defaults;
+  a missing logo is reported once rather than once per frame and draws no overlay.
+  `docs/formats.md` states the block and the constants. Proved by `test/render.test.js` and
+  `test/variants.test.js`.
+
+- **d420575** · 2026-12-22 · Merge pull request #40 from
+  seven-lynx/feat/31-a-shot-runs-on-this-machine — the merge that put
+  the shot-runs-on-this-machine segment on `main`, with `1c53390` as the
+  driver-on-a-rented-box step in its branch. Proved by `test/changelog.test.js`.
+
+- **1c53390** · 2026-12-22 · A driver on a rented box —
   a driver reads its endpoint from `COMFY_URL` and its token from `COMFY_TOKEN`, never from
   `project.yaml`, and a program that names its price prints one JSON line the job record keeps
   beside its seconds as `cost` and `currency`. The example driver sends the token as a bearer

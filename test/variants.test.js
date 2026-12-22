@@ -21,6 +21,9 @@ import {
   COLOR_ROLES,
   DEFAULT_KIT,
   KIT_EXTENSION,
+  LOGO_CORNERS,
+  LOGO_DEFAULTS,
+  LOGO_RANGES,
   applyBrand,
   kitLook,
   listBrandKits,
@@ -102,6 +105,14 @@ test('the lists a kit and a variant answer to are closed and frozen', () => {
 
   assert.deepEqual([...COLOR_ROLES], ['background', 'text', 'accent'], 'the roles a renderer tints');
   assert.deepEqual([...VARIANT_TARGETS], ['hook', 'call-to-action'], 'the beats a role names');
+  assert.deepEqual(
+    [...LOGO_CORNERS],
+    ['top-left', 'top-right', 'bottom-left', 'bottom-right'],
+    'the corners a logo may sit in',
+  );
+  assert.ok(Object.isFrozen(LOGO_CORNERS));
+  assert.ok(Object.isFrozen(LOGO_DEFAULTS));
+  assert.ok(Object.isFrozen(LOGO_RANGES));
 
   assert.match('#0b1f3a', COLOR_PATTERN);
   assert.doesNotMatch('navy', COLOR_PATTERN, 'a colour is hex, not a name');
@@ -156,6 +167,68 @@ test('one kit is applied to a vertical frame and a landscape one, and there is s
   assert.notDeepEqual(portrait.end_card.rect, wide.end_card.rect, 'each frame is placed in its pixels');
   assert.deepEqual(readdirSync(join(dir, BRAND_DIRECTORY)), ['default.yaml'], 'one kit, two frames');
   assert.match(portrait.summary, /^default: 3 colours, a logo, 1 font, end card placed$/);
+});
+
+test('a logo block states the path, corner, size and opacity the kit draws', (t) => {
+  const dir = brandProject(t);
+  const logo = {
+    path: KIT.logo,
+    corner: 'bottom-left',
+    size: 0.18,
+    opacity: 0.7,
+  };
+  writeBrandKit({ dir, kit: { ...KIT, logo } });
+
+  const read = readBrandKit({ dir });
+  const report = applyBrand({ dir });
+
+  assert.deepEqual(read.kit.logo, logo, 'the placement is data the file keeps');
+  assert.deepEqual(report.logo, { ...logo, presence: 'present' });
+  assert.deepEqual(report.findings, []);
+  assert.deepEqual(applyBrand({ dir }).logo, report.logo);
+});
+
+test('a logo path without placement uses the default corner, size and opacity', (t) => {
+  const report = applyBrand({ dir: brandProject(t) });
+
+  assert.deepEqual(report.logo, {
+    path: KIT.logo,
+    presence: 'present',
+    ...LOGO_DEFAULTS,
+  });
+  assert.deepEqual(report.findings, [], 'the defaults are this build\'s, not a fault');
+});
+
+test('a logo placement the kit cannot draw is reported by field', (t) => {
+  const dir = brandProject(t);
+  writeBrandKit({
+    dir,
+    kit: {
+      ...KIT,
+      logo: {
+        path: KIT.logo,
+        corner: 'middle',
+        size: 2,
+        opacity: -1,
+      },
+    },
+  });
+
+  const report = applyBrand({ dir });
+
+  assert.deepEqual(
+    report.findings.map((finding) => [finding.code, finding.field]),
+    [
+      ['brand-logo-invalid', 'logo.corner'],
+      ['brand-logo-invalid', 'logo.size'],
+      ['brand-logo-invalid', 'logo.opacity'],
+    ],
+  );
+  assert.deepEqual(report.logo, {
+    path: KIT.logo,
+    presence: 'present',
+    ...LOGO_DEFAULTS,
+  });
 });
 
 test('the frame a kit is applied to is the project own when a caller names none', (t) => {

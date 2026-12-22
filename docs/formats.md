@@ -556,13 +556,13 @@ that has written no kit has none - not an empty directory, and not a fault - so 
 exits 0, and `DEFAULT_KIT` is the name a caller who names none gets.
 
 `preview` and `export` draw that frame rather than a brand of their own: a drawn scene stands on
-`colors.background`, a card's words are drawn in `colors.text` and in the type `fonts` names, the
-`captions` theme draws the narration in the band it names, and the `end_card` closes the film. A project
-that wrote no kit renders as this build always has - a black drawn scene, white type, the lower third for
-a caption and no card - so a kit changes a value in one place and never the shape of the film. One block
-is drawn by no renderer yet: `logo`, because no section of this doc states the corner it sits in or
-the size it is drawn at. The `look` block's grade is written into every task and drawn across every
-frame by the shared grade chain stated under The look.
+`colors.background`, the kit's `logo` is overlaid on every frame in the corner, size and opacity it
+names, a card's words are drawn in `colors.text` and in the type `fonts` names, the `captions` theme
+draws the narration in the band it names, and the `end_card` closes the film. A project that wrote no
+kit renders as this build always has - a black drawn scene, white type, the lower third for a caption
+and no card - so a kit changes a value in one place and never the shape of the film. The `look` block's
+grade is written into every task and drawn across every frame by the shared grade chain stated under
+The look.
 
 The blocks are `colors`, `logo`, `fonts`, `end_card`, `captions` and `look`, in that order:
 `KIT_FIELDS` in `src/brand.js`, which is the order the writer prints them, with a block this build
@@ -585,13 +585,30 @@ the same finding, and the message says which of the two went wrong.
 
 ### The logo and the fonts
 
-`logo` is one path and `fonts` is a list of them, each font naming the `family` it is drawn in and the
-`path` its file is at. Both are project-relative, the rule the storyboard's footage follows: media is
-named by path and never carried in a structured file, so a kit travels with the project and a moved
-project still points at its own logo.
+`logo` is the mark a film draws over every frame, and `fonts` is a list of them, each font naming the
+`family` it is drawn in and the `path` its file is at. Both are project-relative, the rule the
+storyboard's footage follows: media is named by path and never carried in a structured file, so a kit
+travels with the project and a moved project still points at its own logo.
+
+A logo is either one path or a block with the placement the film draws it at:
+
+| Key | What it states |
+|---|---|
+| `path` | The media file, as a project-relative path. |
+| `corner` | Where the mark sits: one of `LOGO_CORNERS` - `top-left`, `top-right`, `bottom-left`, `bottom-right`. |
+| `size` | The mark's width as a fraction of the frame's width, held to `LOGO_RANGES.size` from `0.02` to `0.5`. |
+| `opacity` | The alpha it is drawn at, held to `LOGO_RANGES.opacity` from `0` to `1`. |
+
+A bare path is shorthand for the defaults `LOGO_DEFAULTS` states: `top-right`, size `0.12` and opacity
+`1`. The logo is overlaid once after the cut joins, so every frame carries one mark rather than a copy
+per scene; it keeps `LOGO_MARGIN` - `0.04` of the frame's shorter edge - from the corner it names. A
+corner outside `LOGO_CORNERS`, or a `size` or `opacity` outside `LOGO_RANGES`, is `brand-logo-invalid`,
+naming the field and the values this build knows; the rest of the kit still applies. A logo the kit
+does not state draws nothing and leaves the graph as it was.
 
 A path that is not on disk is `asset-missing` and one that leaves the project is
-`asset-outside-project`, in the sentences a scene's media gets. A font that names a family and no path
+`asset-outside-project`, in the sentences a scene's media gets. A missing logo is reported once for the
+film rather than once per frame, and no overlay is drawn for it. A font that names a family and no path
 is a family the renderer may already have, which is not a fault.
 
 ### The end card
@@ -727,7 +744,8 @@ look:
 One kit, with every block a kit of this build holds: three colours by role, a logo and a font the
 project holds, the card it ends on, the theme its captions are drawn in, and the look its shots are
 graded toward. Written to `brands/default.yaml` by `brand --write default --file`, it is the
-`default` kit `brand` draws without being asked a name.
+`default` kit `brand` draws without being asked a name. The logo is the bare path shorthand for the
+default corner, size and opacity; its block form is stated under The logo and the fonts.
 
 ## Job record
 
