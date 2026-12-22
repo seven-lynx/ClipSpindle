@@ -1,4 +1,4 @@
-// The three files a project is made of, and the two closed lists they carry.
+// The three files a project is made of, and the closed lists they carry.
 //
 // `docs/formats.md` is the other half of this same fact: the prose a person reads, and the arrays a
 // caller checks against. `test/formats.test.js` fails when the two disagree, in either direction, so
@@ -284,4 +284,43 @@ export const ASSET_STATES = Object.freeze([
   'stale',
   'failed',
   'needs_review',
+]);
+
+/**
+ * What a scene's `visual.shot.camera` may be - every move a shot may be written with.
+ *
+ * A shot is written, not asked for: the camera is one of these names rather than a clause of prose
+ * because a sentence the driver has not been told to phrase is answered with a shot nobody asked
+ * for. The list is closed for the reason `VISUAL_TYPES` is, and a name outside it is refused with
+ * the moves there are before a scene is queued, not answered with whatever a model guesses.
+ */
+export const SHOT_CAMERAS = Object.freeze([
+  'static',
+  'push_in',
+  'pull_out',
+  'pan',
+  'tilt',
+  'handheld',
+  'orbit',
+  'aerial',
+]);
+
+/**
+ * What a scene's `visual.shot.style` may be - every look a shot may be graded toward.
+ *
+ * The same argument as the camera list, one field over: a style is a name the driver knows how to
+ * ask a model for, and `film_35mm` means the same picture in every project that names it while
+ * "grainy film stuff" means whatever the weather and the weights say today. A look a film wears
+ * wholesale is the kit's `## Brands` block rather than a leaf here - the scene names its own shot,
+ * the film names its own look.
+ */
+export const SHOT_STYLES = Object.freeze([
+  'photoreal',
+  'documentary',
+  'cinematic',
+  'film_35mm',
+  'cold_fluorescent',
+  'overcast',
+  'neon_noir',
+  'claymation',
 ]);

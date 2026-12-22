@@ -221,3 +221,32 @@ test('a collection with no members is refused rather than written as an empty fl
   assert.throws(() => stringify({ title: null }), /null and undefined have no form/);
 });
 
+test('a key that is not a bare word is written quoted, as the variants file needs it', () => {
+  const value = {
+    variants: { 'alt-hook': { hook: { narration: 'x', 'visual.prompt': 'a calmer doorway, dawn' } } },
+  };
+  const text = stringify(value);
+  assert.match(
+    text,
+    /^ {6}"visual\.prompt": "a calmer doorway, dawn"$/m,
+    'the dotted key carries quotes, the value the ones a bare word would misread',
+  );
+  assert.deepEqual(toValue(parse(text)), value);
+  assert.equal(stringify(parse(text)), text, 'and the file is stable against a second read');
+});
+
+test('a key with a space or a colon in it is quoted too, not refused', () => {
+  assert.equal(stringify({ 'a key': 1, 'b: c': 2 }), '"a key": 1\n"b: c": 2\n');
+});
+
+test('a sequence item whose first key is quoted starts a block under the dash', () => {
+  const value = { rows: [{ 'a.b': 1, c: 2 }] };
+  const text = stringify(value);
+  assert.equal(text, 'rows:\n  -\n    "a.b": 1\n    c: 2\n', 'a quoted head cannot sit after the dash');
+  assert.deepEqual(toValue(parse(text)), value);
+});
+
+test('an empty key is still refused, because no quoting makes the reader read it', () => {
+  assert.throws(() => stringify({ '': 1 }), /an empty key has no form/);
+});
+

@@ -37,13 +37,15 @@
 // This module reads no flag and no working directory of its own. The CLI names the directory it was
 // asked about, a future GUI names its own, and `src/` stays the product both of them call.
 
-import { basename } from 'node:path';
+import { readdirSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
 
-import { BACKEND_NAME as LOCAL_NAME, absenceFor, findCommand } from './backends/local.js';
+import { BACKEND_NAME as LOCAL_NAME, absenceFor, findCommand, isFile } from './backends/local.js';
 import { BRAND_DIRECTORY, BrandError, DEFAULT_KIT, KIT_EXTENSION, applyBrand, listBrandKits } from './brand.js';
 import { PROBE_PROGRAM, findProbe, reviewFindings } from './export.js';
 import { cutRate, framesOf, rateOf, secondsOf, shownSeconds } from './formats.js';
 import { GENERATED_TYPES } from './generate.js';
+import { JOB_DIRECTORY, JobError, readJob } from './jobs.js';
 import { OverlayError } from './overlays.js';
 import { PROJECT_FILE, STORYBOARD_FILE, readProject, sceneLabel, validateProject } from './project.js';
 import { DEFAULT_RENDERER } from './render.js';
@@ -258,6 +260,59 @@ function kitFindings({ loaded }) {
 }
 
 /**
+ * What the `## Brands` register is for the cut: the findings `applyBrand` makes are reported rather
+ * than thrown, and the record's references are read back from the records a run left.
+ *
+ * The record of `jobs/<job>.yaml` is the only place a clip's `reference` survives being shot: the
+ * storyboard's own reference may have moved on while the clips on disk were still made against the
+ * old picture. A step whose recorded reference is no longer a file is reported beside the rest, in
+ * the same words a missing asset gets, so `validate` says which clip answers to a reference the
+ * project no longer holds - and a record that will not read is left to the `job` verb, which is the
+ * one command whose whole job is reading it.
+ */
+function recordFindings({ dir }) {
+  let names;
+  try {
+    names = readdirSync(join(dir, JOB_DIRECTORY))
+      .filter((entry) => entry.endsWith('.yaml'))
+      .map((entry) => entry.slice(0, -'.yaml'.length))
+      .sort();
+  } catch {
+    return [];
+  }
+
+  const findings = [];
+  for (const job of names) {
+    let record = null;
+    try {
+      record = readJob({ dir, job });
+    } catch (error) {
+      if (error instanceof JobError) continue;
+      throw error;
+    }
+
+    for (const step of record?.steps ?? []) {
+      const reference = step?.settings?.reference;
+      if (typeof reference !== 'string' || reference === '') continue;
+      if (isFile(resolve(dir, reference))) continue;
+
+      findings.push({
+        code: 'record-reference-missing',
+        file: `${JOB_DIRECTORY}/${job}.yaml`,
+        scene: step?.id ?? null,
+        field: 'settings.reference',
+        path: reference,
+        message:
+          `${JOB_DIRECTORY}/${job}.yaml: ${step?.id ?? 'a step'} was shot against ${show(reference)}, ` +
+          'which is not a file - the clip answers to a reference the project no longer holds',
+      });
+    }
+  }
+
+  return findings;
+}
+
+/**
  * Scenes whose length no frame sits on: the rounding `assemble` makes, said before the cut is written.
  *
  * `assemble` puts every scene on a whole frame - `framesOf` rounds the storyboard's seconds once, at the
@@ -315,8 +370,9 @@ function gridFindings({ loaded }) {
  *
  * The order is the one `validateProject` fixed, extended rather than interleaved: the project's own
  * settings, each scene, every media path in the order the files name it, then what the kit the project
- * holds would stop, then the scenes whose length no frame sits on, then what the project's review setting
- * refuses, and then what this machine does not have. Appending is what keeps one copy of that order - a
+ * holds would stop, then the scenes whose length no frame sits on, then what the project's review
+ * setting refuses, then the references the records name that are no longer on disk, and then what
+ * this machine does not have. Appending is what keeps one copy of that order - a
  * spliced list would be a second.
  * A finding the machine contributed says `scope: 'machine'`; one about the project says nothing,
  * which is this module's spelling of "the project's own" - and a scene a delivery waits on is the
@@ -337,6 +393,7 @@ export function validate(dir, { renderer = DEFAULT_RENDERER } = {}) {
     ...kitFindings({ loaded }),
     ...gridFindings({ loaded }),
     ...reviewFindings({ loaded }),
+    ...recordFindings({ dir: loaded.dir }),
     ...machineFindings({ ...loaded, renderer }),
   ];
 

@@ -73,6 +73,7 @@ import { cancelSignal } from './jobs/cancel.js';
 import { openLog } from './logs.js';
 import { acquireSlot, profileFor, readSlot, retrying } from './profiles.js';
 import { STORYBOARD_FILE, readProject, writeText } from './project.js';
+import { updateScene } from './storyboard.js';
 import { YamlError, fromValue, parse, stringify, toValue } from './yaml.js';
 
 /** Where a job's record lives, at the directory `docs/formats.md` gives it. */
@@ -181,13 +182,15 @@ function heldStep(step) {
     bytes: step.bytes ?? null,
     reason: step.reason ?? null,
     settings: step.settings ?? null,
+    takes: Array.isArray(step.takes) && step.takes.length > 0 ? step.takes : null,
+    kept: Number.isInteger(step.kept) && step.kept >= 1 ? step.kept : null,
   };
 }
 
 /** One step as the file records it: a fixed key order, and no line for what is absent. */
 function stepEntry(step) {
   const entry = { id: step.id, state: step.state };
-  for (const key of ['backend', 'model', 'software', 'path', 'bytes', 'reason', 'settings']) {
+  for (const key of ['backend', 'model', 'software', 'path', 'bytes', 'reason', 'settings', 'takes', 'kept']) {
     if (step[key] !== null && step[key] !== undefined) entry[key] = step[key];
   }
   return entry;
@@ -388,6 +391,7 @@ function recording(made, opened) {
 
     run: async (task, options) => {
       const id = task?.scene?.id;
+      const take = Number.isInteger(task?.settings?.take) && task.settings.take >= 1 ? task.settings.take : null;
 
       try {
         signal.check(id);
@@ -397,18 +401,45 @@ function recording(made, opened) {
       }
 
       log.append('stepped', { subject: id });
-      const settings = { ...task?.settings, seed: seedFor(opened.job, id) };
+      // Take one is the shot a run without takes would have asked for, seed and all; the takes after
+      // it are the same hash of `job/scene/2` and onward, so four shootings of one sentence are four
+      // different rolls of it and the fifth run of them is the same four.
+      const settings = {
+        ...task?.settings,
+        seed: seedFor(opened.job, take === null || take <= 1 ? id : `${id}/${take}`),
+      };
+      const started = Date.now();
 
       try {
         const asset = await made.run({ ...task, settings }, watched(options, made, signal));
+        const prior = opened.record.steps.find((step) => step.id === id) ?? {};
+        const held = Array.isArray(prior.takes) ? prior.takes : [];
+        const spent = Math.round((Date.now() - started) / 100) / 10;
+
+        // A take run records every shooting the moment it lands, and the step itself names the
+        // first: the files beside it are the comparison, and `keepTake` is the verb that says which
+        // one the film answers to. A resume restating take one starts the list again rather than
+        // appending beside the one the interrupted run left behind.
+        const takes =
+          take === null
+            ? null
+            : [
+                ...(take === 1 ? [] : held.filter((entry) => entry.take !== take)),
+                { take, seed: settings.seed, path: asset?.path ?? null, bytes: asset?.bytes ?? null, seconds: spent },
+              ];
+        const first = take === null || take === 1 ? takes?.[0] ?? null : held[0] ?? takes[0];
 
         saveStep(opened, {
           id,
           state: 'done',
           ...producer,
-          path: asset?.path ?? null,
-          bytes: asset?.bytes ?? null,
-          settings: statedSettings(asset?.settings ?? settings),
+          path: first?.path ?? asset?.path ?? null,
+          bytes: first?.bytes ?? asset?.bytes ?? null,
+          settings:
+            take !== null && take > 1 && prior.settings !== null
+              ? prior.settings
+              : statedSettings(asset?.settings ?? settings),
+          ...(take === null ? {} : { takes, kept: prior.kept ?? null }),
         });
 
         log.append('done', { subject: id, detail: asset?.path ?? null });
@@ -418,7 +449,17 @@ function recording(made, opened) {
           saveStep(opened, { id, state: 'pending' });
           log.append('cancelled', { subject: id, detail: error.message });
         } else if (error instanceof BackendError) {
-          saveStep(opened, { id, state: 'failed', reason: error.message });
+          const prior = opened.record.steps.find((step) => step.id === id) ?? {};
+          // The takes that landed are kept in the record even beside a failed step: a scene whose
+          // third shooting fell over still has two shootings a person can judge, and the point of
+          // the list is that none of them is deleted.
+          saveStep(opened, {
+            ...prior,
+            id,
+            state: 'failed',
+            reason: error.message,
+            ...(Array.isArray(prior.takes) && prior.takes.length > 0 ? { takes: prior.takes } : {}),
+          });
           log.append('failed', { subject: id, detail: error.message });
         }
         throw error;
@@ -589,6 +630,7 @@ export async function runJob({ dir, backend, job = DEFAULT_JOB, onCost = null, m
       // picture's in one file rather than in a second history.
       cancel: signal,
       onVoice: (event) => log.append(event.event, { subject: event.subject, detail: event.detail ?? null }),
+      takes: profile.takes,
     });
 
     record.state = report.cancelled ? 'cancelled' : closed(record);
@@ -600,4 +642,69 @@ export async function runJob({ dir, backend, job = DEFAULT_JOB, onCost = null, m
     slot?.release();
     signal.clear();
   }
+}
+
+/**
+ * Keep one take of one scene: the step names it, the scene points at it, and its bytes are approved.
+ *
+ * A run shoots takes and stops at the first one's file - the rest are the comparison, not the cut.
+ * This is the call a person makes after watching them: `keepTake` moves `visual.source` to the named
+ * take and sets the scene `ready`, which is the write that records the digest and the size, so the
+ * approval is of the take kept rather than of a word about it, and the step's `kept` line says the
+ * same number in the record a resume reads. The other takes stay on disk: a take that was not chosen
+ * is the comparison the next prompt is judged against.
+ *
+ * Returns `{ dir, job, relative, scene, take, path, bytes, approval, revision }`. Throws `JobError`
+ * for a job with no record, a record with no step for the scene, a step that shot no takes, and a
+ * number the step never wrote - each naming what the record does hold, because the caller is a person
+ * with a contact sheet, not a developer with a bug.
+ */
+export function keepTake({ dir, job = DEFAULT_JOB, scene, take } = {}) {
+  if (!Number.isInteger(take) || take < 1) {
+    throw new TypeError(`a kept take is a whole number of a shooting, at least 1, not ${show(take)}`);
+  }
+
+  const loaded = readProject(dir);
+  const record = readJob({ dir: loaded.dir, job });
+  if (record === null) {
+    throw new JobError(`${jobFile(job)} is not there - takes are kept out of a run that wrote a record`);
+  }
+
+  const steps = Array.isArray(record.steps) ? record.steps : [];
+  const step = steps.find((entry) => entry.id === scene);
+  if (step === undefined) {
+    const held = steps.map((entry) => entry.id).join(', ');
+    throw new JobError(`${jobFile(job)} has no step ${show(scene)} - the steps it holds are ${held === '' ? 'none' : held}`);
+  }
+
+  const shots = Array.isArray(step.takes) ? step.takes : [];
+  if (shots.length === 0) {
+    throw new JobError(`${jobFile(job)}: ${show(scene)} shot no takes - there is nothing to keep but the asset it names`);
+  }
+
+  const entry = shots.find((shot) => shot.take === take);
+  if (entry === undefined) {
+    throw new JobError(
+      `${jobFile(job)}: ${show(scene)} has no take ${take} - the takes it wrote are ${shots.map((shot) => shot.take).join(', ')}`,
+    );
+  }
+
+  const edited = updateScene(loaded.dir, scene, { 'visual.source': entry.path, 'visual.status': 'ready' });
+
+  step.kept = take;
+  step.path = entry.path;
+  step.bytes = entry.bytes;
+  writeJob(loaded.dir, job, record);
+
+  return {
+    dir: loaded.dir,
+    job,
+    relative: jobFile(job),
+    scene,
+    take,
+    path: entry.path,
+    bytes: entry.bytes,
+    approval: edited.approval,
+    revision: edited.revision,
+  };
 }

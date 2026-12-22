@@ -40,7 +40,7 @@ import {
   writeBrandKit,
 } from '../src/brand.js';
 import { CAPTION_EXTENSION, EXPORT_FORMATS, PROBE_PROGRAM, exportProject } from '../src/export.js';
-import { ASSET_STATES, SCHEMA_VERSION, VISUAL_TYPES } from '../src/formats.js';
+import { ASSET_STATES, SCHEMA_VERSION, SHOT_CAMERAS, SHOT_STYLES, VISUAL_TYPES } from '../src/formats.js';
 import { SHOT_LEAVES, settingsFor } from '../src/generate.js';
 import { BRIEF_FILE } from '../src/init.js';
 import { LOG_EVENTS } from '../src/logs.js';
@@ -108,7 +108,7 @@ const BRANDS = 'Brands';
  * `stepEntry` in `src/jobs.js` names this list itself and drops the ones that say nothing, so the
  * doc's "takes no line when absent" is a claim about that order rather than a shape invented here.
  */
-const STEP_KEYS = ['backend', 'model', 'software', 'path', 'bytes', 'reason', 'settings'];
+const STEP_KEYS = ['backend', 'model', 'software', 'path', 'bytes', 'reason', 'settings', 'takes', 'kept'];
 
 /** The text of one `## ` section, up to the next one. */
 function section(heading) {
@@ -276,6 +276,31 @@ test('the doc and the module name the same visual types', () => {
 
 test('the doc and the module name the same asset states', () => {
   assert.deepEqual(tableNames(section('Asset states')), [...ASSET_STATES]);
+});
+
+// A shot is written, not asked for, and the writing is these two lists: every name a scene may put
+// in `visual.shot.camera` or `.style`, in the order the refusal prints them. The doc carries them for
+// the reason the visual types are - a driver phrases the names it knows - and a name the two halves
+// disagree on is a scene refused in one language and drawn in another.
+// A shot that names none answers to the film's own picture, and the doc has to say so at every one
+// of the three places the reference is read: the setting, the task, and the record a clip leaves.
+test('the doc states the reference once and where it answers to it', () => {
+  const project = section('project.yaml').replace(/\s+/g, ' ');
+  assert.match(project, /`generation\.reference` is the picture every generated shot answers to/);
+
+  const carry = subsection('Backends', 'What the task carries').replace(/\s+/g, ' ');
+  assert.match(carry, /the project's `generation\.reference` where the shot names none/);
+
+  const record = section(RECORD).replace(/\s+/g, ' ');
+  assert.match(record, /recorded `reference` is no longer a file/);
+});
+
+test('the doc and the module name the same camera moves', () => {
+  assert.deepEqual(tableNames(section('Camera moves')), [...SHOT_CAMERAS]);
+});
+
+test('the doc and the module name the same shot styles', () => {
+  assert.deepEqual(tableNames(section('Shot styles')), [...SHOT_STYLES]);
 });
 
 // A transition is a bare word like a visual type, but held to the module's order rather than to a
