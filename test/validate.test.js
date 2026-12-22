@@ -609,6 +609,147 @@ test('a kit that is not a kit is a finding rather than a crash', (t) => {
   assert.match(report.findings[0].message, /captions\.stroke is not a block/);
 });
 
+// The voice is the second program a project may name, and it is read the way the first one is: what
+// the block may state is the project's question, and whether this machine has the program is the
+// machine's. 26/01: the engine filled two words for a model it never names, and had nothing to fill
+// for the words a scene says - so a project with narration was a project whose voice a person
+// recorded, and nothing said whether a program to speak one was even there.
+const withVoice = (lines) => HOSTED.replace('  max_parallel_jobs: 1', `${lines}\n  max_parallel_jobs: 1`);
+
+/** A voice this machine really has - the Node running this suite - told by the two words it fills. */
+const VOICE = [
+  '  voice:',
+  '    runtime:',
+  `      command: ${JSON.stringify(process.execPath)}`,
+  '      args:',
+  '        - "-e"',
+  '        - "0"',
+  '        - "{text}"',
+  '        - "{output}"',
+].join('\n');
+
+test('a voice this machine has is nothing to report', (t) => {
+  const dir = fixture(t, { project: withVoice(VOICE) });
+
+  assert.deepEqual(checked(dir).findings, [], 'the program is here and it is told both words');
+});
+
+test('a voice block outside its shape is reported key by key, in a register of its own', (t) => {
+  const dir = fixture(t, {
+    project: withVoice(
+      [
+        '  voice:',
+        '    runtime:',
+        '      command: 7',
+        '      args: "one word"',
+        '    timeout_ms: 0',
+        '    retries: -1',
+      ].join('\n'),
+    ),
+  });
+
+  const report = checked(dir);
+
+  assert.deepEqual(
+    report.findings.map((finding) => [finding.code, finding.field]),
+    [
+      ['generation-voice-invalid', 'generation.voice.runtime.command'],
+      ['generation-voice-invalid', 'generation.voice.runtime.args'],
+      ['generation-voice-invalid', 'generation.voice.timeout_ms'],
+      ['generation-voice-invalid', 'generation.voice.retries'],
+    ],
+    'one finding per field at fault, and the code says which of the two programs owns it',
+  );
+  assert.match(
+    report.findings[0].message,
+    /^project\.yaml: generation\.voice\.runtime\.command is 7, not the program that speaks/,
+  );
+  assert.match(report.findings[2].message, /not a whole number of milliseconds above zero$/);
+});
+
+test('a voice that is a word rather than a block is one finding, not five', (t) => {
+  const dir = fixture(t, { project: withVoice('  voice: "espeak"') });
+
+  const report = checked(dir);
+
+  assert.deepEqual(
+    report.findings.map((finding) => [finding.code, finding.field]),
+    [['generation-voice-invalid', 'generation.voice']],
+  );
+  assert.equal(report.findings[0].value, 'espeak');
+});
+
+// The placeholders are the interface, so a command that names neither cannot be used by any scene:
+// refused when the block is read, because the alternative is one program started per scene to write
+// nothing at all - the failure that looks like a fast run.
+test('a voice command told neither what to say nor where is refused when the block is read', (t) => {
+  const dir = fixture(t, {
+    project: withVoice(
+      ['  voice:', '    runtime:', `      command: ${JSON.stringify(process.execPath)}`].join('\n'),
+    ),
+  });
+
+  const report = checked(dir);
+
+  assert.deepEqual(report.findings.map((finding) => finding.code), ['generation-voice-invalid']);
+  assert.equal(report.findings[0].field, 'generation.voice.runtime.command');
+  assert.match(report.findings[0].message, /names neither \{text\} nor \{output\}/);
+});
+
+test('a command naming one of the two words is a block a run can use', (t) => {
+  const dir = fixture(t, {
+    project: withVoice(
+      [
+        '  voice:',
+        '    runtime:',
+        `      command: ${JSON.stringify(process.execPath)}`,
+        '      args:',
+        '        - "{text}"',
+      ].join('\n'),
+    ),
+  });
+
+  assert.deepEqual(checked(dir).findings, [], 'neither is not one, and a block naming one is left alone');
+});
+
+// A voice is not a model, so the backend has no say in it: a `mock` project narrates and still starts
+// a program to speak, and this is the finding a person meets before a run rather than at its middle.
+test('a voice program this machine does not have is named with the field to fix, whatever the backend is', (t) => {
+  const dir = fixture(t, {
+    project: withVoice(
+      [
+        '  voice:',
+        '    runtime:',
+        '      command: "clipspindle-no-such-program"',
+        '      args:',
+        '        - "{text}"',
+        '        - "{output}"',
+      ].join('\n'),
+    ).replace('video_backend: "local"', 'video_backend: "mock"'),
+  });
+
+  const report = checked(dir);
+
+  assert.deepEqual(report.findings.map((finding) => finding.code), ['generation-voice-unknown']);
+  assert.equal(report.findings[0].scope, 'machine', 'this computer has to install it');
+  assert.equal(report.findings[0].field, 'generation.voice.runtime.command');
+  assert.equal(report.findings[0].command, 'clipspindle-no-such-program');
+  assert.match(
+    report.findings[0].message,
+    /^project\.yaml: generation\.voice\.runtime\.command "clipspindle-no-such-program" is not a program on this machine/,
+  );
+
+  const { status, stdout } = cli(['validate', dir]);
+  assert.equal(status, 1, 'the exit code is the verdict, as it is for any finding');
+  assert.match(stdout, /generation\.voice\.runtime\.command "clipspindle-no-such-program"/);
+});
+
+test('a project that states no voice is asked for no speaker', (t) => {
+  const dir = clean(t);
+
+  assert.deepEqual(checked(dir).findings, [], 'every project written before the block existed runs as it did');
+});
+
 // The record is where a clip's reference survives being shot: the storyboard may have moved on to a
 // different picture while the clips on disk were made against the old one, and a shot that answers
 // to a file nobody holds is a character that drifted. `validate` reads every record back.
@@ -670,4 +811,40 @@ test('a project that states a reference which is not a file gets the missing-ass
   );
 });
 
+
+
+// The one sentence `validate` owes before a render: a film whose storyboard states words and whose cut
+// burns none of them in arrives with no words at all wherever it is posted, and learning that after an
+// upload costs a download. The sentence names the field, and no code path reaches for it.
+test('a cut that burns no caption into the picture is reported before a render', (t) => {
+  const dir = fixture(t, { roughCut: ROUGH_CUT.replace('enabled: true', 'enabled: false') });
+  const report = checked(dir);
+  const found = report.findings.find((finding) => finding.code === 'captions-soft-only');
+
+  assert.ok(found, 'the finding is made');
+  assert.equal(found.scene, 'scene-01', 'and names the first scene that states words');
+  assert.equal(found.field, 'captions.enabled', 'and the field that changes it');
+  assert.equal(found.file, 'edit/rough-cut.yaml', 'and the file it lives in');
+  assert.match(found.message, /the \.srt beside the film is where those words are/);
+  assert.match(found.message, /captions\.enabled: true/, 'the fix is the field, named');
+  assert.equal(report.ok, false, 'a finding is a finding: nothing to report is the other outcome');
+});
+
+// With the words in the picture there is nothing to say about them, and a project that has not
+// assembled yet has made no decision to report: the cut is where `captions.enabled` lives.
+test('a cut that burns its captions in, and a project with no cut, are not told about captions', (t) => {
+  const inside = fixture(t);
+  assert.equal(
+    checked(inside).findings.some((one) => one.code === 'captions-soft-only'),
+    false,
+    'the worked example has its captions on',
+  );
+
+  const uncut = fixture(t, { roughCut: null });
+  assert.equal(
+    checked(uncut).findings.some((one) => one.code === 'captions-soft-only'),
+    false,
+    'no cut, no decision to report',
+  );
+});
 

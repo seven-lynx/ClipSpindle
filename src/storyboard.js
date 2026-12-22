@@ -40,6 +40,20 @@ export const EDITABLE_SCENE_FIELDS = Object.freeze([
   'visual.status',
 ]);
 
+/**
+ * The scene fields the engine records rather than a person editing them.
+ *
+ * A measurement is not an edit: how long a spoken scene really runs is what a probe read out of the
+ * file the walk wrote, and no variant may claim to know it. Kept in a list apart from
+ * `EDITABLE_SCENE_FIELDS` for exactly that reason - `updateScene` accepts both, and only the first is
+ * a field a person or a variant may state.
+ */
+export const RECORDED_SCENE_FIELDS = Object.freeze([
+  'visual.audio',
+  'visual.measured_seconds',
+  'visual.measured',
+]);
+
 /** The columns a scene is numbered to: `scene-01`, and `scene-100` when a brief outgrows it. */
 const ID_DIGITS = 2;
 
@@ -108,7 +122,7 @@ export function writeStoryboard(dir, data) {
   const { schema_version: version, ...rest } = data ?? {};
   const ordered = {
     ...(version === undefined ? {} : { schema_version: version }),
-    [REVISION_KEY]: bumpedRevision(heldRevision(path)),
+    [REVISION_KEY]: bumpedRevision(heldData(path)),
     ...rest,
   };
 
@@ -116,10 +130,10 @@ export function writeStoryboard(dir, data) {
   return { dir: root, path, relative: STORYBOARD_FILE };
 }
 
-/** The revision the storyboard at `path` states, or `null` when it is not there or will not read. */
-function heldRevision(path) {
+/** The data the storyboard at `path` states, or `null` when it is not there or will not read. */
+function heldData(path) {
   try {
-    return revisionOf(toValue(parse(readFileSync(path, 'utf8'))));
+    return toValue(parse(readFileSync(path, 'utf8')));
   } catch {
     return null;
   }
@@ -355,7 +369,7 @@ function checkField(field) {
   if (!field.split('.').every((key) => WORD.test(key))) {
     throw new TypeError(`"${field}" is not a field name`);
   }
-  if (!EDITABLE_SCENE_FIELDS.includes(field)) {
+  if (!EDITABLE_SCENE_FIELDS.includes(field) && !RECORDED_SCENE_FIELDS.includes(field)) {
     throw new TypeError(`"${field}" is not a field an edit may change; ${EDITABLE_SCENE_FIELDS.join(', ')} are`);
   }
 }

@@ -235,12 +235,16 @@ does not.
 `init --template <name>` starts a project from one of these rather than from nothing. A template is
 an opinion about the settings and about the scenes: `project.yaml` carries its length, look and
 output shape, and `storyboard.yaml` is written already, with the scenes in the order the video tells
-them. The list is closed - a name outside it is refused with the names there are - and it holds two.
+them. The list is closed - a name outside it is refused with the names there are - and it holds four.
 
 - `product-ad` - a short advertisement: thirty seconds, vertical by default, and a hook, a promise,
   the feature that keeps it, and a call to action.
 - `feature-guide` - a walk through one feature: a minute, sixteen by nine, and who the guide is for,
   the outcome, two steps of the interface, and where to read more.
+- `repo-tour` - a tour of a repository: forty-five seconds, sixteen by nine, and what it is, the demo,
+  how to run it, and who it is for.
+- `repo-short` - the same repository at the length a post allows: eighteen seconds, vertical by
+  default, and what it is and where to read more.
 
 Every scene a template writes is a `placeholder` in `planned` (see Visual types and Asset states), so
 a project made from one validates and assembles before a model has been asked for anything. Its
@@ -913,6 +917,15 @@ A caption is drawn into the picture and written beside it. `output.subtitles: tr
 `exports/<format>.srt` as well, because a player, an upload form and a translator read text rather than
 pixels - the same cues, in the same seconds, with the same lines.
 
+Whether those words reach a person watching is a second question, and the platforms a pack is made for
+answer it badly: they drop a soft subtitle track on upload, so a film whose captions are only in the
+`.srt` plays with no words at all. Two commands say so before it costs a download. `validate` reports
+`captions-soft-only` once a cut exists and the cut burns none of the storyboard's narration in, naming
+the field that changes it; and the delivery's report carries a `captions` item, `fail` in the same case
+and `pass` when the words are in the picture. Neither of them turns captions on: a person may be
+delivering a file for a platform with subtitles of its own, and this build does not edit a cut because
+of where it might go.
+
 ### A card and a caption
 
 A scene may state both the words to show and the words to say, and every scene a template writes does:
@@ -968,6 +981,86 @@ hand. That failure is retried the way any other failure is - a profile spends it
 `logs/` names each try - because a model that answers on the second ask is not the same as one that
 never answers. A stop a person asked for is not retried: it is honoured once, and the run says what it
 kept rather than what it failed to make.
+
+### The voice
+
+A film is drawn and it is also spoken. A scene states the words that are said under `narration`, and
+something has to say them: `generation.voice` names the program that does, stated the way the one
+that draws is - a command, the words it is handed, and the numbers that bound a run - and the block is
+read before any scene is spoken.
+
+```text
+generation:
+  voice:
+    runtime:
+      command: "espeak"      # a name on PATH, or a path
+      args:
+        - "-w"
+        - "{output}"
+        - "{text}"
+    timeout_ms: 120000       # one call, in milliseconds
+    retries: 1               # further attempts a non-zero exit gets
+```
+
+`{text}` is the scene's words and `{output}` the file the program writes, and the engine replaces the
+two itself, once each, for each scene: no shell is started and no word is re-split, so a caption
+holding a quote or a semicolon reaches the program as one argument. A command that names neither is
+refused when the block is read - a finding under `generation-voice-invalid`, naming
+`generation.voice.runtime.command` - because a program that cannot be told what to say would
+otherwise be started once per scene to write nothing.
+
+`timeout_ms` bounds one call and `retries` says how many further attempts a non-zero exit gets; a
+block that states neither takes the hour a generator's call is held to and makes no second attempt.
+A value outside the shape - a command that is not a word, `args` that is not a list of words, a
+bound that is not a whole number above zero - is reported key by key, in the register the `local`
+pair already uses.
+
+A run speaks every scene that states `narration` and says nothing about a scene that does not: a
+silent file and no file are the same to a renderer, and only one of them is honest about it. The
+speech lands in `assets/audio/`, the directory `init` makes, named by the key below rather than by the
+scene, and the program is started in the project directory, so a path in the block resolves against
+the project rather than against whatever directory the command was run from.
+
+A program that exits non-zero is tried again as many times as `retries` states, each try a line in
+the log, and the last one is the run's answer: the sentence names the scene, the program and the last
+lines it printed, so a voice engine's own words reach the person who can act on them. A program that
+exits `0` without writing its file is refused the same way, because a run that carried on would time
+a scene to audio nobody wrote. A stop a person asked for is not retried: the program is killed, no
+partial file is kept, and the run says it was cancelled.
+
+A scene that has been spoken carries the length its audio really is - `visual.measured_seconds`, the
+number a probe read out of the file, with `visual.measured: true` beside it. `assemble` places that
+scene at the measured length rather than at the `duration_seconds` a person typed, and keeps the
+typed length beside it in the cut as `written_frames` when the two disagree, so a film that runs long
+because a sentence took longer than planned can name the scene and the difference. A scene nobody has
+spoken carries neither key and keeps the length its storyboard states, exactly as it did before there
+was a voice.
+
+### The key
+
+The words, the program, and the arguments it is handed - where a rate lives, `-s 175` in `args` - are
+hashed into twelve hex characters, and that key names the speech: `assets/audio/<key>.wav`, with
+`assets/audio/<key>.json` beside it recording the three facts and the length the file measured.
+
+The key is the rule. Two scenes that state the same words and the same voice resolve to one key, so
+they share one recording and the program is started once, which is right - the same speech is the
+same speech. A caption edited by one letter resolves to another key and is spoken again even when its
+length would not have changed. A scene's id is not in the key, so reordering a film renames nothing
+on disk.
+
+A key whose record is not there is spoken again, and nothing deletes the audio first: a file that is
+about to be replaced is the one thing a cancelled run should find. A run counts both sides - it says
+how many scenes it spoke and how many it found already spoken - rather than leaving a person to infer
+it from a fast run.
+
+The program is the project's choice and never this tree's. A system voice, an offline engine and a
+script that calls one are the same block, and `src/` names no speaker: the engine fills two words and
+starts a program, the way it does for a model it never names either. A command this machine does not
+have is `validate`'s finding, `generation-voice-unknown`, with `generation.voice.runtime.command` as
+the field to fix, and it is that answer rather than a scene that fails halfway through a run.
+
+A project that states no `generation.voice` is a project with no voice, and it runs exactly as it
+always has: the words are recorded by a person, and the cut names the file they are played from.
 
 ### What the task carries
 
@@ -1499,6 +1592,92 @@ line is left out rather than written empty. The `--json` report of the same run 
 A second export of the same cut writes over the first record rather than appending to it: the record
 is the run's, not a history of runs. A job record keeps its steps because a resume needs them; a
 delivery has nothing to resume.
+
+### Platforms
+
+`--platform` names one entry of a closed list, and naming none packs for nowhere. The list is closed
+for the reason the formats are: a platform invented for a word nobody checked would be a cap nobody
+measured, so a name outside it is refused with the names it holds, before the project is read.
+
+| Platform | Shape | Titles | Tags | What changes the post |
+|---|---|---|---|---|
+| `shorts` | `9:16` | 100 | 3 | 60s - a Short runs a minute or less; past that the same file is a regular video |
+| `tiktok` | `9:16` | 2200 | 5 | 600s - a video stops at ten minutes, and a caption shows about 55 characters before the fold |
+| `reels` | `9:16` | 2200 | 5 | 90s - a Reel runs ninety seconds or less, and a longer file posts as a feed video |
+| `feed` | `4:5` | 2200 | 5 | 60s - a feed post shows 4:5, and a wider film is letterboxed in the column |
+| `wide` | `16:9` | 100 | 10 | no limit - a title past 100 characters is cut in most feeds |
+
+Every shape in that column is one `## Aspect ratios` holds, so a place this build can pack for is a
+shape it can draw; the suite holds the two lists together, so a ratio added to one and not the other
+fails rather than producing a pack nobody can post.
+
+Four rules are checked, and a delivery is answered with one sentence per disagreement - each naming
+both numbers, because "the title is too long" is not something a person can act on:
+
+- the shape the film really is, against the ratio the place shows;
+- the length it really runs, against the one that changes what the post *is* - a Short past a minute
+  is not a Short, and that is the mistake nobody sees until the upload has already happened;
+- each title against the cap, and the tag list against the count.
+
+A delivery inside every rule is answered with nothing at all. What is broken is reported and the film
+is posted nowhere - the pack is still written: a person may be going somewhere this build has never
+heard of, and the tool is not the obstacle between a film and its audience.
+
+### The report
+
+`exports/<format>.report.yaml` is the verdict beside the record, and it is a fold rather than a
+judgement: every check is an item with an `id`, a `status` and a sentence of its own, and the
+report's `status` is read off the items - `fail` if any item failed, `warn` if none did and something
+warned, `pass` otherwise. No caller states a status, so no check can disagree with the report it sits
+in. `warnings` and `failures` count the two, read off the same fold that wrote the word.
+
+| Item | What it states |
+|---|---|
+| `resolution` | The frame the film really fills, against the frame the plan drew. Always `pass`: a film of another shape is refused before any report exists, so the item is a fact to read rather than a second gate. |
+| `duration` | The length the film really runs, at the rate it was drawn at, and that the record says the same length. `pass` for the reason above. |
+| `audio` | The track the film carries - a narration track, a music bed, or both. `warn` when it carries none while a scene states narration: the words were written and never spoken, and a silent film over those words is one nobody reaches the end of. |
+| `loudness` | What the film measures against the one target. `pass` within `1` of `-14` LUFS and `warn` outside it, with the value, the target and the tolerance in the sentence; `warn` when nothing could measure it, naming what could not. It is the only item that costs a second read of the file - `ffmpeg -af ebur128 -f null -` - and it is measured by the program that drew the film unless the renderer names a `meter` of its own. |
+| `captions` | Whether the film's words are in the picture. `pass` when the cues are burnt in, `fail` when the storyboard states narration and no cue reaches the film - naming the scene and `captions.enabled`, the field that changes it - and `pass` when no scene states narration at all. |
+
+Two absences are stated rather than passed over. A film with no audio track skips `loudness`, and the
+report's `skipped` list says why - a check silently left out would read as one that passed. A meter
+that is missing, exits non-zero or prints no summary is a `warn` naming what could not be measured,
+never a failure: a build without `ebur128` is not a broken film, and the mix is the person's.
+
+It is written after the record, and the order is the meaning: a delivery whose render failed, and one
+whose film disagreed with its arithmetic, writes neither the record nor the report. A report states
+what the file is; the film is the file. `preview` writes neither, for the reason it writes no record:
+nothing in the project claims a preview is a delivery.
+
+### The pack
+
+`exports/<format>-publish.txt` is the copy a person pastes into an upload form, and it is one text
+file rather than a prompt: a script reading it gets the same fields a person copies, and nothing in
+this tree uploads it or opens a connection to do so.
+
+It holds, in this order:
+
+- the film's title as the first line, then the headings below;
+- **titles** - the project's `title`, then the line each scene shows on screen, duplicates dropped.
+  Each one is cut to the named platform's title cap, and the file says how many were cut;
+- **tags** - derived from the words the film says and the title it was planned under, stop words and
+  scraps dropped, taken once each in the order they are said, at most 8. The list is cut to the
+  named platform's tag count, and the file says how many were kept of how many;
+- **the model label** - whether anything in the picture came from a model, read off the storyboard's
+  own types and paths rather than off the backend the run used, with how many scenes it was;
+- **the platform**, when one was named - its shape, its caps, its own note in the platform's words,
+  and either that the film is inside every rule or the sentences it breaks. A translated rule is a
+  rule that no longer matches the page it came from, so that note is never translated;
+- **credits** - one line per asset the film uses: the file, what type it is, and the scene that names
+  it. This tree records no licence and no author on an asset, so the pack says where each file came
+  from rather than inventing a name; a person adds the attribution their terms ask for;
+- **quality** - the report's items, each as its status and the sentence it carries, so the verdict
+  that is machine-readable beside the film is also the line a person reads before posting.
+
+The headings follow `project.language`: this build writes them in English and Turkish, and a project
+in any other language gets English, because a heading nobody checked is worse than a borrowed one.
+Naming no platform cuts nothing - the file says so - because a pack going somewhere this build has
+never heard of has no cap to be held to.
 
 ### The caption file
 

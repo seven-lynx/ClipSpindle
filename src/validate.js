@@ -12,8 +12,9 @@
 //                                there is no project to report on
 //   the machine is the other half   what the project says is one question, and whether this machine
 //                                can run it is another: a renderer that is not installed, the
-//                                `ffprobe` that reads a delivery back, and a `local` job whose weights
-//                                are gone or whose program is not there,
+//                                `ffprobe` that reads a delivery back, a `local` job whose weights
+//                                are gone or whose program is not there, and a voice whose program is
+//                                not installed,
 //                                are findings beside the rest, made before a render starts rather
 //                                than one scene at a time. They are asked of the modules that refuse
 //                                such a run - `./backends/local.js` for the model's pair,
@@ -46,7 +47,14 @@ import { cutRate, framesOf, rateOf, secondsOf, shownSeconds } from './formats.js
 import { GENERATED_TYPES } from './generate.js';
 import { JOB_DIRECTORY, JobError, readJob } from './jobs.js';
 import { OverlayError } from './overlays.js';
-import { PROJECT_FILE, STORYBOARD_FILE, readProject, sceneLabel, validateProject } from './project.js';
+import {
+  PROJECT_FILE,
+  ROUGH_CUT_FILE,
+  STORYBOARD_FILE,
+  readProject,
+  sceneLabel,
+  validateProject,
+} from './project.js';
 import { DEFAULT_RENDERER } from './render.js';
 
 /** A count a person reads: `1 problem`, `3 problems`. */
@@ -135,6 +143,30 @@ function machineFindings({ dir, project, storyboard, renderer = DEFAULT_RENDERER
         `no program ${show(PROBE_PROGRAM)} is on this machine - export reads the film it wrote back ` +
         `before it writes the record, so install it beside ${show(renderer)}, or name one as the ` +
         "renderer's probe",
+    });
+  }
+
+  // The voice is the second program a project may name, and it is asked whatever the backend is: a
+  // `mock` project that narrates still starts a program to speak, because narration is not a model -
+  // nothing here is generated, it is read aloud. A block that names no command at all is
+  // `validateProject`'s finding, the project's own question; one that names a command is this
+  // machine's, and it is reported with the field to fix for the reason the pair below is.
+  const voiceCommand = project?.generation?.voice?.runtime?.command;
+
+  if (
+    typeof voiceCommand === 'string' &&
+    voiceCommand !== '' &&
+    findCommand(voiceCommand, { cwd: dir }) === null
+  ) {
+    findings.push({
+      code: 'generation-voice-unknown',
+      scope: 'machine',
+      file: PROJECT_FILE,
+      field: 'generation.voice.runtime.command',
+      command: voiceCommand,
+      message:
+        `${PROJECT_FILE}: generation.voice.runtime.command ${show(voiceCommand)} is not a program on ` +
+        'this machine - a run starts the program that speaks, so install it or name another',
     });
   }
 
@@ -337,6 +369,48 @@ function gridFindings({ loaded }) {
 }
 
 /**
+ * The words a film states that its picture will not carry.
+ *
+ * `assemble` writes the cut with captions off unless the cut already says otherwise, and a platform
+ * drops a soft subtitle track on upload - so a project whose storyboard states narration and whose cut
+ * does not burn captions in is a film that arrives with no words at all. Nothing is wrong with it, which
+ * is exactly why it needs a sentence: the export is correct, the caption file is correct, and the film
+ * is unpublishable for a reason no command stated.
+ *
+ * Asked only once a cut exists, because before `assemble` there is no decision to report: the cut is
+ * where `captions.enabled` lives, and a finding about a field nobody has written yet is a complaint
+ * about the order a person works in. The message names that field, and this module never turns it on:
+ * a person may be delivering a file for a platform with subtitles of its own.
+ */
+function captionsFindings({ loaded }) {
+  if (loaded.roughCut === null || loaded.roughCut === undefined) return [];
+  if (loaded.roughCut?.captions?.enabled === true) return [];
+
+  const scenes = Array.isArray(loaded.storyboard?.scenes) ? loaded.storyboard.scenes : [];
+  const spoken = scenes.filter(
+    (scene) => typeof scene?.narration === 'string' && scene.narration.trim() !== '',
+  );
+  if (spoken.length === 0) return [];
+
+  const sidecar = loaded.project?.output?.subtitles === true;
+  const first = spoken[0]?.id ?? 'a scene';
+
+  return [
+    {
+      code: 'captions-soft-only',
+      file: ROUGH_CUT_FILE,
+      scene: first,
+      field: 'captions.enabled',
+      message:
+        `${ROUGH_CUT_FILE}: ${first} states narration and the cut burns no caption into the picture - ` +
+        `${sidecar ? 'the .srt beside the film is where those words are' : 'nothing carries those words'}, ` +
+        'and the platforms a pack is made for drop a soft subtitle track - set `captions.enabled: true` ' +
+        'in the cut, or deliver a file for something with subtitles of its own',
+    },
+  ];
+}
+
+/**
  * Load the project in `dir` and say what stands between it and a run.
  *
  * Returns `{ dir, name, findings, ok, summary }`: the directory as `readProject` resolved it, its
@@ -367,6 +441,7 @@ export function validate(dir, { renderer = DEFAULT_RENDERER } = {}) {
     ...validateProject(loaded),
     ...kitFindings({ loaded }),
     ...gridFindings({ loaded }),
+    ...captionsFindings({ loaded }),
     ...reviewFindings({ loaded }),
     ...recordFindings({ dir: loaded.dir }),
     ...machineFindings({ ...loaded, renderer }),

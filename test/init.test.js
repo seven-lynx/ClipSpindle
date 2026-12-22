@@ -276,7 +276,7 @@ test('the package declares the command the README names', () => {
 
 test('the template catalog is closed, and frozen so a caller cannot add to it', () => {
   assert.ok(Object.isFrozen(TEMPLATES));
-  assert.deepEqual(Object.keys(TEMPLATES), ['product-ad', 'feature-guide']);
+  assert.deepEqual(Object.keys(TEMPLATES), ['product-ad', 'feature-guide', 'repo-tour', 'repo-short']);
   assert.throws(() => {
     TEMPLATES['cooking-show'] = {};
   }, TypeError);

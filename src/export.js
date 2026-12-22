@@ -2,7 +2,7 @@
 //
 // `preview` renders the cut at a size a screen can hold and writes it beside the cut - a rough cut to
 // look at, not a deliverable - and `export` renders a delivery version into `exports/` and writes the
-// record of what it made. Five decisions hold the module together:
+// record of what it made. Eight decisions hold the module together:
 //
 //   the format is a frame   `EXPORT_FORMATS` maps `landscape`, `vertical`, `square`, `portrait`,
 //                           `classic` and `tall` onto the six ratios `src/project.js` holds as
@@ -39,6 +39,27 @@
 //                           uses, so `validate` says it before a render starts and `export` refuses
 //                           on it. A preview never asks, because looking at the film is how a person
 //                           approves it.
+//   the report is a fold      `exports/<name>.report.yaml` is the verdict the record is not: every
+//                           check is an item with an `id`, a `status` and a sentence of its own, and
+//                           `src/quality.js` reads the status off the items - `fail` if any failed,
+//                           `warn` if none did and something warned, `pass` otherwise - so no caller
+//                           can state one and no check can disagree with the report it sits in. It
+//                           is written after the record, because a report is about a film whose
+//                           arithmetic already agreed, and never by `preview`, which claims nothing.
+//                           One item costs a second read of the file - its loudness - and that read
+//                           happens here rather than in `src/quality.js`, which folds what a caller
+//                           measured and spawns nothing.
+//   a platform is a list       `--platform` names one entry of `src/platforms.js`, and naming none
+//                           packs for nothing. The flag answers what the delivery breaks against
+//                           that place - its shape, its length, its title and tag caps - as
+//                           sentences, and refuses only a name the list does not hold: a film that
+//                           breaks a rule is still a film, and this build may never have heard of
+//                           where it is going.
+//   the pack is a file        `exports/<name>-publish.txt` is the copy a person pastes: the titles and
+//                           the tags cut to the platform's caps, the model label, the platform's own
+//                           note and what the delivery breaks there, where each asset came from, and
+//                           the report's lines. `src/publish.js` writes it and nothing uploads it -
+//                           this build opens no connection and holds no key.
 //
 // `exports/` is created here, by the step that writes into it, for the reason `src/init.js` gives for
 // leaving it out: an empty directory nothing reads yet is a promise the tool cannot keep.
@@ -58,6 +79,7 @@ import { dirname, extname, join, resolve } from 'node:path';
 
 import { findCommand, isFile } from './backends/local.js';
 import { SCHEMA_VERSION } from './formats.js';
+import { platformCheck, platformFor } from './platforms.js';
 import {
   PROJECT_FILE,
   STORYBOARD_FILE,
@@ -65,6 +87,8 @@ import {
   sceneLabel,
   writeText,
 } from './project.js';
+import { qualityReport, reportName } from './quality.js';
+import { packFor, publishName, publishText } from './publish.js';
 import {
   DEFAULT_RENDERER,
   DELIVERY_QUALITY,
@@ -302,6 +326,107 @@ function leadingArgs(program) {
 }
 
 /**
+ * The program that measures a delivery's loudness: a `meter` a caller named on the renderer, or the
+ * program that drew the film.
+ *
+ * The default is the renderer itself, because a film's sound is measurable by the thing that encoded
+ * it: `ffmpeg -af ebur128` reads the file back and reports integrated loudness. A caller that renders
+ * through a wrapper names its `meter` the way it names its `probe`, so the three programs of one
+ * install stay one pair plus one.
+ */
+export function findMeter({ renderer = DEFAULT_RENDERER } = {}) {
+  const named = typeof renderer === 'object' && renderer !== null ? renderer.meter : undefined;
+  if (named !== undefined && named !== null) {
+    return { command: programName(named), args: leadingArgs(named) };
+  }
+
+  return { command: programName(renderer), args: leadingArgs(renderer) };
+}
+
+/**
+ * The argv a meter is handed: the film, the `ebur128` filter, and no output at all.
+ *
+ * `-f null -` is a decoder with nowhere to write, so the pass costs one read of the file and no disk;
+ * `-nostats` keeps the progress lines off the stream the summary arrives on, and the summary is the
+ * only thing this module parses.
+ */
+function meterArgv(file) {
+  return ['-nostdin', '-hide_banner', '-nostats', '-i', file, '-af', 'ebur128', '-f', 'null', '-'];
+}
+
+/**
+ * The integrated loudness a meter reported, in LUFS, or `null` when it reported none.
+ *
+ * `ebur128` prints a summary block when the input ends, and its third line is `I:` and a number. The
+ * last one wins, because a meter that printed a summary twice printed the final one last.
+ */
+function loudnessOf(said) {
+  const found = [...String(said).matchAll(/\bI:\s*(-?\d+(?:\.\d+)?)\s*LUFS/g)];
+  if (found.length === 0) return null;
+
+  return Number(found[found.length - 1][1]);
+}
+
+/**
+ * Run the meter once, keeping both streams: the summary arrives on the error stream, and the exit
+ * code says whether the file was read at all.
+ */
+function readLoudness({ file, meter, relative }) {
+  return new Promise((settle) => {
+    let out = '';
+    let said = '';
+
+    const started = spawn(meter.command, [...meter.args, ...meterArgv(file)], {
+      cwd: dirname(file),
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
+
+    started.stdout.setEncoding('utf8');
+    started.stderr.setEncoding('utf8');
+    started.stdout.on('data', (chunk) => {
+      out += chunk;
+    });
+    started.stderr.on('data', (chunk) => {
+      said += chunk;
+    });
+
+    started.on('error', (error) => settle({ code: null, out, said: error.message }));
+    started.on('close', (code) => settle({ code, out, said, relative }));
+  });
+}
+
+/**
+ * How loud the film is, or why nothing could say: `{ lufs, reason }`.
+ *
+ * Two absences are stated rather than passed over. A film with no audio track has no loudness to
+ * report, and a meter that is missing, exits non-zero or prints no summary is a `warn` naming what
+ * could not be measured - never a refusal, because a build without `ebur128` is not a broken film.
+ */
+async function measureLoudness({ rendered, renderer }) {
+  if (rendered.audio?.narration == null && rendered.audio?.music == null) {
+    return { lufs: null, reason: 'the film carries no audio track' };
+  }
+
+  const meter = findMeter({ renderer });
+  const { code, out, said } = await readLoudness({
+    file: rendered.path,
+    meter,
+    relative: rendered.relative,
+  });
+  const lufs = code === 0 ? loudnessOf(said) : null;
+  if (lufs !== null) return { lufs, reason: null };
+
+  const tail = `${said}\n${out}`.trim().split(/\r?\n/).filter((line) => line.trim() !== '').pop();
+  return {
+    lufs: null,
+    reason:
+      `${show(meter.command)} ${code === 0 ? 'printed no loudness summary' : `exited ${show(code)}`}` +
+      `${tail === undefined ? '' : ` - ${tail.trim()}`}`,
+  };
+}
+
+/**
  * The program that reads a delivery back, or `null` when this machine has none.
  *
  * Three places, in the order a person would look. A `probe` a caller named on the renderer comes
@@ -423,6 +548,48 @@ function written(record) {
 }
 
 /**
+ * What the probe printed, as data.
+ *
+ * One parse and one refusal for the two questions asked of a file - how long the film is and how long
+ * a spoken scene is - so a probe that answers badly is described the same way whichever number was
+ * wanted. A number filled in here would be the record lying in a smaller way than the one this
+ * measurement exists to catch.
+ */
+function probeData({ out, program, relative, wanted }) {
+  try {
+    return JSON.parse(out);
+  } catch {
+    throw new ExportError(
+      `${relative}: ${show(program.command)} did not answer with ${wanted} - it said ${show(out.trim())}`,
+    );
+  }
+}
+
+/**
+ * How many seconds a media file really runs, read by the probe a delivery is measured with.
+ *
+ * The one length in this engine that is measured rather than declared, exported because
+ * `src/voice.js` asks the same question of a scene it has just spoken: a film is timed to what it
+ * hears, and the scene's own audio is the only place that number can come from.
+ *
+ * `program` is the probe `findProbe` answered with, and `relative` is how the file is named in a
+ * refusal - the same pair a delivery is read back with, so one install measures both.
+ */
+export async function measureSeconds({ file, program, relative }) {
+  const out = await readFilm({ file, program, relative });
+  const said = probeData({ out, program, relative, wanted: 'the length it runs' });
+  const seconds = Number(said?.format?.duration);
+
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new ExportError(
+      `${relative}: ${show(program.command)} read no length out of the file - it said ${show(out.trim())}`,
+    );
+  }
+
+  return seconds;
+}
+
+/**
  * What a probe said about one film: the frame it really fills and how long it really runs.
  *
  * A probe whose output is not the JSON it was asked for is a refusal rather than a measurement of
@@ -431,16 +598,12 @@ function written(record) {
  */
 async function measureFilm({ rendered, probe }) {
   const out = await readFilm({ file: rendered.path, program: probe, relative: rendered.relative });
-
-  let said;
-  try {
-    said = JSON.parse(out);
-  } catch {
-    throw new ExportError(
-      `${rendered.relative}: ${show(probe.command)} did not answer with the film's frame and length - ` +
-        `it said ${show(out.trim())}`,
-    );
-  }
+  const said = probeData({
+    out,
+    program: probe,
+    relative: rendered.relative,
+    wanted: "the film's frame and length",
+  });
 
   const [stream] = Array.isArray(said?.streams) ? said.streams : [];
   const width = Number(stream?.width);
@@ -566,15 +729,20 @@ export async function previewProject({ dir, renderer = DEFAULT_RENDERER } = {}) 
  * shape the project states when it does not - the rule `planRender` already holds the preview to, so
  * the two commands describe one film rather than two shapes of it.
  *
- * Returns `{ dir, name, format, aspect_ratio, path, relative, record, recordPath, captions, plan }`:
+ * Returns `{ dir, name, format, aspect_ratio, path, relative, record, recordPath, report, reportPath,
+ * platform, platformFindings, publishPath, captions, plan }`:
  * the name the delivery is filed under (`exports/<name>.mp4`, and the record beside it), the format
  * as it was asked for or `null` when the project supplied the shape, the ratio the film is drawn in,
- * the film, the record as it was written to `exports/<name>.yaml`, the caption file beside it or
- * `null`, and the plan the render drew from. A second export of the same cut writes the same record
+ * the film, the record as it was written to `exports/<name>.yaml`, the verdict `src/quality.js` folded
+ * as `exports/<name>.report.yaml`, the platform as it was asked for or `null` and what the delivery
+ * breaks there as sentences, the copy `src/publish.js` wrote to `exports/<name>-publish.txt`, the
+ * caption file beside it or `null`, and the plan the render drew
+ * from. A second export of the same cut writes the same record
  * over the first: the record is the run's, not a history of runs - a job record keeps its steps
  * because a resume needs them, and a delivery has nothing to resume.
  *
- * Throws `ExportError` for a format no export can fill, for a delivery the project's review setting
+ * Throws `ExportError` for a format no export can fill, `PlatformError` for a name
+ * `src/platforms.js` does not hold, for a delivery the project's review setting
  * refuses - a scene a person has not approved, or one whose approval no longer names the file that is
  * there - for a machine with no probe to read the film back, and for a film whose frame or length is
  * not the one the record would claim; and everything `renderProject` throws for a project that cannot
@@ -584,11 +752,17 @@ export async function previewProject({ dir, renderer = DEFAULT_RENDERER } = {}) 
 export async function exportProject({
   dir,
   format = null,
+  platform = null,
   renderer = DEFAULT_RENDERER,
   software = null,
 } = {}) {
   const asked = format ?? null;
   if (asked !== null) assertFormat(asked);
+
+  // The platform is a name a person typed, so it is checked before the project is read: a word no
+  // list holds is refused in the same breath as a format no export fills, and neither costs a frame.
+  const target = platform ?? null;
+  if (target !== null) platformFor(target);
 
   // The project is read once, because the shape a delivery fills and the review it waits on are two
   // questions about one project. The review is answered before the probe and the render, for the rule
@@ -628,6 +802,12 @@ export async function exportProject({
   const measured = await measureFilm({ rendered, probe });
   assertDelivered({ rendered, measured });
 
+  // One more pass over the file, and the only check that opens it a second time: loudness is the one
+  // fact a frame and a length cannot tell you, and a film mixed under its neighbours is one an
+  // audience leaves. It is measured here rather than in `src/quality.js`, which folds what a caller
+  // hands it and spawns nothing.
+  const loudness = await measureLoudness({ rendered, renderer });
+
   const captions = writeCaptions({ rendered, name });
   const record = recordOf({
     rendered,
@@ -641,6 +821,41 @@ export async function exportProject({
 
   writeText(recordPath, stringify(fromValue(written(record))));
 
+  // The report is written after the record, and the order is the meaning: a film whose arithmetic
+  // disagreed never reached this line, so a `fail` in the report is a film that is whole and wrong to
+  // publish rather than one that is broken.
+  const report = qualityReport({ rendered, loaded, loudness });
+  const reportPath = join(rendered.dir, EXPORTS_DIRECTORY, reportName(name));
+  writeText(reportPath, stringify(fromValue(written(report))));
+
+  // What the delivery breaks where it is going, in the platform's own numbers - asked of the titles
+  // and tags the pack actually holds, so the check and the file cannot disagree about what a person
+  // is about to paste. Facts rather than a refusal, for the reason `src/platforms.js` states: the pack
+  // is what carries a film this build was never going to upload, and the person holding it decides.
+  const rules = target === null ? null : platformFor(target);
+  const pack = packFor({ loaded, platform: rules });
+  const platformFindings =
+    rules === null
+      ? []
+      : platformCheck({
+          platform: target,
+          delivery: {
+            aspect_ratio,
+            duration_seconds: rendered.duration_seconds,
+            titles: pack.titles,
+            tags: pack.tags,
+          },
+        });
+
+  // The copy a person pastes, written last because it is the only file that carries all the others:
+  // the titles and the tags from the project, the platform's own note, what the delivery breaks
+  // there, where each asset came from, and the verdict the report folded above.
+  const publishPath = join(rendered.dir, EXPORTS_DIRECTORY, publishName(name));
+  writeText(
+    publishPath,
+    publishText({ loaded, delivery: { report, platformFindings }, platform: rules }),
+  );
+
   return {
     dir: rendered.dir,
     name,
@@ -650,6 +865,11 @@ export async function exportProject({
     relative: rendered.relative,
     record,
     recordPath,
+    report,
+    reportPath,
+    platform: target,
+    platformFindings,
+    publishPath,
     captions,
     plan: rendered,
   };

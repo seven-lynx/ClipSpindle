@@ -1,11 +1,12 @@
 {
   "progress": {"closed":32,"total":42},
-  "states": {"cli":"building"},
+  "states": {"cli":"live"},
   "platforms": [
     {
       "id": "cli",
       "name": "cli",
-      "state": "live"
+      "state": "live",
+      "override": "live"
     }
   ]
 }

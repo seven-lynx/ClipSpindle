@@ -624,6 +624,12 @@ export async function runJob({ dir, backend, job = DEFAULT_JOB, onCost = null, m
       ids: owed.map((step) => step.id),
       onCost,
       max_seconds,
+      // The same marker the backend is stopped by, handed to the walk that speaks: a person stopping
+      // a run is one request, and a program that is already talking is as much part of the run as the
+      // one drawing a clip. The events are the log's own words, so the voice's lines sit beside a
+      // picture's in one file rather than in a second history.
+      cancel: signal,
+      onVoice: (event) => log.append(event.event, { subject: event.subject, detail: event.detail ?? null }),
       takes: profile.takes,
     });
 

@@ -20,8 +20,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { assembleProject } from '../src/assemble.js';
 import { VISUAL_TYPES } from '../src/formats.js';
-import { BRIEF_FILE, initProject } from '../src/init.js';
+import { BRIEF_FILE, DEFAULTS, initProject } from '../src/init.js';
 import { PROJECT_FILE, STORYBOARD_FILE, readProject, validateProject } from '../src/project.js';
 import { updateScene, writeStoryboard } from '../src/storyboard.js';
 import { PLACEHOLDER_MARK, TEMPLATES, storyboardFor } from '../src/templates/index.js';
@@ -51,15 +52,15 @@ function fromTemplate(t, template) {
   return { cwd, dir: join(cwd, 'spring-launch'), made };
 }
 
-test('the catalog is closed at the two templates the plan names, and frozen against a caller', () => {
-  assert.deepEqual(Object.keys(TEMPLATES), ['product-ad', 'feature-guide']);
+test('the catalog is closed at the four templates the plan names, and frozen against a caller', () => {
+  assert.deepEqual(Object.keys(TEMPLATES), ['product-ad', 'feature-guide', 'repo-tour', 'repo-short']);
   assert.ok(Object.isFrozen(TEMPLATES));
 
   for (const [name, template] of Object.entries(TEMPLATES)) {
     assert.ok(Object.isFrozen(template), `${name} is frozen too`);
     assert.ok(Object.isFrozen(template.scenes), `${name}'s scenes are frozen`);
     assert.ok(template.summary.length > 0, `${name} says what a brief for it is asking`);
-    assert.ok(template.scenes.length >= 3, `${name} is more than one scene`);
+    assert.ok(template.scenes.length >= 2, `${name} is more than one scene`);
     for (const scene of template.scenes) assert.ok(Object.isFrozen(scene));
   }
 
@@ -167,6 +168,77 @@ test('init --template feature-guide writes its own shape and its own length', (t
   assert.deepEqual(validateProject(loaded), []);
 });
 
+test('init --template repo-tour writes a forty-five second tour of a repository', (t) => {
+  const { dir } = fromTemplate(t, 'repo-tour');
+
+  const loaded = readProject(dir);
+  assert.equal(loaded.project.template, 'repo-tour');
+  assert.equal(loaded.project.target_duration_seconds, 45);
+  assert.equal(loaded.project.output.aspect_ratio, '16:9', 'a tour is watched on a desktop');
+  assert.equal(loaded.project.output.resolution, '1280x720');
+  assert.equal(loaded.project.output.fps, 24, 'the settings a template leaves alone keep their defaults');
+  assert.equal(loaded.project.style.visual_direction, TEMPLATES['repo-tour'].style.visual_direction);
+  assert.deepEqual(
+    loaded.storyboard.scenes.map((scene) => scene.purpose),
+    ['What it is', 'The demo', 'How to run it', 'Who it is for'],
+    'the beats are the tour: what it is, the demo, how to run it, and who it is for',
+  );
+  assert.deepEqual(
+    loaded.storyboard.scenes.map((scene) => scene.duration_seconds),
+    [6, 18, 12, 9],
+    'the demo is the long beat, and the four add up to the length the tour promises',
+  );
+  assert.deepEqual(validateProject(loaded), [], 'nothing is missing before anything is generated');
+
+  const cut = assembleProject({ dir });
+  assert.deepEqual(
+    cut.scenes.map((scene) => scene.id),
+    ['scene-01', 'scene-02', 'scene-03', 'scene-04'],
+    'a tour is cut from the placeholders a template seeds, with no media behind them',
+  );
+  assert.equal(cut.duration_seconds, 45, 'the cut runs the length the tour states');
+  assert.deepEqual(cut.skipped, [], 'and nothing in it was left out');
+});
+
+test('init --template repo-short writes eighteen seconds of the same repository', (t) => {
+  const { dir } = fromTemplate(t, 'repo-short');
+
+  const loaded = readProject(dir);
+  assert.equal(loaded.project.template, 'repo-short');
+  assert.equal(loaded.project.target_duration_seconds, 18);
+  assert.deepEqual(
+    loaded.storyboard.scenes.map((scene) => scene.purpose),
+    ['What it is', 'Where to read more'],
+    'two beats: what the repository is, and where a viewer reads more',
+  );
+  assert.deepEqual(
+    loaded.storyboard.scenes.map((scene) => scene.duration_seconds),
+    [8, 10],
+    'the two add up to the length the short promises',
+  );
+  assert.deepEqual(validateProject(loaded), []);
+
+  const cut = assembleProject({ dir });
+  assert.deepEqual(cut.scenes.map((scene) => scene.id), ['scene-01', 'scene-02']);
+  assert.equal(cut.duration_seconds, 18, 'the short is cut at its own length, with nothing generated');
+  assert.deepEqual(cut.skipped, []);
+});
+
+test('repo-short states no shape of its own, so it takes the project default', (t) => {
+  const { dir } = fromTemplate(t, 'repo-short');
+  const loaded = readProject(dir);
+
+  assert.deepEqual(
+    loaded.project.output,
+    DEFAULTS.output,
+    'the short states the default shape rather than its own, field for field',
+  );
+  assert.equal(loaded.project.output.aspect_ratio, '9:16', 'which is the shape a post allows');
+
+  const stating = ['repo-tour', 'repo-short'].filter((name) => TEMPLATES[name].output !== undefined);
+  assert.deepEqual(stating, ['repo-tour'], 'of the two repository templates, the tour is the one with a shape');
+});
+
 test('a blank project is the two files it always was, with no storyboard to edit', (t) => {
   const cwd = workspace(t);
   const made = initProject({ name: 'untitled-video', cwd });
@@ -227,12 +299,21 @@ test('an edit that cannot be written leaves the storyboard as its reader found i
   assert.equal(read(dir, STORYBOARD_FILE), before, 'neither the new narration nor half of it reached the file');
 });
 
-test('the doc names the templates the catalog holds', () => {
+test('the doc names the templates the catalog holds, in the catalog\'s order', () => {
   const doc = readFileSync(new URL('../docs/formats.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 
   assert.match(doc, /^## Templates$/m, 'the catalog has a section a person can read');
   for (const name of NAMES) {
     assert.ok(doc.includes(`\`${name}\``), `docs/formats.md names ${name}`);
   }
+
+  const section = doc.slice(doc.indexOf('## Templates'), doc.indexOf('## storyboard.yaml'));
+  const places = NAMES.map((name) => section.indexOf(`\`${name}\``));
+  assert.ok(places.every((at) => at >= 0), 'every name is listed in the section, not only somewhere in the doc');
+  assert.deepEqual(
+    [...places].sort((left, right) => left - right),
+    places,
+    `the section lists them in the order the catalog holds them: ${NAMES.join(', ')}`,
+  );
   assert.match(doc, /storyboard\.yaml/, 'the doc says what a template seeds');
 });

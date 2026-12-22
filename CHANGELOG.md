@@ -16,7 +16,7 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A refused rename is retried — the record commit for the step: the
+- **3c2ac06** · 2026-12-21 · A refused rename is retried — the record commit for the step: the
   writer fix landed as `9ff0917` and the fix's own entry sits beside it; what moved here is the
   show's arithmetic, `docs/platforms.json` counting 32 closed of 42 and the two badges under
   `docs/badges/` re-rendered from it. Nothing else in this commit is product. Proved by
@@ -47,6 +47,215 @@ promotes the heading below to a version and a date.
   `variant --record` can write `visual.prompt` and every dotted field `checkPatch` accepts; the fix
   itself is `b866a74` and its entry says what moved. No file moved beyond this one. Proved by
   `test/changelog.test.js`.
+
+- **a9297fc** · 2026-12-20 · Render the cli badge the record left stale, a third time — the write
+  that did it for `ada7c1a` and `108e426`, cleared by the same two commands: the key says
+  `building`, the entry says `live`, and `scripts/badges.mjs` folds the entry. Filed under #22,
+  which is where the ruling on the two fields lives; until it lands, recording a step costs this
+  repair, and nothing in this tree can prevent it. Proved by `test/package.test.js`.
+
+- **fd8e960** · 2026-12-20 · Speak again only when the words change — the speech is now named by
+  what made it. The words, the program and its arguments - where a rate lives - are hashed into
+  twelve hex characters, and that key names the file: `assets/audio/<key>.wav`, with a record
+  beside it holding the three facts and the length the file measured. A run compares keys before
+  it starts anything, so two scenes that state one line share one recording and one program, an
+  edited caption resolves to a new key and is spoken again, and an unchanged project starts no
+  program at all - the second run says how many it spoke and how many it reused rather than
+  leaving that to be inferred from a fast one. Deleting the record, and nothing else, speaks a
+  scene again: the audio is never removed first. Each scene records the file it was filed under as
+  `visual.audio`, so the storyboard alone finds the speech. `docs/formats.md` states the key and
+  what it is made of. Proved by `test/voice.test.js`. The cli badge the record left stale is
+  repaired in this commit too, and #22 is the ruling it waits on.
+
+- **f36c0a6** · 2026-12-20 · Measure what was said — a scene that has been spoken carries the length
+  its own audio came out to. The walk probes the file with the `ffprobe` a delivery is read back
+  with: `measureSeconds` in `src/export.js`, the parse the film's own measurement already made. It
+  records `visual.measured_seconds` with `visual.measured: true` beside it, through a list of scene
+  fields the engine records rather than a person edits (`RECORDED_SCENE_FIELDS` in
+  `src/storyboard.js`), so no variant can claim to know how long a recording is. `assemble` places
+  that scene at the measured length, rounded once in `framesOf`, and keeps the typed length beside
+  it in the cut as `written_frames` when the two disagree - so the film's `-t`, the cut's duration
+  and the record all follow the sum of what was heard. A scene nobody has spoken carries neither
+  key and keeps the length its storyboard states, and a machine with no probe still speaks the
+  words and records no length. `docs/formats.md` says which number the film is and which the record
+  keeps. Proved by `test/assemble.test.js` and `test/voice.test.js`.
+
+- **108e426** · 2026-12-20 · Render the cli badge the record left stale, once more — the write that
+  records a step put `building` back into `docs/badges/cli.svg` from the `states` key while
+  `docs/platforms.json` calls `cli` `live`, the field `scripts/badges.mjs` folds, so
+  `test/package.test.js` was red on a tree that had changed no claim of its own. The key and the
+  entry say the same word again and the image is the renderer's bytes. Filed as #22 rather than
+  settled here, because which of the two fields wins is a ruling: until it lands, every recorded
+  step writes the disagreement back, and this repair is what clears it. Proved by
+  `test/package.test.js`.
+
+- **0d90679** · 2026-12-20 · Run the program scene by scene — `generate` now speaks before it draws.
+  `src/voice.js` walks the scenes that state `narration`, hands the project's program each scene's
+  words as `{text}` and the file to write as `{output}`, and writes one `assets/audio/<scene>.wav`
+  per scene - nothing at all for a scene with no words, because a silent file and no file are the
+  same to a renderer. The engine fills the two words itself rather than through a shell, so a
+  caption holding a quote or a semicolon reaches the program as one argument. A non-zero exit is
+  retried `retries` times, each try a line of the job log, and the last one is a refusal naming the
+  scene, the program and the lines it printed - a `GenerationError`, so a caller keeps one name for
+  a run the project cannot have. A program that exits `0` without writing its file is refused the
+  same way, and a cancel reaches a program that is already speaking: the wait polls the marker, so
+  a silent engine is stopped as readily as a talkative one, and no partial file is kept.
+  `docs/formats.md` states where the audio lands and how a refusal reads. Proved by
+  `test/voice.test.js`.
+
+- **ada7c1a** · 2026-12-20 · Render the cli badge the record left stale, again — recording a step
+  wrote the same two files into disagreement `6719612` had already repaired: `docs/badges/cli.svg`
+  rendered `building` from a `states` key while `docs/platforms.json` calls `cli` `live`, which is
+  the field `scripts/badges.mjs` folds. The image is the renderer's own bytes again and the
+  bookkeeping key nothing in this tree reads is gone, so the suite passes in the tree this segment
+  builds on. The recurrence is the record's rather than the tree's: nothing tracked here writes that
+  key back. Proved by `test/package.test.js`.
+
+- **e2bd2ac** · 2026-12-20 · Name the program that speaks — a project names the program that says a
+  scene's words, in `generation.voice`, beside the one that draws them. `runtime.command` and
+  `runtime.args` are read, with `timeout_ms` and `retries` as the numbers that bound a run, and the
+  two placeholders are the whole interface: `{text}` is a scene's words and `{output}` the file to
+  write, both filled by the engine with no shell in the way. A block outside that shape is
+  reported key by key under a code of its own, `generation-voice-invalid`, so a reader knows which
+  of the two programs a field belongs to; a command naming neither placeholder is refused when the
+  block is read rather than at the first scene; and a command this machine does not have is
+  `validate`'s `generation-voice-unknown`, asked whatever the backend is, because a voice is not a
+  model. A project that states no block is every film so far - words a person recorded, played from
+  the file the cut names. `docs/formats.md` states the block, the two words and what absence
+  leaves, in `## Backends` beside the pair it mirrors. Proved by `test/validate.test.js`.
+
+- **1278509** · 2026-12-20 · Publish the count the segment closed and fold its badge — the last step
+  recorded made `docs/platforms.json` say `30/41`, which is the count `board` prints now that
+  `27-post-the-film` is closed, and the progress badge rendered from it is committed here. The
+  `states: {cli: building}` key the record wrote back is gone again, so `docs/badges/cli.svg` is the
+  renderer's bytes for the state the `platforms` entry states. #22 is still the ruling on which of
+  the two fields wins. Proved by `test/package.test.js`.
+
+- **4d8e640** · 2026-12-20 · Say when a caption will not survive the platform — the report grows a
+  `captions` item and `validate` grows the finding that says the same thing before a render. The
+  item is `pass` when the cues are burnt into the picture, `fail` when the storyboard states
+  narration and no cue reaches the film - naming that scene and `captions.enabled`, the field that
+  changes it - and `pass` when no scene states narration at all. `validate` reports
+  `captions-soft-only` once a cut exists and that cut burns none of the words in, naming the file,
+  the scene and the field; before a cut there is no decision to report, and a film with its captions
+  on says nothing. No code path turns captions on: a person may be delivering a file for a platform
+  with subtitles of its own. The cli badge the record left stale is repaired in this commit too, and
+  #22 is the ruling it waits on. Proved by `test/quality.test.js` and `test/validate.test.js`.
+
+- **dbc463b** · 2026-12-20 · Measure the sound a platform hears — the report grows a `loudness`
+  item, measured by one extra pass of `ffmpeg -af ebur128 -f null -` over the file that just landed,
+  and folded against one target: `LOUDNESS_TARGET_LUFS` is `-14` and the tolerance is one LUFS
+  either way, both stated in `docs/formats.md`. Inside it the item is a `pass`; outside it is a
+  `warn` whose sentence names the measured value, the target and the distance, because a film mixed
+  under its neighbours is one an audience leaves and the mix is still the person's. The meter is the
+  program that drew the film unless the renderer names a `meter` of its own, beside its `probe`; a
+  meter that is missing, exits non-zero or prints no summary is a `warn` naming what could not be
+  measured, never a failure. A film with no audio track has no loudness to report, so the check is
+  skipped and the report's `skipped` list says why - a check silently left out reads as one that
+  passed. The cli badge the record left stale is repaired in this commit too, and #22 is the ruling
+  it waits on. Proved by `test/quality.test.js`.
+
+- **06f1fe5** · 2026-12-20 · Write the copy a person pastes — `export` now leaves a second text file
+  beside the film: `exports/<format>-publish.txt`, written by `src/publish.js`, holding the title
+  candidates, the tags, the model label, the platform named and what the delivery breaks there,
+  where each asset came from, and the report's lines. The titles are the project's `title` and the
+  line each scene shows, deduplicated; the tags are derived from the words the film says, stop
+  words and scraps dropped, at most `PUBLISH_TAG_LIMIT`. Both are cut to the named platform's caps
+  and the file says how many were lost - and the check beside it is asked of the cut lists, so the
+  file and its sentences cannot disagree about what a person is about to paste. The headings
+  follow `project.language` (English and Turkish, English otherwise) and the platform's own note is
+  never translated. Credits name each asset and the scene that uses it rather than an author,
+  because this tree records no licence - filed as #24 rather than settled in a
+  pack. Naming no platform cuts nothing, and the file says so. `README.md` states what a pack is
+  and that nothing is uploaded. Proved by `test/publish.test.js`, with `test/render.test.js`
+  holding the copy to the same no-clock rule as the record.
+
+- **a1144d5** · 2026-12-20 · Fold the cli badge from the state the file states — the second recorded
+  step of this segment put `states: {cli: building}` back into `docs/platforms.json` while the
+  `platforms` entry beside it says `live`, and committed `docs/badges/cli.svg` as the image of
+  `building`. The key is gone and the image is the renderer's own bytes again. The recurrence is the
+  record's rather than the tree's, #22 is the ruling on which of the two fields wins, and until it
+  lands every step this segment records writes the disagreement back. Proved by
+  `test/package.test.js`.
+
+- **fe4619d** · 2026-12-20 · Hold the platforms in one list — `src/platforms.js` names the five
+  places this build packs for, each with the shape it shows, the title and tag counts it holds, and
+  the length past which a film there is a different kind of post. Every shape is one `ASPECT_RATIOS`
+  already names, and the suite holds the two lists together; the doc's table is held against the
+  module's. `platformCheck` answers what one delivery breaks as a sentence per disagreement, each
+  naming both numbers, and an empty list for a film inside every rule - reported rather than
+  refused, because a person may be going somewhere this build has never heard of. `export
+  --platform <name>` names one entry and carries `platform` and `platformFindings` on its answer,
+  the text command prints them, and a name outside the list is refused before the project is read
+  with the names it does hold. `docs/formats.md` states the table and the four rules under
+  `## Exports`. Proved by `test/publish.test.js`.
+
+- **48900f4** · 2026-12-20 · Fold the cli badge from the platform entry — recording a step wrote
+  `docs/platforms.json` with a `states` key saying `building` while the `platforms` entry beside it
+  says `live`, and the renderer folds the entry, so `docs/badges/cli.svg` was committed as the image
+  of a state the file contradicts. The key is gone again and the image is the renderer's own bytes.
+  Nothing tracked here writes that key back - the record does, on every step it ends - so #22 is
+  still the ruling this waits on for the recurrence to stop. Proved by `test/package.test.js`.
+
+- **7223b60** · 2026-12-20 · Say whether a run shipped — `export` now answers with a verdict
+  beside its record. `exports/<format>.report.yaml` holds a `status`, the counts of the items that
+  warned and failed, and `items[]`, each an `id`, a `status` and a sentence of its own;
+  `src/quality.js` reads the status off the items - `fail` if any failed, `warn` if none did and
+  something warned, `pass` otherwise - so no caller can state one. The three items this build makes
+  are `resolution`, `duration` and `audio`, and the last is the one worth having: a film carrying no
+  track over scenes that state narration is a `warn` naming how many scenes' words were never
+  spoken. The report is written after the record, so a render that failed, and a film whose numbers
+  disagreed with it, writes neither; `preview` writes neither, for the reason it writes no record.
+  What the text command prints now names the report and its verdict, and `--json` carries both.
+  `docs/formats.md` states the items, the three statuses and the fold under `## Exports`. Proved by
+  `test/quality.test.js`, with `test/render.test.js` holding the report to the same no-clock rule as
+  the record.
+
+- **f218d2d** · 2026-12-20 · Publish the state a person states, and the fold that agrees with it —
+  the record writes back a `states` key the entry did not carry, and the writer derives `building`
+  for a platform with no release tag while the entry says `live`, so `ship` refused a tree the
+  suite accepted. `cli` now states `override: "live"`, the file's own word for a person's answer
+  beating the fold's, and `states` publishes the same `live`; `docs/badges/cli.svg` is the
+  renderer's bytes for it. `docs/platforms.json` publishes `31/41`. #22 still owns whether the
+  file should carry the state twice at all. Proved by `test/package.test.js`.
+
+- **ebf0955** · 2026-12-20 · A short cut of the same repository — `TEMPLATES` gains `repo-short`:
+  the same repository at the length a post allows, eighteen seconds, two beats - what it is and
+  where to read more - every scene a `placeholder` in `planned` behind a `TODO:` marked word. It
+  states no `output` of its own, so a project made from it starts at the default shape, field for
+  field, and `test/templates.test.js` holds that, its two beats, its length and the cut of them.
+  `docs/formats.md:229` lists four templates now, and `test/init.test.js` holds the list at four.
+  The closing record's fold carries `docs/platforms.json` `30/41` → `31/41` and both badges.
+  Proved by `test/templates.test.js`.
+
+- **81b563f** · 2026-12-20 · A template shaped like a repository — `TEMPLATES` grows a third entry,
+  `repo-tour`: forty-five seconds at sixteen by nine, four beats that are what the repository is,
+  the demo, how to run it and who it is for, every scene a `placeholder` in `planned` behind a
+  `TODO:` marked word. It is the shape the tool says it is for - a film about a repository - and
+  neither product template has it. `docs/formats.md:229` now says the list holds three and lists
+  it in the catalog's order, and `test/templates.test.js` holds its length, its beats, its marks,
+  its `output` block, the doc's order, and the cut `assemble` makes of its scenes with nothing
+  generated. `test/init.test.js` holds the closed list at three. The record's own fold rides this
+  commit too: `docs/platforms.json` moves from the stale `27/41` on `main` to the `30/41` this
+  tree's closed segments make, and both badges are redrawn with it. The `states` key the writer
+  inserts turns `cli` to `building` beside the `live` its entry states, which is #22's question
+  rather than this step's answer. Proved by `test/templates.test.js`.
+
+- **440503d** · 2026-12-21 · Stamp a replan’s revision one past the writing it replaces — `plan`
+  `--overwrite` handed the number it had just read to `bumpedRevision`, which takes the file’s data
+  and reads `revision` off it, so every replan stamped `revision: 1` and an edit read before it - a
+  page left open, a script that read the board before a replan - was accepted rather than refused.
+  `src/storyboard.js` now hands `writeStoryboard` the data it read, the way `updateScene` already
+  did, and the file `docs/formats.md` describes is the file the tool writes. Proved by
+  `test/planner.test.js`.
+
+- **75a9142** · 2026-12-21 · Add the clipspindle user guide: `docs/user-guide.md` is the CLI written
+  for a person rather than a plan - organized by what you want to do, with every assertion traced
+  to a `file:line` or to a read-only command run, and the write verbs marked as documented rather
+  than re-executed. `README.md` links it beside the format contract, and the stamped entry below
+  is what `changelog.mjs --stamp` filled in when this commit touched the file. No source or test
+  file is touched. Proved by `test/changelog.test.js`, which holds every entry to a proof in the
+  tree, and by the badge and README checks, which are green on a docs-only diff.
 
 - **b866a74** · 2026-12-21 · Write a dotted key quoted so the writer records what
   checkPatch accepts — `docs/formats.md` lists `visual.prompt` as a field a variant may change

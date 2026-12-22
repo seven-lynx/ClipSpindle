@@ -83,6 +83,22 @@ export function bumpedRevision(data) {
 export const APPROVAL_KEY = 'approval';
 
 /**
+ * The two keys a spoken scene carries beside its words: the length its audio really is, and the flag
+ * that says so.
+ *
+ * A storyboard states `duration_seconds` - a person's plan, typed before anything was heard - and a
+ * film timed to it lands mid-sentence the first time a sentence runs long. So the walk that speaks a
+ * scene measures the file it wrote and records the number here, in seconds as the probe read it, with
+ * `measured: true` beside it so a reader can tell a length that was heard from one that was guessed.
+ * `assemble` places the scene at that number and keeps the written one beside it in the cut.
+ *
+ * A scene stating neither is a scene nobody has spoken: it keeps the length its storyboard states, and
+ * a project with no voice at all is exactly the tree it was before this existed.
+ */
+export const MEASURED_SECONDS_KEY = 'measured_seconds';
+export const MEASURED_FLAG_KEY = 'measured';
+
+/**
  * An approval as one reading of it: the digest and the size, or `null` for anything else.
  *
  * An approval a person typed by hand and got half right is no approval - a `digest` with no `bytes`

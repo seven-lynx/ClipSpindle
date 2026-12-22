@@ -112,6 +112,57 @@ export const TEMPLATES = Object.freeze({
       }),
     ]),
   }),
+  'repo-tour': Object.freeze({
+    summary: 'A tour of a repository: what it is, the demo, how to run it, and who it is for.',
+    style: Object.freeze({ visual_direction: 'plain, literal, terminal-and-browser' }),
+    target_duration_seconds: 45,
+    output: Object.freeze({ aspect_ratio: '16:9', resolution: '1280x720' }),
+    scenes: Object.freeze([
+      Object.freeze({
+        duration_seconds: 6,
+        purpose: 'What it is',
+        narration: `${PLACEHOLDER_MARK} what the repository is, in one sentence a stranger can repeat.`,
+        on_screen_text: `${PLACEHOLDER_MARK} the repository`,
+      }),
+      Object.freeze({
+        duration_seconds: 18,
+        purpose: 'The demo',
+        narration: `${PLACEHOLDER_MARK} the moment the tool earns its place: the command run, and what it prints.`,
+        on_screen_text: `${PLACEHOLDER_MARK} the demo`,
+      }),
+      Object.freeze({
+        duration_seconds: 12,
+        purpose: 'How to run it',
+        narration: `${PLACEHOLDER_MARK} the install, the command, and the one thing it needs.`,
+        on_screen_text: `${PLACEHOLDER_MARK} run it`,
+      }),
+      Object.freeze({
+        duration_seconds: 9,
+        purpose: 'Who it is for',
+        narration: `${PLACEHOLDER_MARK} the person this saves an afternoon, and what they already know.`,
+        on_screen_text: `${PLACEHOLDER_MARK} who it is for`,
+      }),
+    ]),
+  }),
+  'repo-short': Object.freeze({
+    summary: 'A short cut of a repository: what it is, and where to read more.',
+    style: Object.freeze({ visual_direction: 'plain, literal, terminal-and-browser' }),
+    target_duration_seconds: 18,
+    scenes: Object.freeze([
+      Object.freeze({
+        duration_seconds: 8,
+        purpose: 'What it is',
+        narration: `${PLACEHOLDER_MARK} what the repository is, in one sentence a feed can read.`,
+        on_screen_text: `${PLACEHOLDER_MARK} the repository`,
+      }),
+      Object.freeze({
+        duration_seconds: 10,
+        purpose: 'Where to read more',
+        narration: `${PLACEHOLDER_MARK} the link, said in full, and what waits there.`,
+        on_screen_text: `${PLACEHOLDER_MARK} read more`,
+      }),
+    ]),
+  }),
 });
 
 /**
