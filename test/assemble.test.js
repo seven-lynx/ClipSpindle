@@ -315,6 +315,29 @@ test('the timings and transitions a person decided are kept, and the blocks arou
   );
 });
 
+test('a cue list the cut carries is printed back the way a person wrote it', (t) => {
+  const dir = planned(t);
+  filled(dir, 'scene-01');
+  filled(dir, 'scene-02');
+  lengths(dir, [5, 7, 4]);
+  assembleProject({ dir });
+
+  const path = join(dir, ROUGH_CUT_FILE);
+  writeFileSync(
+    path,
+    readFileSync(path, 'utf8') +
+      'sfx:\n  - join: "scene-02"\n    file: "assets/audio/whoosh.wav"\n    gain_db: -6\n' +
+      '  - time_seconds: 2.5\n    file: "assets/audio/click.wav"\n    gain_db: -3\n',
+  );
+
+  assembleProject({ dir });
+
+  assert.deepEqual(readProject(dir).roughCut.sfx, [
+    { join: 'scene-02', file: 'assets/audio/whoosh.wav', gain_db: -6 },
+    { time_seconds: 2.5, file: 'assets/audio/click.wav', gain_db: -3 },
+  ]);
+});
+
 test('a scene the storyboard no longer holds leaves the cut, and the report names it', (t) => {
   const dir = planned(t);
   filled(dir, 'scene-01');

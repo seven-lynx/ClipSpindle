@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-21 · A bed that ducks — a cut naming narration and music now mixes the
+- **pending** · 2026-12-21 · A cue on the cut — `edit/rough-cut.yaml` now takes an `sfx` list of
+  cues, each naming a second (`time_seconds`) or a join (`join`, the scene it opens), a project-relative
+  `file` and a `gain_db` level. The filter graph delays each cue to its resolved frame before mixing
+  it over the narration and bed, and a cue whose file is missing is an `asset-missing` finding naming
+  the cue's index. A cut with no cues renders the mix it did before. `docs/formats.md` states both
+  placements and the cue keys. Proved by `test/assemble.test.js` and `test/render.test.js`.
+
+- **13de556** · 2026-12-21 · A bed that ducks — a cut naming narration and music now mixes the
   bed through `sidechaincompress` keyed on the voice: threshold `0.05`, ratio `8`, release `250` ms,
   with the bed at `music_gain_db` when the cut states one and `-12` dB otherwise. A cut with no
   music renders the narration chain it always did, and a stated gain still wins over the default.

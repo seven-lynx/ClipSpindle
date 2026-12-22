@@ -401,6 +401,21 @@ threshold is `0.05`, its ratio is `8`, and its release is `250` ms; the bed play
 over that default. With no music the mix is the narration chain alone, and with no narration the bed
 is not ducked: both render as they did before the ducker existed.
 
+### Sound cues
+
+`sfx` is a list of short sounds placed over the mix. Each cue states one placement, a project-relative
+`file`, and a `gain_db` level (zero when the cue states none):
+
+- `time_seconds` places the cue at a second on the film, rounded once to the nearest frame at the
+  cut's `fps`;
+- `join` places the cue at the join that opens the scene it names - the first frame of that scene,
+  or the frame where its transition starts - with the first scene opening at frame zero.
+
+A cue whose `file` is not a file is an `asset-missing` finding naming the cue's index, and it is left
+out of the mix. The graph delays each cue to its frame before mixing it over the narration and bed, so
+a cue at a join starts on that join rather than near it. A cut with no `sfx` list renders the mix it
+always did.
+
 ### The unit
 
 A cut is placed on a grid, not on a clock. `fps` is the rate the film is drawn at, and every scene

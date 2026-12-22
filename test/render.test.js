@@ -851,6 +851,69 @@ test('a cut with no music keeps the narration chain it always had', (t) => {
   assert.equal(script.includes('volume='), false, 'and no gain the cut did not ask for');
 });
 
+test('a cue at a join and a cue at a second are placed on their frames', (t) => {
+  const dir = withAudio(t);
+  const whoosh = audioFile(dir, 'whoosh.wav');
+  const click = audioFile(dir, 'click.wav');
+  append(
+    dir,
+    `sfx:\n  - join: "scene-02"\n    file: "${whoosh}"\n    gain_db: -6\n` +
+      `  - time_seconds: 2.5\n    file: "${click}"\n    gain_db: -3\n`,
+  );
+
+  const plan = planRender({ dir });
+  const script = filterText(plan);
+  const { args } = renderArgv({ plan });
+
+  assert.deepEqual(
+    plan.sfx.map((cue) => [cue.file, cue.frame, cue.time_seconds, cue.gain_db]),
+    [
+      [whoosh, 120, 5, -6],
+      [click, 60, 2.5, -3],
+    ],
+  );
+  assert.ok(script.includes(`[5:a]aresample=48000,volume=-6dB,adelay=5000:all=1[s0]`), script);
+  assert.ok(script.includes(`[6:a]aresample=48000,volume=-3dB,adelay=2500:all=1[s1]`), script);
+  assert.ok(script.includes('[mix][s0][s1]amix=inputs=3:duration=longest:normalize=0[a]'), script);
+  assert.ok(args.includes(join(dir, whoosh)) && args.includes(join(dir, click)), 'both cues are inputs');
+  assert.equal(args.includes('-an'), false, 'a cue is audio the film carries');
+});
+
+test('a cue at a fade join lands where the transition opens', (t) => {
+  const dir = faded(withAudio(t));
+  const whoosh = audioFile(dir, 'whoosh.wav');
+  append(dir, `sfx:\n  - join: "scene-02"\n    file: "${whoosh}"\n    gain_db: -6\n`);
+
+  const plan = planRender({ dir });
+  const script = filterText(plan);
+
+  assert.equal(plan.sfx[0].frame, 108, 'the half-second overlap starts 12 frames before the cut');
+  assert.ok(script.includes(`adelay=4500:all=1`), script);
+});
+
+test('a cue naming a file that is not there is one asset-missing finding naming the cue', (t) => {
+  const dir = withAudio(t);
+  append(dir, 'sfx:\n  - time_seconds: 1\n    file: "assets/audio/missing.wav"\n    gain_db: -3\n');
+
+  const plan = planRender({ dir });
+
+  assert.equal(plan.ok, false);
+  assert.deepEqual(codes(plan), ['asset-missing']);
+  assert.match(plan.findings[0].message, /sfx\[0\]/);
+  assert.match(plan.findings[0].message, /assets\/audio\/missing\.wav/);
+  assert.deepEqual(plan.sfx, [], 'a cue with no file is not placed in the mix');
+});
+
+test('a cut with no cues renders the mix it did before cues existed', (t) => {
+  const dir = withAudio(t);
+  const script = filterText(planRender({ dir }));
+
+  assert.ok(script.includes('[voice][ducked]amix=inputs=2:duration=longest[a]'), script);
+  assert.equal(script.includes('adelay'), false, 'no cue, no delay');
+  assert.equal(script.includes('normalize=0'), false, 'and the mix the film always had');
+});
+
+
 test('the ducking settings a graph carries are the ones the doc states', (t) => {
   const doc = readFileSync(new URL('../docs/formats.md', import.meta.url), 'utf8');
 

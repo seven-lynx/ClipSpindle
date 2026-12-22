@@ -236,7 +236,7 @@ function durationReason(id, value) {
 }
 
 /**
- * The blocks of the file this module does not own: `audio`, `captions`, anything a later step added.
+ * The blocks of the file this module does not own: `audio`, `captions`, `sfx`, anything a later step added.
  *
  * Carried rather than dropped, because the file is the author's edit data and assembling again is a
  * refresh of the schedule, not a rewrite of the decisions around it. A key holding nothing is skipped:

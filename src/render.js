@@ -620,18 +620,24 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
   // it joins, so a film with fades in it is that much shorter than the schedule the cut wrote - and
   // because every number here is a frame, no join rounds and no sum drifts off the grid.
   const joins = [];
+  const joinStarts = new Map();
   let at = scenes[0].frames;
 
   scenes.forEach((scene, index) => {
-    if (index === 0) return;
+    if (index === 0) {
+      joinStarts.set(0, 0);
+      return;
+    }
 
     if (scene.transition_in === 'cut') {
+      joinStarts.set(index, at);
       joins.push({ index, kind: 'cut' });
       at += scene.frames;
       return;
     }
 
     const overlap = joinFrames(scene.transition_in, scenes[index - 1].frames, scene.frames, fitted.fps);
+    joinStarts.set(index, at - overlap);
     joins.push({
       index,
       kind: scene.transition_in,
@@ -658,6 +664,49 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
       gain_db: field === 'music' ? statedSeconds(loaded.roughCut?.audio?.music_gain_db) : null,
     };
   }
+
+  // The sound cues the cut places: each is a second or a join named by the scene it opens, a file
+  // and a level. A cue is resolved to a frame once, here, from the same frames the joins were counted
+  // in, so the mix delays it by that frame rather than by a rounded second near it.
+  const sfx = [];
+  const cues = Array.isArray(loaded.roughCut?.sfx) ? loaded.roughCut.sfx : [];
+  cues.forEach((cue, order) => {
+    const reference = statedText(cue?.file);
+    if (reference === null) return;
+
+    const borrowed =
+      validated.find(
+        (finding) =>
+          (finding.code === 'asset-missing' || finding.code === 'asset-outside-project') &&
+          finding.file === ROUGH_CUT_FILE &&
+          finding.field === `sfx[${order}].file` &&
+          finding.path === reference,
+      ) ?? null;
+    if (borrowed !== null) {
+      addFinding(borrowed);
+      return;
+    }
+
+    const time = statedSeconds(cue?.time_seconds);
+    const join = statedText(cue?.join);
+    let frame = null;
+
+    if (time !== null && time >= 0) {
+      frame = framesOf(time, fitted.fps);
+    } else if (join !== null) {
+      const index = scenes.findIndex((scene) => scene.id === join);
+      if (index >= 0) frame = joinStarts.get(index) ?? null;
+    }
+    if (frame === null) return;
+
+    sfx.push({
+      file: reference,
+      absolute: resolve(loaded.dir, reference),
+      frame,
+      time_seconds: shownSeconds(frame, fitted.fps),
+      gain_db: statedSeconds(cue?.gain_db) ?? 0,
+    });
+  });
 
   // The kit is read first, because the type it names is what a caption is measured in: `fontFile` is
   // the one rule for "the first font that names a file", and that file is what `drawtext` is handed
@@ -765,6 +814,7 @@ export function planRender({ dir, aspect_ratio = null, longEdge = null, path = P
     scenes,
     joins,
     audio,
+    sfx,
     titles,
     captions,
     brand,
@@ -819,6 +869,17 @@ function audioTracks(plan) {
   }
 
   return tracks;
+}
+
+/**
+ * The sound cues a plan plays, each with the input index it sits at after the scene and track inputs.
+ *
+ * The index is assigned here rather than stored in the plan so the graph and the argv cannot number
+ * the same cue differently: `filterText` and `renderArgv` both call this one reader.
+ */
+function sfxCues(plan) {
+  const first = plan.scenes.length + audioTracks(plan).length;
+  return (plan.sfx ?? []).map((cue, position) => ({ ...cue, index: first + position }));
 }
 
 /**
@@ -1068,6 +1129,8 @@ export function filterText(plan) {
   const tracks = audioTracks(plan);
   const narration = tracks.find((track) => track.role === 'narration');
   const music = tracks.find((track) => track.role === 'music');
+  const soundCues = sfxCues(plan);
+  const mixed = soundCues.length > 0 ? 'mix' : 'a';
 
   if (narration !== undefined && music !== undefined) {
     lines.push(`[${narration.index}:a]${narration.chain},asplit=2[voice][key]`);
@@ -1075,13 +1138,30 @@ export function filterText(plan) {
     lines.push(
       `[bed][key]sidechaincompress=threshold=${DUCK_THRESHOLD}:ratio=${DUCK_RATIO}:release=${DUCK_RELEASE_MS}[ducked]`,
     );
-    lines.push('[voice][ducked]amix=inputs=2:duration=longest[a]');
+    lines.push(`[voice][ducked]amix=inputs=2:duration=longest[${mixed}]`);
   } else if (tracks.length === 1) {
-    lines.push(`[${tracks[0].index}:a]${tracks[0].chain}[a]`);
+    lines.push(`[${tracks[0].index}:a]${tracks[0].chain}[${mixed}]`);
   } else if (tracks.length > 1) {
     tracks.forEach((track, position) => lines.push(`[${track.index}:a]${track.chain}[a${position}]`));
     const inputs = tracks.map((track, position) => `[a${position}]`).join('');
-    lines.push(`${inputs}amix=inputs=${tracks.length}:duration=longest[a]`);
+    lines.push(`${inputs}amix=inputs=${tracks.length}:duration=longest[${mixed}]`);
+  }
+
+  if (soundCues.length > 0) {
+    const labels = tracks.length > 0 ? [mixed] : [];
+
+    soundCues.forEach((cue, position) => {
+      const delay = Math.round((cue.frame * 1000) / frame.fps);
+      const gain = cue.gain_db === 0 ? '' : `,volume=${cue.gain_db}dB`;
+      const label = tracks.length === 0 && soundCues.length === 1 ? 'a' : `s${position}`;
+      lines.push(`[${cue.index}:a]aresample=48000${gain},adelay=${delay}:all=1[${label}]`);
+      labels.push(label);
+    });
+
+    if (labels.length > 1) {
+      const inputs = labels.map((label) => `[${label}]`).join('');
+      lines.push(`${inputs}amix=inputs=${labels.length}:duration=longest:normalize=0[a]`);
+    }
   }
 
   return lines.join(';\n');
@@ -1174,10 +1254,11 @@ export function renderArgv({ plan, renderer = DEFAULT_RENDERER, quality = DELIVE
   }
 
   for (const track of tracks) args.push('-i', track.absolute);
+  for (const cue of sfxCues(plan)) args.push('-i', cue.absolute);
 
   const script = filterText(plan);
   args.push('-filter_complex', script, '-map', '[v]');
-  if (tracks.length === 0) args.push('-an');
+  if (tracks.length === 0 && sfxCues(plan).length === 0) args.push('-an');
   else args.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
 
   args.push(

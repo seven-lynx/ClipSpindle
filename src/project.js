@@ -318,6 +318,14 @@ function collectMedia(dir, project, storyboard, roughCut) {
     }
   }
 
+  const cues = Array.isArray(roughCut?.sfx) ? roughCut.sfx : [];
+  cues.forEach((cue, index) => {
+    const reference = cue?.file;
+    if (typeof reference === 'string' && reference !== '') {
+      media.push(mediaEntry(dir, ROUGH_CUT_FILE, null, `sfx[${index}].file`, reference));
+    }
+  });
+
   return media;
 }
 
@@ -702,6 +710,7 @@ export function validateProject(loaded) {
         code: 'asset-outside-project',
         file: entry.file,
         scene: entry.scene,
+        field: entry.field,
         path: entry.relative,
         message: `${entry.file}: ${where} ${show(entry.relative)} leaves the project - media is named by project-relative path`,
       });
@@ -713,6 +722,7 @@ export function validateProject(loaded) {
         code: 'asset-missing',
         file: entry.file,
         scene: entry.scene,
+        field: entry.field,
         path: entry.relative,
         message: `${entry.file}: ${where} ${show(entry.relative)} is not a file`,
       });
