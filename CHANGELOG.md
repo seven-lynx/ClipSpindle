@@ -16,7 +16,12 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-23 · Contributing names public steps, and a test refuses a local citation —
+- **pending** · 2026-12-23 · Third-party notices name every dependency —
+  `NOTICE` lists every package `package-lock.json` installs with its version, license and
+  copyright line, and reproduces the MIT permission notice; `test/notices.test.js` keeps the
+  table in step with the lock. Proved by `test/notices.test.js`.
+
+- **ac1d283** · 2026-12-23 · Contributing names public steps, and a test refuses a local citation —
   `CONTRIBUTING.md` replaces the citations to an excluded guidance tree with the commands a clone
   can run (`npm ci`, `npm test`), states the changelog rule in the same commit and points at the
   pull request template. `test/citations.test.js` walks the published files a clone carries and
