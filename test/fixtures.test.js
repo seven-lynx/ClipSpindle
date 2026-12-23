@@ -25,7 +25,7 @@ import { assembleProject } from '../src/assemble.js';
 import { EXPORTS_DIRECTORY, exportProject } from '../src/export.js';
 import { initProject } from '../src/init.js';
 import { planProject } from '../src/planner.js';
-import { DEFAULT_RENDERER } from '../src/render.js';
+import { DEFAULT_RENDERER, GRAPH_FILE_SUFFIX, renderProject } from '../src/render.js';
 import { readStoryboardTree, updateScene } from '../src/storyboard.js';
 import { parse, toValue } from '../src/yaml.js';
 
@@ -186,5 +186,50 @@ test('the program draws the graph, and the film lasts what the cut says', async 
   assert.ok(
     Math.abs(seconds - stated) <= 1 / rate + 1e-9,
     `the film lasts ${seconds}s against the ${stated}s the cut states, within one frame at ${rate}fps`,
+  );
+});
+
+test('a graph written to a file draws the same film', async (t) => {
+  if (!installed(t)) return;
+
+  const dir = cut(t);
+  const rendered = await renderProject({
+    dir,
+    path: 'exports/file-graph.mp4',
+    renderer: DEFAULT_RENDERER,
+    safeArgv: 1,
+  });
+  const written = join(dir, rendered.relative);
+
+  assert.ok(existsSync(written), `the film is at ${rendered.relative}`);
+  assert.ok(statSync(written).size > 0, 'and it holds bytes rather than a promise of them');
+  assert.equal(
+    existsSync(`${written}${GRAPH_FILE_SUFFIX}`),
+    false,
+    'the graph file beside it is removed when the run ends',
+  );
+
+  const measured = spawnSync(
+    PROBE,
+    [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=avg_frame_rate:format=duration',
+      '-of',
+      'json',
+      written,
+    ],
+    { encoding: 'utf8', windowsHide: true },
+  );
+  assert.equal(measured.status, 0, `the probe read the film back: ${measured.stderr}`);
+  const probed = JSON.parse(measured.stdout);
+  const [numerator, denominator] = String(probed.streams[0].avg_frame_rate).split('/').map(Number);
+  const seconds = Number(probed.format.duration);
+  assert.ok(
+    Math.abs(seconds - LENGTH) <= denominator / numerator + 1e-9,
+    `the film lasts ${seconds}s against the ${LENGTH}s the cut states`,
   );
 });

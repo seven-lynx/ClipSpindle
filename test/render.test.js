@@ -44,6 +44,7 @@ import { LOWER_THIRD_SECONDS, planOverlays } from '../src/overlays.js';
 import { planProject } from '../src/planner.js';
 import { PROJECT_FILE, ROUGH_CUT_FILE, STORYBOARD_FILE, readProject } from '../src/project.js';
 import {
+  ARGV_BUDGET_CHARS,
   DEFAULT_RENDERER,
   DEFAULT_MUSIC_GAIN_DB,
   DEFAULT_RENDER_LIMIT_MS,
@@ -54,13 +55,16 @@ import {
   DUCK_THRESHOLD,
   END_CARD_SCENE,
   FADE_SECONDS,
+  GRAPH_FILE_SUFFIX,
   IMAGE_EXTENSIONS,
   LOGO_MARGIN,
   PREVIEW_FILE,
   PREVIEW_LONG_EDGE,
   RenderError,
+  SAFE_ARGV_CHARS,
   TRUE_PEAK_CEILING_DB,
   XFADE_TRANSITIONS,
+  argvLength,
   gradeFilters,
   filterText,
   fitFrame,
@@ -1046,6 +1050,112 @@ test('the argv names the inputs, the graph and the film, in that order', (t) => 
   assert.ok(args.includes(String(plan.duration_seconds)), 'the film ends where the plan says');
   assert.equal(args.at(-1), plan.path, 'the output is the last thing named');
   assert.equal(script, filterText(plan), 'the graph beside the argv is the graph the plan draws');
+});
+
+test('the argv budget is measured, and a long graph moves to a file', (t) => {
+  const dir = cut(t);
+  const base = planRender({ dir });
+  const scenes = Array.from({ length: 20 }, (_, index) => ({
+    ...base.scenes[0],
+    id: `scene-${String(index + 1).padStart(2, '0')}`,
+    start_seconds: index,
+    duration_seconds: 1,
+    transition_in: 'cut',
+  }));
+  const scripted = {
+    ...base,
+    scenes,
+    joins: scenes.slice(1).map((_, index) => ({ index: index + 1, kind: 'cut' })),
+    titles: [],
+    lower_thirds: [],
+    captions: { ...base.captions, cues: [] },
+    audio: { narration: null, music: null },
+    sfx: [],
+  };
+  const script = filterText(scripted);
+  assert.ok(script.length > SAFE_ARGV_CHARS, 'the scripted graph is over the safe inline size');
+
+  const inlinePlan = renderArgv({ plan: base });
+  assert.ok(inlinePlan.args.includes('-filter_complex'), 'a short graph rides inline');
+  assert.equal(inlinePlan.graphFile, null);
+  const inlineLength = argvLength({ command: inlinePlan.command, args: inlinePlan.args });
+  assert.equal(
+    inlineLength,
+    [inlinePlan.command, ...inlinePlan.args].reduce(
+      (total, token, index) =>
+        total + token.length + (index > 0 ? 1 : 0) + (/[\s"]/.test(token) ? 2 : 0),
+      0,
+    ),
+    'the budget counts the program, its arguments, spaces and the quotes a shell adds',
+  );
+  assert.ok(inlineLength < SAFE_ARGV_CHARS, 'a three-scene film stays under the safe size');
+
+  const moved = renderArgv({ plan: scripted });
+  assert.equal(moved.graphFile, `${scripted.path}${GRAPH_FILE_SUFFIX}`);
+  assert.equal(moved.args[moved.args.indexOf('-/filter_complex') + 1], moved.graphFile);
+  assert.equal(moved.args.includes('-filter_complex'), false, 'the inline option is not also there');
+  assert.equal(moved.script, script, 'the graph the file receives is the one the plan draws');
+  assert.ok(
+    argvLength({ command: moved.command, args: moved.args }) <= ARGV_BUDGET_CHARS,
+    'moving the graph to a file brings the command line back under budget',
+  );
+});
+
+test('an over-budget film refuses before the program runs, with the length measured', async (t) => {
+  const dir = cut(t);
+  const plan = planRender({ dir, path: 'exports/budget.mp4' });
+  const renderer = program(dir, WRITES);
+  const { command, args } = renderArgv({ plan, renderer });
+  const measured = argvLength({ command, args });
+  const budget = measured - 1;
+
+  await assert.rejects(
+    () =>
+      renderProject({
+        dir,
+        path: 'exports/budget.mp4',
+        renderer,
+        argvBudget: budget,
+        safeArgv: measured + 1,
+      }),
+    (error) =>
+      error instanceof RenderError &&
+      error.message.includes(`measured ${measured} characters`) &&
+      error.message.includes(`over the ${budget}-character command-line budget`),
+  );
+  assert.equal(existsSync(join(dir, 'exports/budget.mp4')), false, 'no program was started');
+});
+
+test('a long graph is written to a file, renders the same, and is removed', async (t) => {
+  const dir = cut(t);
+  const capture = `import { readFileSync, writeFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+const at = args.indexOf('-/filter_complex');
+const graph = at === -1 ? args[args.indexOf('-filter_complex') + 1] : readFileSync(args[at + 1], 'utf8');
+writeFileSync(args.at(-1), JSON.stringify({ args, graph }));
+`;
+
+  await renderProject({ dir, path: 'exports/inline.mp4', renderer: program(dir, capture) });
+  const file = await renderProject({
+    dir,
+    path: 'exports/file.mp4',
+    renderer: program(dir, capture),
+    safeArgv: 100,
+  });
+
+  const inlineSeen = JSON.parse(readFileSync(join(dir, 'exports/inline.mp4'), 'utf8'));
+  const fileSeen = JSON.parse(readFileSync(join(dir, 'exports/file.mp4'), 'utf8'));
+  assert.ok(inlineSeen.args.includes('-filter_complex'));
+  assert.equal(inlineSeen.args.includes('-/filter_complex'), false);
+  assert.ok(fileSeen.args.includes('-/filter_complex'));
+  assert.equal(fileSeen.args.includes('-filter_complex'), false);
+  assert.equal(fileSeen.graph, inlineSeen.graph, 'both forms hand the renderer the same graph');
+  assert.ok(file.bytes > 0);
+  assert.equal(
+    existsSync(`${join(dir, 'exports/file.mp4')}${GRAPH_FILE_SUFFIX}`),
+    false,
+    'the graph file is removed when the render ends',
+  );
 });
 
 test('a drawn scene is filled with the background the kit states', (t) => {

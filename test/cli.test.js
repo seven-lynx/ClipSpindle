@@ -57,6 +57,7 @@ const VERBS = [
   'timeline',
   'variant',
   'brand',
+  'review',
   'preview',
   'export',
 ];
@@ -1298,4 +1299,62 @@ test('approve --json prints the write itself, with the approval beside the field
     'visual.status',
     'the approval is a consequence of the write, not a field the caller named',
   );
+});
+
+test('review adds a frame-anchored comment, resolves it and prints the derived views', (t) => {
+  const dir = planned(t);
+
+  const added = clipspindle(
+    ['review', '--comment', 'Hold the opening', '--scene', 'scene-01', '--frame', '12', '--end-frame', '24'],
+    dir,
+  );
+  assert.equal(added.status, 0, added.stderr);
+  assert.match(added.stdout, /^comment c1 on v1: scene-01 frames 12-24 - Hold the opening$/m);
+  assert.ok(existsSync(join(dir, 'reviews', '1.yaml')), 'the sidecar is reviews/<version>.yaml');
+
+  const read = clipspindle(['review', '--json'], dir);
+  assert.equal(read.status, 0, read.stderr);
+  const report = JSON.parse(read.stdout);
+  assert.equal(report.version, 1);
+  assert.equal(report.comments[0].frame, 12);
+  assert.equal(report.comments[0].end_frame, 24);
+  assert.equal(report.views.proxy.relative, 'edit/preview.mp4');
+  assert.equal(report.views.contact_sheet.relative, 'reviews/1/contact-sheet.png');
+  assert.equal(report.views.compare.relative, 'reviews/1/compare.html');
+
+  const resolved = clipspindle(['review', '--resolve', 'c1'], dir);
+  assert.equal(resolved.status, 0, resolved.stderr);
+  assert.match(resolved.stdout, /^comment c1 on v1: resolved$/m);
+});
+
+test('review decisions name the file digest, and no latest shortcut is accepted', (t) => {
+  const dir = planned(t);
+  const take = 'the bytes a reviewer watched\n';
+  mkdirSync(join(dir, 'assets', 'generated'), { recursive: true });
+  writeFileSync(join(dir, 'assets', 'generated', 'take.mp4'), take);
+
+  const decided = clipspindle(
+    ['review', '--decision', 'approve', '--file', 'assets/generated/take.mp4', '--note', 'Watched it'],
+    dir,
+  );
+  assert.equal(decided.status, 0, decided.stderr);
+  assert.match(
+    decided.stdout,
+    /^decision approve on v1: sha256:[0-9a-f]{64}, \d+ bytes$/m,
+    'the decision prints the digest it approved',
+  );
+  const stored = readFileSync(join(dir, 'reviews', '1.yaml'), 'utf8');
+  assert.match(stored, /decision: approve/);
+  assert.match(stored, /digest: "sha256:[0-9a-f]{64}"/);
+  assert.match(stored, /bytes: \d+/);
+
+  const unnamed = clipspindle(['review', '--decision', 'approve'], dir);
+  assert.equal(unnamed.status, 2, 'a decision without bytes is the command line, not a decision');
+  assert.match(unnamed.stderr, /needs --file or --digest/);
+  assert.doesNotMatch(unnamed.stdout + unnamed.stderr, /approve latest/i);
+
+  const latest = clipspindle(['review', '--decision', 'approve', '--latest'], dir);
+  assert.equal(latest.status, 2);
+  assert.match(latest.stderr, /no --latest here; review takes/);
+  assert.doesNotMatch(latest.stdout + latest.stderr, /approve latest/i);
 });

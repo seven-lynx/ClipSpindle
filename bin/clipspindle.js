@@ -6,7 +6,8 @@
 // `generate` onto `backendFor` and `runJob`, `job` onto `readJob` and `readLog`, `cancel` onto
 // `requestCancel`, `assemble` onto `assembleProject`, `timeline` onto `timelineOf` and
 // `writeTimeline`, `variant` onto `readVariants`, `recordVariant` and `planVariant`, `brand` onto
-// `listBrandKits`, `readBrandKit`, `applyBrand` and `writeBrandKit`, `preview` onto `previewProject`,
+// `listBrandKits`, `readBrandKit`, `applyBrand` and `writeBrandKit`, `review` onto `reviewReport`,
+// `addComment`, `resolveComment` and `addDecision`, `preview` onto `previewProject`,
 // `export` onto `exportProject` and the verdict `src/quality.js` folds beside its record - so this
 // file stays short on purpose. The engine is the product, `gui/` is a second caller of it, and
 // neither one is a second pipeline.
@@ -67,6 +68,13 @@ import {
 } from '../src/project.js';
 import { reportName } from '../src/quality.js';
 import { DEFAULT_RENDERER, RenderError } from '../src/render.js';
+import {
+  ReviewError,
+  addComment,
+  addDecision,
+  resolveComment,
+  reviewReport,
+} from '../src/review.js';
 import { render, status } from '../src/status.js';
 import { StoryboardError, updateScene } from '../src/storyboard.js';
 
@@ -101,6 +109,8 @@ Commands:
   brand [dir]         Read the kits brands/ holds - one row per kit with the file it lives in and the
                       blocks it states - apply one to the frame with --name, or write one from a file
                       with --write.
+  review [dir]        Read a version's review sidecar, record a comment or a decision with --comment
+                      or --decision, or resolve a comment with --resolve.
   preview [dir]       Render the cut at preview size, to edit/preview.mp4.
   export [dir]        Render a delivery version of the cut, into exports/.
 
@@ -127,6 +137,18 @@ Options:
   --patch <file>      variant: the YAML file whose block of targets a recorded alternate takes.
   --write <name>      brand: write a kit under this name, from the blocks --file states.
   --file <file>       brand: the YAML file whose blocks a written kit takes.
+  --version <n>       review: the cut revision to read or write. Default: the current cut revision.
+  --comment <text>    review: add a comment anchored by --scene and --frame (with optional --end-frame).
+  --scene <id>        review: the scene a comment is anchored to.
+  --frame <n>         review: the whole frame a comment starts on, within its scene.
+  --end-frame <n>     review: the last frame of a range anchor, at or after --frame.
+  --author <name>     review: who left the comment. Default: owner.
+  --resolve <id>      review: mark comment <id> resolved.
+  --decision <name>   review: record a decision - comment, approve or request_changes. It names the
+                      bytes with --file or --digest; there is no shortcut for the newest version.
+  --note <text>       review: the note beside a decision.
+  --digest <digest>   review: the sha256:<hex> digest a decision names.
+  --bytes <n>         review: the byte count beside --digest.
   --format <name>     export: the delivery to render; naming none delivers the shape project.yaml
                       states. Formats: ${Object.keys(EXPORT_FORMATS).join(', ')}.
   --platform <name>   export: the place the delivery is going, so what it breaks there is said beside
@@ -134,7 +156,7 @@ Options:
   --renderer <cmd>    preview, export, validate: the program that draws the frames - validate reports
                       a machine that does not have it. Default: ${DEFAULT_RENDERER}.
   --json              plan, validate, status, generate, approve, job, assemble, timeline, variant,
-                      brand, preview, export: print the report as data rather than as text.
+                      brand, review, preview, export: print the report as data rather than as text.
   -h, --help          Print this and stop.
 
 Exit codes: 0 done, 1 refused, 2 usage, 3 the machine is held by another job.`;
@@ -1211,6 +1233,166 @@ const COMMANDS = {
       return applied.ok ? 0 : 1;
     },
   },
+  review: {
+    summary: "Read a version's review sidecar, record a comment or decision, or resolve a comment.",
+    run(argv) {
+      const { flags, positionals } = parseFlags(
+        argv,
+        [
+          'version',
+          'comment',
+          'scene',
+          'frame',
+          'end-frame',
+          'author',
+          'resolve',
+          'decision',
+          'note',
+          'file',
+          'digest',
+          'bytes',
+        ],
+        'review',
+        ['json'],
+      );
+      if (flags.help) {
+        process.stdout.write(`${USAGE}\n`);
+        return 0;
+      }
+      if (positionals.length > 1) {
+        throw new UsageError('review takes at most one directory: the project to review');
+      }
+
+      const dir = positionals[0] ?? process.cwd();
+      const wholeFlag = (raw, flag, minimum = 0) => {
+        if (raw === undefined) return null;
+        if (!/^\d+$/.test(String(raw))) {
+          throw new UsageError(`--${flag} is a whole number of at least ${minimum}, not ${show(raw)}`);
+        }
+        const value = Number(raw);
+        if (!Number.isSafeInteger(value) || value < minimum) {
+          throw new UsageError(`--${flag} is a whole number of at least ${minimum}, not ${show(raw)}`);
+        }
+        return value;
+      };
+      const version = wholeFlag(flags.version, 'version', 1);
+      const actions = [flags.comment !== undefined, flags.resolve !== undefined, flags.decision !== undefined]
+        .filter(Boolean).length;
+      if (actions > 1) {
+        throw new UsageError('review does one of --comment, --resolve or --decision at a time');
+      }
+
+      if (flags.comment !== undefined) {
+        if (flags.scene === undefined) {
+          throw new UsageError('review --comment needs --scene: the scene the comment anchors');
+        }
+        if (flags.frame === undefined) {
+          throw new UsageError('review --comment needs --frame: the whole frame the comment starts on');
+        }
+        const frame = wholeFlag(flags.frame, 'frame');
+        const endFrame = wholeFlag(flags['endFrame'], 'end-frame');
+        const written = addComment({
+          dir,
+          version,
+          scene: flags.scene,
+          frame,
+          ...(endFrame === null ? {} : { end_frame: endFrame }),
+          body: flags.comment,
+          author: flags.author ?? undefined,
+        });
+        if (flags.json) {
+          process.stdout.write(`${JSON.stringify(written, null, 2)}\n`);
+          return 0;
+        }
+        const range =
+          written.entry.end_frame === undefined
+            ? `frame ${written.entry.frame}`
+            : `frames ${written.entry.frame}-${written.entry.end_frame}`;
+        process.stdout.write(
+          `comment ${written.entry.id} on v${written.version}: ${written.entry.scene} ${range} - ${written.entry.body}\n`,
+        );
+        return 0;
+      }
+
+      if (flags.resolve !== undefined) {
+        const resolved = resolveComment({ dir, version, id: flags.resolve });
+        if (flags.json) {
+          process.stdout.write(`${JSON.stringify(resolved, null, 2)}\n`);
+          return 0;
+        }
+        process.stdout.write(
+          `comment ${resolved.entry.id} on v${resolved.version}: ${resolved.entry.resolved ? 'resolved' : 'open'}\n`,
+        );
+        return 0;
+      }
+
+      if (flags.decision !== undefined) {
+        if (flags.file !== undefined && flags.digest !== undefined) {
+          throw new UsageError('review --decision names a file or a digest, not both');
+        }
+        if (flags.file === undefined && flags.digest === undefined) {
+          throw new UsageError(
+            'review --decision needs --file or --digest: a decision names the bytes it is about',
+          );
+        }
+        const bytes = wholeFlag(flags.bytes, 'bytes');
+        if (flags.bytes !== undefined && flags.digest === undefined) {
+          throw new UsageError('review --bytes belongs beside --digest');
+        }
+        const decided = addDecision({
+          dir,
+          version,
+          decision: flags.decision,
+          file: flags.file ?? null,
+          digest: flags.digest ?? null,
+          bytes,
+          note: flags.note ?? null,
+        });
+        if (flags.json) {
+          process.stdout.write(`${JSON.stringify(decided, null, 2)}\n`);
+          return 0;
+        }
+        const size = decided.entry.bytes === undefined ? '' : `, ${decided.entry.bytes} bytes`;
+        process.stdout.write(
+          `decision ${decided.entry.decision} on v${decided.version}: ${decided.entry.digest}${size}\n`,
+        );
+        return 0;
+      }
+
+      const report = reviewReport({ dir, version });
+      if (flags.json) {
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+        return 0;
+      }
+
+      const lines = [
+        `review v${report.version}: ${report.comments.length} comment${report.comments.length === 1 ? '' : 's'}, ` +
+          `${report.decisions.length} decision${report.decisions.length === 1 ? '' : 's'}`,
+        ...report.comments.map((comment) => {
+          const range =
+            comment.end_frame === undefined
+              ? `frame ${comment.frame}`
+              : `frames ${comment.frame}-${comment.end_frame}`;
+          return `  ${comment.id} ${comment.resolved ? 'resolved' : 'open'} ${comment.scene} ${range} - ${comment.body}`;
+        }),
+        ...report.decisions.map((entry) => {
+          const size = entry.bytes === undefined ? '' : `, ${entry.bytes} bytes`;
+          const note = entry.note === undefined ? '' : ` - ${entry.note}`;
+          return `  decision ${entry.decision}: ${entry.digest}${size}${note}`;
+        }),
+        `  proxy: ${report.views.proxy.relative}${report.views.proxy.exists ? '' : ' (not rendered)'}`,
+        `  contact sheet: ${report.views.contact_sheet.relative}${report.views.contact_sheet.exists ? '' : ' (not made)'}`,
+        `  compare: ${report.views.compare.relative}${report.views.compare.exists ? '' : ' (not made)'}`,
+        ...report.history.map(
+          (other) =>
+            `  history v${other.version}: ${other.comments.length} comment${other.comments.length === 1 ? '' : 's'}, ` +
+            `${other.decisions.length} decision${other.decisions.length === 1 ? '' : 's'}`,
+        ),
+      ];
+      process.stdout.write(`${lines.join('\n')}\n`);
+      return 0;
+    },
+  },
   preview: {
     summary: 'Render the cut at preview size, to edit/preview.mp4.',
     async run(argv) {
@@ -1324,6 +1506,7 @@ const REFUSALS = [
   ProfileError,
   ProjectError,
   RenderError,
+  ReviewError,
   StoryboardError,
   TimelineError,
   VariantsError,

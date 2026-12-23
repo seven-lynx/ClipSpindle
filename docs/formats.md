@@ -1048,6 +1048,74 @@ live `generate` run treats as work to do. `queued` and `generating` are work too
 finds them: a killed process leaves scenes in those two states, and a resume re-opens what it left
 rather than reporting nothing owed.
 
+## Library
+
+Exact content is the key for a take shared across projects. The digest is the same `sha256:<hex>`
+value an approval already records in `storyboard.yaml` (`visual.approval.digest`), computed once by
+`src/digest.js`; the library adds no second whole-file hash. A shared cache directory named by the
+caller holds one blob per digest at `files/sha256/<first2>/<rest>`, with a small JSON record at
+`records/sha256/<first2>/<rest>.json` remembering the blob's byte count and mtime.
+
+A project points at a cached blob with one text file per asset under `library/<name>.yaml`:
+
+```text
+schema_version: 1
+name: "scene-01"
+digest: "sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778899aabbccddeeff00"
+bytes: 1082349
+```
+
+The pointer carries no absolute cache path, so a project survives being moved and the same cache
+can be read on another machine at whatever directory that machine names. Storing a take whose
+digest is already in the cache verifies the blob and reuses it instead of copying the bytes again.
+A cache blob is immutable: editing it in place makes its bytes disagree with its name, and
+`verifyBlob` refuses it while `scanLibrary` detects it when the blob's size or mtime has moved.
+An unchanged scan trusts the cache record's size and mtime and hashes nothing, so a library of a
+thousand takes costs one stat per blob rather than a full re-read.
+
+When a project needs the bytes on disk as a media file, materialize them by `copy` (the default,
+because Windows has no reflink to assume) or by `hardlink` for a take the project only reads; an
+edit to a hardlinked file reaches the cache blob and is refused on the next check. Proxies are
+never library members: a project keeps its disposable proxies under `.cache/proxies/<hex>/<profile>.mp4`,
+keyed by source digest and profile, and deleting them costs a regeneration rather than an asset.
+
+## Review
+
+A version has one review sidecar at `reviews/<version>.yaml`, where `<version>` is the revision of
+`edit/rough-cut.yaml` (`1` when the cut states none). A new cut revision writes a new sidecar rather
+than moving old comments forward; the older files stay on disk and the report lists them as history,
+so a comment written on an earlier version can still be read where it was left.
+
+```text
+schema_version: 1
+version: 1
+comments:
+  - id: c1
+    author: "owner"
+    created_at: "2026-12-22T12:00:00.000Z"
+    scene: "scene-01"
+    frame: 12
+    end_frame: 24
+    body: "Hold the opening a beat longer"
+    resolved: false
+decisions:
+  - decision: approve
+    digest: "sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778899aabbccddeeff00"
+    bytes: 1082349
+    at: "2026-12-22T12:05:00.000Z"
+    note: "Watched the whole cut"
+```
+
+`comments` anchors a comment to a whole `frame` within a `scene`, or to a range with `end_frame` at
+or after it; `resolved` is the open/resolved todo. `decisions` is a closed list - `comment`,
+`approve`, `request_changes` - and every decision names the exact bytes it is about with `digest`,
+plus `bytes` when the file was known. A decision is never inferred from "the latest" version or a
+scene's current asset: `review --decision` requires `--file` or `--digest`, and approving a scene's
+asset remains `approve` in `storyboard.yaml`; comments never approve anything. The derived views are
+reported beside the record and are not approvals: the proxy at `edit/preview.mp4`, the per-version
+contact sheet at `reviews/<version>/contact-sheet.png`, and the side-by-side compare page at
+`reviews/<version>/compare.html`.
+
 ## Aspect ratios
 
 `output.aspect_ratio` is one of these and nothing else. The list is closed: a ratio that is not here
@@ -2063,6 +2131,13 @@ maps `[a]` at `aac` `192k`.
 The video is `libx264` in `yuv420p`, `+faststart`, closed at the length the plan reports with `-t` - a
 length that counts the cut, the fades and the card - so a music bed longer than the film cannot make a
 longer film. A delivery encodes `medium` at `crf 20`.
+
+A render command line is budgeted at `ARGV_BUDGET_CHARS` characters - `8191`, the Windows `cmd.exe`
+limit - and a film whose argv measures over it is refused before the program is started, naming the
+length measured. While the inline graph fits under `SAFE_ARGV_CHARS` (`4096`) the graph rides in the
+argv as `-filter_complex`; over that, it is written beside the film as `<film>.filter_complex.txt`
+and handed over as `-/filter_complex <file>`, because ffmpeg removed `-filter_complex_script`. The
+graph file is the same text either way and is removed when the run ends.
 
 A delivery levels its mix through `loudnorm` in one pass to the `-14` LUFS target
 (`LOUDNESS_TARGET_LUFS` in `src/quality.js`) with a `-1` dBTP true-peak ceiling
