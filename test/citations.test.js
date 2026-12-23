@@ -1,0 +1,71 @@
+// Published files name no local-only record: the guidance trees, the show and the plan are
+// excluded from git, so a tracked file that cites one is a broken instruction in every other
+// clone. The walk skips the gate itself and the directories that exist only in one checkout.
+
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
+
+/** Directories that are local-only, generated, or the gate that names these patterns. */
+const LOCAL_DIRS = new Set([
+  '.git',
+  '.openclaw',
+  '.rundown',
+  '.clinerules',
+  '.clipspindle-local',
+  'node_modules',
+  'demos',
+  'test',
+]);
+/** The skills tree is local-only too, and skipped before its parent is read. */
+const LOCAL_PATHS = new Set(['.github/skills']);
+/** Text files a clone ships; binary media and images carry no citation. */
+const TEXT = /\.(?:md|txt|json|jsonl|ya?ml|js|mjs|cjs|ts|css|html|svg)$|^(?:LICENSE|NOTICE|\.gitignore)$/;
+/** The names a published file may not carry: the guidance trees, the show, the plan, the tool. */
+const LOCAL = /\.clinerules\b|\.clipspindle-local\b|\.github[\\/]skills\b|\brundown\b/i;
+
+/** Every text path under `dir` a clone would carry, in sorted order. */
+function published(dir, rel = '') {
+  const found = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const here = rel === '' ? entry.name : `${rel}/${entry.name}`;
+    if (entry.isDirectory()) {
+      if (LOCAL_DIRS.has(entry.name) || LOCAL_PATHS.has(here)) continue;
+      found.push(...published(path.join(dir, entry.name), here));
+    } else if (entry.isFile() && TEXT.test(entry.name)) {
+      found.push(here);
+    }
+  }
+  return found.sort();
+}
+
+const files = published(ROOT);
+
+test('the walk reads the published files a clone carries', () => {
+  assert.ok(files.includes('CONTRIBUTING.md'), 'a root doc is in the walk');
+  assert.ok(files.includes('docs/formats.md'), 'a docs page is in the walk');
+  assert.ok(files.includes('.github/workflows/ci.yml'), 'the workflow is in the walk');
+  assert.ok(!files.some((file) => file.startsWith('test/')), 'the gate itself is not read as prose');
+});
+
+test('no published file cites a local-only record', () => {
+  const found = [];
+  for (const file of files) {
+    for (const [index, line] of read(file).split(/\r\n|\n|\r/).entries()) {
+      if (LOCAL.test(line)) found.push(`${file}:${index + 1}: ${line.trim()}`);
+    }
+  }
+  assert.deepEqual(found, [], `a published file cites a local-only path:\n${found.join('\n')}`);
+});
+
+test('CONTRIBUTING names the steps a clone can run', () => {
+  const text = read('CONTRIBUTING.md');
+  assert.match(text, /npm ci/, 'the locked install is named');
+  assert.match(text, /npm test/, 'the suite a contributor runs is named');
+  assert.match(text, /CHANGELOG\.md/, 'the changelog rule is named');
+});
