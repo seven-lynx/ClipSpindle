@@ -1,6 +1,5 @@
 {
   "progress": {"closed":42,"total":42},
-  "states": {"cli":"live"},
   "platforms": [
     {
       "id": "cli",
