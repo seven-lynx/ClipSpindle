@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="cs-mono-title cs-mono-desc">
+  <title id="cs-mono-title">ClipSpindle monochrome mark</title>
+  <desc id="cs-mono-desc">Single-ink twin-flange editing spindle wrapped by an S-curved perforated film ribbon with a central diamond splice marker.</desc>
+  <!-- Top & Bottom Spindle Flanges -->
+  <rect x="148" y="80" width="216" height="30" rx="15" fill="currentColor"/>
+  <rect x="148" y="402" width="216" height="30" rx="15" fill="currentColor"/>
+  <!-- Spindle Shaft Segments (separated for crisp single-ink contrast around ribbons and diamond) -->
+  <rect x="224" y="118" width="64" height="44" rx="4" fill="currentColor"/>
+  <rect x="224" y="352" width="64" height="42" rx="4" fill="currentColor"/>
+  <!-- Upper & Lower Perforated Film Ribbon Bands with Sprocket Cutouts (evenodd) -->
+  <path fill="currentColor" fill-rule="evenodd" d="
+    M 394 128 C 394 166, 118 172, 118 214 L 118 262 C 118 220, 394 214, 394 176 Z
+    M 142 186 H 158 V 206 H 142 Z
+    M 176 182 H 192 V 202 H 176 Z
+    M 210 178 H 226 V 198 H 210 Z
+    M 286 168 H 302 V 188 H 286 Z
+    M 320 164 H 336 V 184 H 320 Z
+    M 354 160 H 370 V 180 H 354 Z
+    M 394 250 C 394 288, 118 294, 118 336 L 118 384 C 118 342, 394 336, 394 298 Z
+    M 142 328 H 158 V 348 H 142 Z
+    M 176 324 H 192 V 344 H 176 Z
+    M 210 320 H 226 V 340 H 210 Z
+    M 286 310 H 302 V 330 H 286 Z
+    M 320 306 H 336 V 326 H 320 Z
+    M 354 302 H 370 V 322 H 354 Z
+  "/>
+  <!-- Central Diamond Splice Playhead with Keyframe Pinhole Cutout -->
+  <path fill="currentColor" fill-rule="evenodd" d="
+    M 250 198 H 262 V 314 H 250 Z
+    M 256 220 L 292 256 L 256 292 L 220 256 Z
+    M 256 248 A 8 8 0 1 0 256 264 A 8 8 0 1 0 256 248 Z
+  "/>
+</svg>
