@@ -16,7 +16,11 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · 43-debt-sweep/01-cites: debt: cites —
+- **pending** · 2026-12-22 · 43-debt-sweep/02-sections: debt: sections —
+  the plan doc gives every segment folder a section with what the slice is for and the day its
+  gate closed; no source change. Proved by `test/changelog.test.js`.
+
+- **3bd17ff** · 2026-12-22 · 43-debt-sweep/01-cites: debt: cites —
   the open step pages cited the coordinator reports by relative paths this tree has not
   got; they now name each report by its absolute path, so `doctor`'s cites warning clears.
   No source change. Proved by `test/changelog.test.js`.
