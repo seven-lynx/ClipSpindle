@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-23 · Third-party notices name every dependency —
+- **pending** · 2026-12-23 · The README answers troubleshooting, backup and feedback —
+  `README.md` gains a troubleshooting section that names the common refusals and links the user
+  guide, a backup and restore section that says a project is a directory and which paths are
+  derived, a feedback section that names the issue tracker and the private security route, and a
+  pointer to `NOTICE` from the licence; `test/readme.test.js` reads each section. Proved by
+  `test/readme.test.js`.
+
+- **9cf65c8** · 2026-12-23 · Third-party notices name every dependency —
   `NOTICE` lists every package `package-lock.json` installs with its version, license and
   copyright line, and reproduces the MIT permission notice; `test/notices.test.js` keeps the
   table in step with the lock. Proved by `test/notices.test.js`.
