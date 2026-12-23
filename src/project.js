@@ -22,13 +22,11 @@
 // This module reads no file of its own choosing and no flag. `src/` is the engine, the CLI is one
 // caller of it, and a future GUI is a second caller rather than a second pipeline.
 
-import { createHash } from 'node:crypto';
 import {
   closeSync,
   fsyncSync,
   openSync,
   readFileSync,
-  readSync,
   renameSync,
   rmSync,
   statSync,
@@ -46,6 +44,7 @@ import {
   rateOf,
   unsupportedVersion,
 } from './formats.js';
+import { digestOf } from './digest.js';
 import { YamlError, parse, toValue } from './yaml.js';
 
 /** The three files a project is made of, at the paths `docs/formats.md` gives them. */
@@ -411,9 +410,6 @@ function isFile(path) {
   }
 }
 
-/** The buffer an approval's digest is read in: one chunk at a time, so a long take is never held whole. */
-const DIGEST_CHUNK = 64 * 1024;
-
 /**
  * The absolute path a project-relative reference resolves to, or `null` when it leaves the project.
  *
@@ -424,25 +420,6 @@ function insideProject(dir, reference) {
   const absolute = resolve(dir, reference);
   const back = relativeTo(dir, absolute);
   return back.startsWith('..') || isAbsolute(back) ? null : absolute;
-}
-
-/** The `sha256` of a file, read in chunks: `sha256:<hex>`, which is the form an approval states. */
-function digestOf(path) {
-  const hash = createHash('sha256');
-  const handle = openSync(path, 'r');
-
-  try {
-    const buffer = Buffer.allocUnsafe(DIGEST_CHUNK);
-    let read = readSync(handle, buffer, 0, DIGEST_CHUNK, null);
-    while (read > 0) {
-      hash.update(buffer.subarray(0, read));
-      read = readSync(handle, buffer, 0, DIGEST_CHUNK, null);
-    }
-  } finally {
-    closeSync(handle);
-  }
-
-  return `sha256:${hash.digest('hex')}`;
 }
 
 /**

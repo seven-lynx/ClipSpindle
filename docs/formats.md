@@ -1048,6 +1048,37 @@ live `generate` run treats as work to do. `queued` and `generating` are work too
 finds them: a killed process leaves scenes in those two states, and a resume re-opens what it left
 rather than reporting nothing owed.
 
+## Library
+
+Exact content is the key for a take shared across projects. The digest is the same `sha256:<hex>`
+value an approval already records in `storyboard.yaml` (`visual.approval.digest`), computed once by
+`src/digest.js`; the library adds no second whole-file hash. A shared cache directory named by the
+caller holds one blob per digest at `files/sha256/<first2>/<rest>`, with a small JSON record at
+`records/sha256/<first2>/<rest>.json` remembering the blob's byte count and mtime.
+
+A project points at a cached blob with one text file per asset under `library/<name>.yaml`:
+
+```text
+schema_version: 1
+name: "scene-01"
+digest: "sha256:0f1e2d3c4b5a69788796a5b4c3d2e1f00112233445566778899aabbccddeeff00"
+bytes: 1082349
+```
+
+The pointer carries no absolute cache path, so a project survives being moved and the same cache
+can be read on another machine at whatever directory that machine names. Storing a take whose
+digest is already in the cache verifies the blob and reuses it instead of copying the bytes again.
+A cache blob is immutable: editing it in place makes its bytes disagree with its name, and
+`verifyBlob` refuses it while `scanLibrary` detects it when the blob's size or mtime has moved.
+An unchanged scan trusts the cache record's size and mtime and hashes nothing, so a library of a
+thousand takes costs one stat per blob rather than a full re-read.
+
+When a project needs the bytes on disk as a media file, materialize them by `copy` (the default,
+because Windows has no reflink to assume) or by `hardlink` for a take the project only reads; an
+edit to a hardlinked file reaches the cache blob and is refused on the next check. Proxies are
+never library members: a project keeps its disposable proxies under `.cache/proxies/<hex>/<profile>.mp4`,
+keyed by source digest and profile, and deleting them costs a regeneration rather than an asset.
+
 ## Aspect ratios
 
 `output.aspect_ratio` is one of these and nothing else. The list is closed: a ratio that is not here

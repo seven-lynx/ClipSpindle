@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · 44-research-enhancements/01-argv-budget-filter-script: argv budget and
+- **pending** · 2026-12-22 · 44-research-enhancements/02-content-addressed-assets:
+  content-addressed assets for cross-project dedupe —
+  each project points at a shared cache blob by the approval's sha256 digest in
+  `library/<name>.yaml`; the second project reuses the blob instead of copying it, an edited blob
+  is refused, and a fresh scan trusts the cache record without re-hashing. Engine only: no
+  command line verb dispatches it yet. Proved by `test/library.test.js`.
+
+- **d091a68** · 2026-12-22 · 44-research-enhancements/01-argv-budget-filter-script: argv budget and
   the filter script file —
   a render command line is measured against `ARGV_BUDGET_CHARS` and refused before the program
   starts when over it, a graph over `SAFE_ARGV_CHARS` is written beside the film and passed as
