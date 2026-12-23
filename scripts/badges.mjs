@@ -171,9 +171,13 @@ export function endpointOf(badge) {
   return { schemaVersion: 1, label: badge.label, message: badge.message, color: badge.color };
 }
 
+/** The state a platform entry carries: a person's override when set, else its own state. */
+export function stateFor(platform) {
+  return platform?.override !== undefined ? platform.override : platform?.state;
+}
+
 /** One platform's badge, from its entry: the two halves are copied, never derived. */
-export function platformBadge(platform) {
-  const state = platform?.state;
+export function platformBadge(platform, state = stateFor(platform)) {
   if (colorOf(state) === '') {
     throw new TypeError(`${JSON.stringify(platform?.id)}: not one of the seven states: ${JSON.stringify(state)}`);
   }

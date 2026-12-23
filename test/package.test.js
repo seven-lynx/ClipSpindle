@@ -472,3 +472,22 @@ test('the committed badges are the ones docs/platforms.json asks for', () => {
     );
   }
 });
+
+test('a platform entry carries one state: override when set, else its own state', () => {
+  const data = JSON.parse(read('docs/platforms.json'));
+  assert.equal(Object.hasOwn(data, 'states'), false, 'the derived states map is not published');
+  for (const platform of data.platforms) {
+    assert.ok(typeof platform.state === 'string', `${platform.id} states its state in the entry`);
+  }
+  const entry = {
+    progress: { closed: 1, total: 2 },
+    states: { web: 'building', extension: 'live' },
+    platforms: [
+      { id: 'web', name: 'Web app', state: 'live' },
+      { id: 'extension', name: 'Browser extension', state: 'live', override: 'paused' },
+    ],
+  };
+  const wanted = badgesOf(entry);
+  assert.match(wanted[0].text, />live</, 'an old states map no longer decides the badge');
+  assert.match(wanted[1].text, />paused</, 'a person override wins over the entry state');
+});

@@ -16,27 +16,27 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · 44-research-enhancements/03-review-decisions-sidecar: review
-  decisions as a version sidecar —
-  one `reviews/<version>.yaml` per cut revision holds frame-anchored comments and digest-bound
-  decisions; a revision bump leaves old comments readable as history, a decision must name the
-  file or digest it approved, and the `review` verb exposes the proxy, contact sheet and compare
-  view paths. Proved by `test/review.test.js` and `test/cli.test.js`.
+- **pending** · 2026-12-22 · Publish one platform state in the platform entry —
+  `docs/platforms.json` no longer publishes a derived `states` map: `badge update` writes each
+  platform's state into its own `platforms[].state`, `override` wins when set, and the renderer
+  and `badge check` read that entry as the single state. The renderer in `scripts/badges.mjs`
+  follows the same rule, and `test/package.test.js` proves the old map no longer decides a badge
+  and the committed entry carries one state per platform. Proved by `test/package.test.js`.
 
-- **7194099** · 2026-12-22 · 44-research-enhancements/02-content-addressed-assets:
-  content-addressed assets for cross-project dedupe —
-  each project points at a shared cache blob by the approval's sha256 digest in
-  `library/<name>.yaml`; the second project reuses the blob instead of copying it, an edited blob
-  is refused, and a fresh scan trusts the cache record without re-hashing. Engine only: no
-  command line verb dispatches it yet. Proved by `test/library.test.js`.
-
-- **d091a68** · 2026-12-22 · 44-research-enhancements/01-argv-budget-filter-script: argv budget and
-  the filter script file —
-  a render command line is measured against `ARGV_BUDGET_CHARS` and refused before the program
+- **2afa6f5** · 2026-12-22 · 44-research-enhancements: research-enhancements (#46) —
+  the segment's three changes arrived in this squash merge: argv budget and the filter script file
+  (a render command line is measured against `ARGV_BUDGET_CHARS` and refused before the program
   starts when over it, a graph over `SAFE_ARGV_CHARS` is written beside the film and passed as
-  `-/filter_complex <file>`, and the graph file is removed when the run ends. The squashed
-  43-debt-sweep record now names the commit that landed it. Proved by `test/render.test.js` and
-  `test/fixtures.test.js`.
+  `-/filter_complex <file>`, and the graph file is removed when the run ends; the squashed
+  43-debt-sweep record now names the commit that landed it), content-addressed assets for
+  cross-project dedupe (each project points at a shared cache blob by the approval's sha256 digest
+  in `library/<name>.yaml`; the second project reuses the blob instead of copying it, an edited
+  blob is refused, and a fresh scan trusts the cache record without re-hashing; engine only), and
+  review decisions as a version sidecar (one `reviews/<version>.yaml` per cut revision holds
+  frame-anchored comments and digest-bound decisions; a revision bump leaves old comments
+  readable as history, a decision must name the file or digest it approved, and the `review` verb
+  exposes the proxy, contact sheet and compare view paths). Proved by `test/review.test.js`,
+  `test/cli.test.js`, `test/library.test.js`, `test/render.test.js` and `test/fixtures.test.js`.
 
 - **f753802** · 2026-12-22 · 43-debt-sweep: debt-sweep (#45) —
   the merged branch renamed the open step pages' report citations to absolute paths so
