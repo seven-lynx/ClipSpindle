@@ -1,10 +1,17 @@
 # Contributing
 
-This repository's working conventions live in `.clinerules/`. Before a change:
+Clone the repository and install exactly the tree the lock pins:
 
-- run the tree's own verify and gate commands (see `.clinerules/00-core.md`);
-- commit with a Conventional Commits message;
+```powershell
+npm ci
+npm test
+```
+
+Before a change:
+
+- run `npm test` - it reads tracked files only and needs no media, model or network;
+- commit with a Conventional Commits message, and add an entry to `CHANGELOG.md` in the same
+  commit (see the rule at the top of that file);
 - fill the pull request template.
 
-A change that moves a document also moves the doc it makes stale, in the same
-commit.
+A change that moves a document also moves the doc it makes stale, in the same commit.

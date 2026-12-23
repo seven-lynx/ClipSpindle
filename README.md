@@ -194,6 +194,39 @@ release, and two gaps are worth knowing before you start.
   drawn title card. A `mock` asset is a placeholder ffmpeg refuses - it proves the orchestration,
   not the picture.
 
+## Troubleshooting
+
+The full refusal table is in
+[section 9 of the user guide](docs/user-guide.md#9-errors-and-troubleshooting). The ones a first
+run meets most often:
+
+- **`no project.yaml` (exit 1).** The directory is not a project. Run from the project directory
+  or pass `[dir]`.
+- **`preview` or `export` refuses a mock asset.** A `mock` asset is a placeholder ffmpeg cannot
+  decode. Generate with the local backend, import playable media, or draw a title card.
+- **A local generation is refused with a dotted leaf.** The project must name the weights at
+  `generation.local.model.file` and the program at `generation.local.runtime.command`; `validate`
+  names the file or program this machine lacks.
+- **`render-font-missing`.** A kit names a font file that is not there. Fix `fonts[].path` in the
+  kit.
+- **Exit 3.** Another job holds the machine's lock; wait for it and run the command again.
+
+A refusal names its exit code (0 done, 1 the project says no, 2 usage, 3 the machine is held), and
+`--json` reports the same answer as data.
+
+## Backup and restore
+
+A project is a directory: `project.yaml`, `brief.md`, `storyboard.yaml`, `assets/`, `edit/`,
+`brands/` and `reviews/`. Copy the whole directory to back it up and copy it back to restore it;
+there is no database, service or global state outside it. `exports/`, `jobs/` and `logs/` are
+written by runs, and `assets/generated/` is derived media: deleting them resets the derived state
+while the text, source media and approved assets remain.
+
+## Feedback
+
+Open an issue at https://github.com/seven-lynx/clipspindle/issues for a defect, a question or a
+feature request. Report a security hole privately as `SECURITY.md` describes, not in an issue.
+
 ## Test
 
 ```powershell
@@ -224,5 +257,7 @@ AGPL-3.0-only: use it, change it, sell it, host it. Section 13 adds one obligati
 version offered to other people over a network has to offer them its source too. A hosted
 ClipSpindle is something the author intends to build, and this keeps those terms in the code rather
 than in a policy. Other terms can be arranged with the copyright holder.
+
+Third-party notices for the one runtime dependency and its packages are in `NOTICE`.
 
 Copyright (C) 2026 seven-lynx.

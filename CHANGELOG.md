@@ -16,7 +16,32 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · Publish one platform state in the platform entry —
+- **pending** · 2026-12-23 · The README answers troubleshooting, backup and feedback —
+  `README.md` gains a troubleshooting section that names the common refusals and links the user
+  guide, a backup and restore section that says a project is a directory and which paths are
+  derived, a feedback section that names the issue tracker and the private security route, and a
+  pointer to `NOTICE` from the licence; `test/readme.test.js` reads each section. Proved by
+  `test/readme.test.js`.
+
+- **9cf65c8** · 2026-12-23 · Third-party notices name every dependency —
+  `NOTICE` lists every package `package-lock.json` installs with its version, license and
+  copyright line, and reproduces the MIT permission notice; `test/notices.test.js` keeps the
+  table in step with the lock. Proved by `test/notices.test.js`.
+
+- **ac1d283** · 2026-12-23 · Contributing names public steps, and a test refuses a local citation —
+  `CONTRIBUTING.md` replaces the citations to an excluded guidance tree with the commands a clone
+  can run (`npm ci`, `npm test`), states the changelog rule in the same commit and points at the
+  pull request template. `test/citations.test.js` walks the published files a clone carries and
+  fails on a citation of a local-only record; the missing entry for the brand baseline commit
+  `a9d8b23` is backfilled and the previous pending hash is stamped. Proved by
+  `test/citations.test.js`.
+
+- **a9d8b23** · 2026-12-23 · Add Designer brand baseline (#48) —
+  the approved brand baseline lands under `docs/branding/`: the README, primary and mono marks,
+  the horizontal logo lockup, the favicon, the 512px icon and the 1200x630 social card; no source
+  change. Proved by `test/changelog.test.js`.
+
+- **4fa4d89** · 2026-12-22 · Publish one platform state in the platform entry —
   `docs/platforms.json` no longer publishes a derived `states` map: `badge update` writes each
   platform's state into its own `platforms[].state`, `override` wins when set, and the renderer
   and `badge check` read that entry as the single state. The renderer in `scripts/badges.mjs`
