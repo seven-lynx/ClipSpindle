@@ -55,6 +55,13 @@
 //                            of a feature-length cut takes on the machine in front of it - and a run
 //                            that waits for a child which never exits is a window nobody can close,
 //                            which is the worse of the two mistakes.
+//   a graph has a budget     a single filter graph is right for a short film and its argv grows with
+//                            scene count, while Windows cmd.exe stops at 8,191 characters. The graph
+//                            is handed over inline until the command line reaches `SAFE_ARGV_CHARS`,
+//                            then written beside the output and passed with ffmpeg's `-/filter_complex`
+//                            file form; a command line that is still over `ARGV_BUDGET_CHARS` with the
+//                            graph in a file is refused before the renderer starts, naming the length
+//                            it measured.
 //
 // The preview path, the program a render calls, the limit it is held to and the argv it builds are
 // stated in `docs/formats.md` under `## Preview and render`, and the delivery record a finished export
@@ -66,7 +73,7 @@
 // pipeline.
 
 import { spawn } from 'node:child_process';
-import { mkdirSync, rmSync, statSync } from 'node:fs';
+import { mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, resolve } from 'node:path';
 
 import { DRAWN_TYPES, TRANSITION_SECONDS, TRANSITIONS } from './assemble.js';
@@ -103,6 +110,27 @@ export const DEFAULT_RENDERER = 'ffmpeg';
  * front of it.
  */
 export const DEFAULT_RENDER_LIMIT_MS = 60 * 60 * 1000;
+
+/**
+ * The longest render command line this build will compose, in characters.
+ *
+ * Windows `cmd.exe` truncates a command line at 8,191 characters, which is the smallest limit a
+ * machine that runs `ffmpeg` through a shell has. A command line over it is refused before the
+ * renderer is started, with the length measured, rather than left to fail inside the shell.
+ */
+export const ARGV_BUDGET_CHARS = 8191;
+
+/**
+ * The argv length over which a filter graph is written to a file rather than kept inline.
+ *
+ * The margin below `ARGV_BUDGET_CHARS` leaves room for the program path, the output path and the
+ * shell's own words; a graph over it travels through `-/filter_complex <file>`, the replacement
+ * for the `-filter_complex_script` option ffmpeg removed.
+ */
+export const SAFE_ARGV_CHARS = 4096;
+
+/** The suffix a filter graph takes when it is written beside the film it draws. */
+export const GRAPH_FILE_SUFFIX = '.filter_complex.txt';
 
 /** Where a preview lands: beside the cut it was made from, because a preview is not a deliverable. */
 export const PREVIEW_FILE = 'edit/preview.mp4';
@@ -1354,22 +1382,65 @@ function layerColor(plan, layer) {
 }
 
 /**
+ * The length an argv costs on a command line: program and arguments, one space between words and two
+ * quotes around a word that carries whitespace or a quote.
+ *
+ * A measurement rather than an estimate: the refusal prints this number, so the number has to be the
+ * one a shell would count for the same words.
+ */
+export function argvLength({ command = '', args = [] } = {}) {
+  const tokens = [command, ...args].map((token) => String(token));
+  return tokens.reduce(
+    (total, token, index) => total + token.length + (index > 0 ? 1 : 0) + (/[\s"]/.test(token) ? 2 : 0),
+    0,
+  );
+}
+
+/** A positive whole number of characters a caller named, or the caller's own bug. */
+function charsOf(value, name) {
+  if (!Number.isSafeInteger(value) || value < 1) {
+    throw new TypeError(`the ${name} is a whole number of characters, at least 1, not ${show(value)}`);
+  }
+  return value;
+}
+
+/** The refusal for a render command line over the budget it was given, with its measured length. */
+function overBudget(plan, measured, budget) {
+  return new RenderError(
+    `${plan.relative}: render argv measured ${measured} characters for ${count(plan.scenes.length, 'scene')}, ` +
+      `over the ${budget}-character command-line budget - shorten the cut or render it in parts`,
+  );
+}
+
+/**
  * The argv and filter graph a renderer is run with, derived from the plan and from nothing else.
  *
  * The inputs are the scenes in cut order - a drawn scene as a colour source of its own length, painted
  * in the background the kit states, a still held for its scene, a clip as it is - then the narration
- * and the music. The graph rides in the argv as one argument, because that is the form every ffmpeg
- * since the first one reads: the `-filter_complex_script` file form was removed in ffmpeg 8, and a
- * graph handed over as a path is a render that fails on the machine a person actually has. A film long
- * enough for the platform's argument limit is a debt this line accepts, and one a many-scene render
- * will pay.
+ * and the music. The graph rides in the argv as one argument until the measured command line reaches
+ * `SAFE_ARGV_CHARS`; above that it is written beside the film and named with ffmpeg's
+ * `-/filter_complex <file>`, because the `-filter_complex_script` file form was removed in ffmpeg 8.
+ * A command line still over `ARGV_BUDGET_CHARS` with the graph in a file is a `RenderError` naming the
+ * length measured, thrown here so the renderer is never started for a film its shell cannot launch.
+ *
+ * `argvBudget` and `safeArgv` are the two numbers above, callers may name others for a test or a
+ * host with a different limit, and `graphFile` in the answer is the file the graph must be written
+ * to before the program starts - `renderProject` does that and removes it when the run ends.
  *
  * `-t` closes the output at the length the plan reports, which is what keeps a music bed longer than
  * the film from making a longer film. The script is returned as well as placed, so the graph can be
  * read without a program running.
  */
-export function renderArgv({ plan, renderer = DEFAULT_RENDERER, quality = DELIVERY_QUALITY } = {}) {
+export function renderArgv({
+  plan,
+  renderer = DEFAULT_RENDERER,
+  quality = DELIVERY_QUALITY,
+  argvBudget = ARGV_BUDGET_CHARS,
+  safeArgv = SAFE_ARGV_CHARS,
+} = {}) {
   const program = programOf(renderer);
+  const budget = charsOf(argvBudget, 'argv budget');
+  const safe = charsOf(safeArgv, 'safe argv size');
   const tracks = audioTracks(plan);
   const soundCues = sfxCues(plan);
   const args = ['-y', '-hide_banner', '-loglevel', 'error'];
@@ -1402,11 +1473,11 @@ export function renderArgv({ plan, renderer = DEFAULT_RENDERER, quality = DELIVE
   }
 
   const script = filterText(plan);
-  args.push('-filter_complex', script, '-map', '[v]');
-  if (tracks.length === 0 && soundCues.length === 0) args.push('-an');
-  else args.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
+  const tail = [];
+  if (tracks.length === 0 && soundCues.length === 0) tail.push('-an');
+  else tail.push('-map', '[a]', '-c:a', 'aac', '-b:a', '192k');
 
-  args.push(
+  tail.push(
     '-c:v',
     'libx264',
     '-pix_fmt',
@@ -1422,7 +1493,21 @@ export function renderArgv({ plan, renderer = DEFAULT_RENDERER, quality = DELIVE
     plan.path,
   );
 
-  return { command: program.command, args: [...program.args, ...args], script: filterText(plan) };
+  const inlineArgs = [...program.args, ...args, '-filter_complex', script, '-map', '[v]', ...tail];
+  const inlineLength = argvLength({ command: program.command, args: inlineArgs });
+
+  if (inlineLength <= safe) {
+    if (inlineLength > budget) throw overBudget(plan, inlineLength, budget);
+    return { command: program.command, args: inlineArgs, script, graphFile: null };
+  }
+
+  const graphFile = `${plan.path}${GRAPH_FILE_SUFFIX}`;
+  const fileArgs = [...program.args, ...args, '-/filter_complex', graphFile, '-map', '[v]', ...tail];
+  const fileLength = argvLength({ command: program.command, args: fileArgs });
+
+  if (fileLength <= budget) return { command: program.command, args: fileArgs, script, graphFile };
+  if (inlineLength <= budget) return { command: program.command, args: inlineArgs, script, graphFile: null };
+  throw overBudget(plan, Math.min(inlineLength, fileLength), budget);
 }
 
 /**
@@ -1600,6 +1685,8 @@ export async function renderProject({
   renderer = DEFAULT_RENDERER,
   quality = DELIVERY_QUALITY,
   limitMs = DEFAULT_RENDER_LIMIT_MS,
+  argvBudget = ARGV_BUDGET_CHARS,
+  safeArgv = SAFE_ARGV_CHARS,
   leveled = false,
 } = {}) {
   const plan = planRender({ dir, aspect_ratio, longEdge, path, leveled });
@@ -1611,10 +1698,17 @@ export async function renderProject({
   const program = programOf(renderer);
   const limit = limitOf(limitMs);
   const existed = isFile(plan.path);
-  const { args } = renderArgv({ plan, renderer: program, quality });
+  const { args, script, graphFile } = renderArgv({
+    plan,
+    renderer: program,
+    quality,
+    argvBudget,
+    safeArgv,
+  });
 
   try {
     mkdirSync(dirname(plan.path), { recursive: true });
+    if (graphFile !== null) writeFileSync(graphFile, script, 'utf8');
     await spawnProgram({
       command: program.command,
       args,
@@ -1634,6 +1728,8 @@ export async function renderProject({
   } catch (error) {
     if (!existed) rmSync(plan.path, { force: true });
     throw error;
+  } finally {
+    if (graphFile !== null) rmSync(graphFile, { force: true });
   }
 }
 

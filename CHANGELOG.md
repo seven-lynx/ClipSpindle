@@ -16,14 +16,18 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · 43-debt-sweep/02-sections: debt: sections —
-  the plan doc gives every segment folder a section with what the slice is for and the day its
-  gate closed; no source change. Proved by `test/changelog.test.js`.
+- **pending** · 2026-12-22 · 44-research-enhancements/01-argv-budget-filter-script: argv budget and
+  the filter script file —
+  a render command line is measured against `ARGV_BUDGET_CHARS` and refused before the program
+  starts when over it, a graph over `SAFE_ARGV_CHARS` is written beside the film and passed as
+  `-/filter_complex <file>`, and the graph file is removed when the run ends. The squashed
+  43-debt-sweep record now names the commit that landed it. Proved by `test/render.test.js` and
+  `test/fixtures.test.js`.
 
-- **3bd17ff** · 2026-12-22 · 43-debt-sweep/01-cites: debt: cites —
-  the open step pages cited the coordinator reports by relative paths this tree has not
-  got; they now name each report by its absolute path, so `doctor`'s cites warning clears.
-  No source change. Proved by `test/changelog.test.js`.
+- **f753802** · 2026-12-22 · 43-debt-sweep: debt-sweep (#45) —
+  the merged branch renamed the open step pages' report citations to absolute paths so
+  `doctor`'s cites warning cleared, and gave every segment folder a plan section with what the
+  slice is for and the day its gate closed; no source change. Proved by `test/changelog.test.js`.
 
 - **f704da5** · 2026-12-22 · 40-the-nine-films-again: The nine films again (#44) —
   all nine demo films and clipspindle's own project are planned from markdown scripts,

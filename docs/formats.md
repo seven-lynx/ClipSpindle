@@ -2064,6 +2064,13 @@ The video is `libx264` in `yuv420p`, `+faststart`, closed at the length the plan
 length that counts the cut, the fades and the card - so a music bed longer than the film cannot make a
 longer film. A delivery encodes `medium` at `crf 20`.
 
+A render command line is budgeted at `ARGV_BUDGET_CHARS` characters - `8191`, the Windows `cmd.exe`
+limit - and a film whose argv measures over it is refused before the program is started, naming the
+length measured. While the inline graph fits under `SAFE_ARGV_CHARS` (`4096`) the graph rides in the
+argv as `-filter_complex`; over that, it is written beside the film as `<film>.filter_complex.txt`
+and handed over as `-/filter_complex <file>`, because ffmpeg removed `-filter_complex_script`. The
+graph file is the same text either way and is removed when the run ends.
+
 A delivery levels its mix through `loudnorm` in one pass to the `-14` LUFS target
 (`LOUDNESS_TARGET_LUFS` in `src/quality.js`) with a `-1` dBTP true-peak ceiling
 (`TRUE_PEAK_CEILING_DB` in `src/render.js`), and the delivery record keeps the loudness the finished

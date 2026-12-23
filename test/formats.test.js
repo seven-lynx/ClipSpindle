@@ -61,12 +61,14 @@ import {
 } from '../src/planner.js';
 import { PROFILE_NAMES, RESOURCE_PROFILES, SLOT_FILE } from '../src/profiles.js';
 import {
+  ARGV_BUDGET_CHARS,
   DEFAULT_RENDERER,
   DEFAULT_RENDER_LIMIT_MS,
   DELIVERY_QUALITY,
   PREVIEW_FILE,
   PREVIEW_LONG_EDGE,
   PREVIEW_QUALITY,
+  SAFE_ARGV_CHARS,
   TRUE_PEAK_CEILING_DB,
 } from '../src/render.js';
 import { LOUDNESS_TARGET_LUFS } from '../src/quality.js';
@@ -730,6 +732,9 @@ test('the doc states the preview path and the program a render calls', () => {
   assert.ok(text.includes(DEFAULT_RENDERER), `the section names ${DEFAULT_RENDERER}`);
   assert.ok(text.includes(`crf ${DELIVERY_QUALITY.crf}`), 'the section names the delivery crf');
   assert.ok(text.includes(PROBE_PROGRAM), `the section names ${PROBE_PROGRAM}, which reads a delivery back`);
+  assert.ok(text.includes(String(ARGV_BUDGET_CHARS)), 'the section names the argv budget');
+  assert.ok(text.includes(String(SAFE_ARGV_CHARS)), 'the section names the size a graph moves to a file at');
+  assert.ok(text.includes('-/filter_complex'), 'the section names the file form the installed ffmpeg reads');
   assert.match(
     text,
     new RegExp(`within \`${DEFAULT_RENDER_LIMIT_MS / 3_600_000}\` hour`),
