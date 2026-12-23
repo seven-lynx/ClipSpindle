@@ -16,7 +16,15 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · Print the author and license a scene states in the pack credits —
+﻿- **pending** · 2026-12-22 · 40-the-nine-films-again/01-the-nine-cut-again: The nine cut again —
+  all nine demo films are planned from markdown scripts into twelve scenes each, with
+  generated-video windows and real product footage, seven named joins, a kit with logo, look,
+  grade and lower third, a ducked music bed, join sound cues and a spoken measured line per
+  scene; each is exported at its stated shape and compared with its first cut in
+  `.clipspindle-local/notes/the-nine-cut-again.md`. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **b2fd6e6** · 2026-12-22 · Print the author and license a scene states in the pack credits (#43) —
   `storyboard.yaml` scenes may state `visual.author` and `visual.license` as optional leaves under
   `visual`, so `SCHEMA_VERSION` stays `2`; the pack's credits line names each beside the file, its
   type and scene when it is there, and never invents one. `docs/formats.md` states both fields and
