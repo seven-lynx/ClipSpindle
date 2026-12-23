@@ -16,7 +16,14 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · 44-research-enhancements/02-content-addressed-assets:
+- **pending** · 2026-12-22 · 44-research-enhancements/03-review-decisions-sidecar: review
+  decisions as a version sidecar —
+  one `reviews/<version>.yaml` per cut revision holds frame-anchored comments and digest-bound
+  decisions; a revision bump leaves old comments readable as history, a decision must name the
+  file or digest it approved, and the `review` verb exposes the proxy, contact sheet and compare
+  view paths. Proved by `test/review.test.js` and `test/cli.test.js`.
+
+- **7194099** · 2026-12-22 · 44-research-enhancements/02-content-addressed-assets:
   content-addressed assets for cross-project dedupe —
   each project points at a shared cache blob by the approval's sha256 digest in
   `library/<name>.yaml`; the second project reuses the blob instead of copying it, an edited blob

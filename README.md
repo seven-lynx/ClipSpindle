@@ -25,6 +25,7 @@ spring-launch/
   assets/           source/, generated/, audio/, graphics/ - media, by project-relative path
   edit/             rough-cut.yaml and variants.yaml: the edit decisions, kept apart from the storyboard
   brands/           a kit per file: colours, a logo, fonts, an end card and the caption theme, drawn by name
+reviews/          one sidecar per cut revision: frame-anchored comments and digest-bound decisions
   exports/ jobs/ logs/   written by the steps that fill them, not promised in advance
 ```
 
@@ -133,6 +134,7 @@ Every action has a command, and each one is a thin verb over the engine in `src/
 | `timeline [dir]` | Read the cut in film order, or rewrite it with `--scenes`. |
 | `variant [dir]` | Read the alternates `edit/variants.yaml` holds, apply one with `--name`, or record one from a patch file with `--record`. |
 | `brand [dir]` | Read the kits `brands/` holds: one row per kit with its file and the blocks it states. |
+| `review [dir]` | Read a version's `reviews/<version>.yaml`, add a frame-anchored comment with `--comment`, record a digest-named decision with `--decision`, or resolve one with `--resolve`. |
 | `preview [dir]` | Render the cut at preview size, to `edit/preview.mp4`. |
 | `export [dir]` | Render a delivery version of the cut, into `exports/`, in one of `landscape`, `vertical`, `square`, `portrait`, `classic` or `tall`, with `--platform` for the place it is going. |
 
