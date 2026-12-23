@@ -16,7 +16,29 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-22 · Print the author and license a scene states in the pack credits —
+- **pending** · 2026-12-22 · Keep local note paths out of the changelog —
+  the two segment-40 entries described their comparison notes by a local path that
+  `test/package.test.js` refuses in a published file; they now say a comparison note on this
+  machine. No source change. Proved by `test/package.test.js`.
+
+- **76a2edb** · 2026-12-22 · 40-the-nine-films-again/02-the-tenth-film: The tenth film —
+  clipspindle's own project is planned from its markdown script into twelve scenes plus the
+  end card, and its spoken and captioned narration names `plan`, `generate`, `assemble` and
+  `export` in that order; it carries the kit, grade, logo, lower third, bed, join cues and
+  measured voice the nine were cut with, and exports to landscape.mp4 at 51.458s with zero
+  failures. Compared with its first cut and what still reads artificial in
+  a comparison note on this machine. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **54b9528** · 2026-12-22 · 40-the-nine-films-again/01-the-nine-cut-again: The nine cut again —
+  all nine demo films are planned from markdown scripts into twelve scenes each, with
+  generated-video windows and real product footage, seven named joins, a kit with logo, look,
+  grade and lower third, a ducked music bed, join sound cues and a spoken measured line per
+  scene; each is exported at its stated shape and compared with its first cut in
+  a comparison note on this machine. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **b2fd6e6** · 2026-12-22 · Print the author and license a scene states in the pack credits (#43) —
   `storyboard.yaml` scenes may state `visual.author` and `visual.license` as optional leaves under
   `visual`, so `SCHEMA_VERSION` stays `2`; the pack's credits line names each beside the file, its
   type and scene when it is there, and never invents one. `docs/formats.md` states both fields and
