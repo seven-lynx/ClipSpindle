@@ -16,7 +16,16 @@ promotes the heading below to a version and a date.
 
 ### Cross-cutting
 
-﻿- **pending** · 2026-12-22 · 40-the-nine-films-again/01-the-nine-cut-again: The nine cut again —
+- **pending** · 2026-12-22 · 40-the-nine-films-again/02-the-tenth-film: The tenth film —
+  clipspindle's own project is planned from its markdown script into twelve scenes plus the
+  end card, and its spoken and captioned narration names `plan`, `generate`, `assemble` and
+  `export` in that order; it carries the kit, grade, logo, lower third, bed, join cues and
+  measured voice the nine were cut with, and exports to landscape.mp4 at 51.458s with zero
+  failures. Compared with its first cut and what still reads artificial in
+  `.clipspindle-local/notes/the-tenth-film.md`. No source change. Proved by
+  `test/changelog.test.js`.
+
+- **54b9528** · 2026-12-22 · 40-the-nine-films-again/01-the-nine-cut-again: The nine cut again —
   all nine demo films are planned from markdown scripts into twelve scenes each, with
   generated-video windows and real product footage, seven named joins, a kit with logo, look,
   grade and lower third, a ducked music bed, join sound cues and a spoken measured line per
