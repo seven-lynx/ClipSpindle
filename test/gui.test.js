@@ -178,6 +178,7 @@ test('the page is three files, served from the package rather than from the proj
   assert.match(html, /<title>ClipSpindle<\/title>/);
   assert.match(html, /<script type="module" src="\/app\.js"><\/script>/, 'the page loads one module');
   assert.match(html, /id="timeline-zoom"/, 'and the scale a drag is read at is a control on it');
+  assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg" \/>/, 'the tab carries the brand favicon');
 
   const script = await raw(base, '/app.js');
   assert.equal(script.code, 200);
@@ -198,6 +199,13 @@ test('the page is three files, served from the package rather than from the proj
   assert.equal(snap.code, 200, 'the module the page imports is served beside it');
   assert.match(snap.type, /text\/javascript/);
   assert.match(snap.text, /export function snappedFrame\(/, 'and it is the magnet it names');
+
+  const icon = await raw(base, '/favicon.svg');
+  assert.equal(icon.code, 200, 'the favicon the page links is served beside it');
+  assert.match(icon.type, /image\/svg\+xml/);
+  assert.match(icon.text, /<svg /, 'and it is the mark the brand baseline holds');
+  const posted = await raw(base, '/favicon.svg', { method: 'POST', body: '{}' });
+  assert.equal(posted.code, 405, 'and it is read-only');
 });
 
 test("the page's grid is the engine's grid, and the threshold is one distance in pixels", () => {
@@ -518,6 +526,7 @@ const ROUTES = [
   ['GET', '/index.html'],
   ['GET', '/app.js'],
   ['GET', '/snap.js'],
+  ['GET', '/favicon.svg'],
   ['GET', '/api/project'],
   ['GET', '/api/job'],
   ['POST', '/api/job'],

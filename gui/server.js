@@ -8,10 +8,10 @@
 //
 // Five decisions hold the module together:
 //
-//   the routes are a table   three static files and five endpoints, named literally. A handler that
+//   the routes are a table   four static files and five endpoints, named literally. A handler that
 //                            resolved a request path against a directory would be the one place a
 //                            `..` could leave `gui/`, so there is no such handler: a path that is
-//                            not one of the three files is a 404, whatever it says.
+//                            not one of the four files is a 404, whatever it says.
 //   a body is JSON or nothing `POST` takes an optional `{ job }` and, on the timeline, `{ scenes }`;
 //                            it reads nothing else. A body that will not parse is a 400 rather than a
 //                            default, because the caller who mistyped should be told instead of
@@ -138,7 +138,7 @@ const LOOPBACK = new Set(['127.0.0.1', 'localhost', '[::1]']);
 /**
  * Refuse a request addressed to a name other than one of the loopback's.
  *
- * Called before the route table, so the nine paths are covered by construction and no handler has
+ * Called before the route table, so the ten paths are covered by construction and no handler has
  * to remember. The header is read and not the socket, because which interface a request arrived on
  * is not the fact a rebinding page forges - the name it asked for is.
  */
@@ -311,7 +311,7 @@ function writeCut({ dir, body }) {
  *
  * The host and the origin are checked first, so the table below is reached only by a request
  * addressed to this server and made by this page - a refusal no route has to remember, and one
- * that lands before a body is read. The whole surface is the eight paths below, and anything else
+ * that lands before a body is read. The whole surface is the ten paths below, and anything else
  * is a 404 that names them, so a caller who guessed at a route is told the list rather than left to
  * read this file.
  */
@@ -466,4 +466,5 @@ const STATIC = Object.freeze({
   '/index.html': { file: new URL('./index.html', import.meta.url), type: 'text/html; charset=utf-8' },
   '/app.js': { file: new URL('./app.js', import.meta.url), type: 'text/javascript; charset=utf-8' },
   '/snap.js': { file: new URL('./snap.js', import.meta.url), type: 'text/javascript; charset=utf-8' },
+  '/favicon.svg': { file: new URL('../docs/branding/favicon.svg', import.meta.url), type: 'image/svg+xml' },
 });

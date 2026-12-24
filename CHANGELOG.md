@@ -16,7 +16,13 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Record the v0.1.0 squash merge so main's changelog gate is green —
+- **pending** · 2026-12-24 · Give the page its favicon —
+  `gui/index.html` links `/favicon.svg` and `gui/server.js` serves `docs/branding/favicon.svg`
+  as `image/svg+xml` from its literal route table; `test/gui.test.js` fetches the icon and
+  checks the read-only refusal, so the favicon the brand baseline holds reaches the browser tab.
+  Proved by `test/gui.test.js`.
+
+- **e172606** · 2026-12-24 · Record the v0.1.0 squash merge so main's changelog gate is green —
   `CHANGELOG.md` replaces the branch release entries with one entry for the squash merge
   `d905012` that repeats its subject, so the changelog check exits 0 on `main`'s history.
   Proved by `test/changelog.test.js`.
