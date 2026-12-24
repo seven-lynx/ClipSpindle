@@ -16,7 +16,12 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Write the v0.1.0 release notes into the tree —
+- **pending** · 2026-12-24 · Cut the v0.1.0 tag and release page from main —
+  the annotated tag `v0.1.0` and its GitHub release page exist on `origin/main` with the notes
+  file as the body; `docs/user-guide.md` names the page beside the tag. `release --check` reports
+  the head published and Latest. Proved by `test/release.test.js`.
+
+- **87e412b** · 2026-12-24 · Write the v0.1.0 release notes into the tree —
   `docs/release-notes/v0.1.0.md` states what 0.1.0 ships, its tagged install and its two known
   limits; `README.md` links it, and `test/release.test.js` holds the notes to the version
   surfaces and the changelog date. Proved by `test/release.test.js`.
