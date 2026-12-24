@@ -5,10 +5,12 @@
 // `npm test` meaningful from the first commit instead of green by absence.
 
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
-import { badgesOf } from '../scripts/badges.mjs';
+import { badgesOf, render } from '../scripts/badges.mjs';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const exists = (rel) => existsSync(new URL(`../${rel}`, import.meta.url));
@@ -471,6 +473,31 @@ test('the committed badges are the ones docs/platforms.json asks for', () => {
       `${file} is the image its entry asks for`,
     );
   }
+});
+
+// A Windows checkout turns a committed SVG CRLF while the renderer writes LF, so the check has
+// to compare the text rather than the bytes; a changed image still has to read as stale.
+test('the badge check reads a CRLF working copy as current, and a changed image as stale', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-badge-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const entry = {
+    progress: { closed: 1, total: 2 },
+    platforms: [{ id: 'cli', name: 'cli', state: 'live' }],
+  };
+  mkdirSync(join(dir, 'docs'), { recursive: true });
+  writeFileSync(join(dir, 'docs', 'platforms.json'), `${JSON.stringify(entry)}\n`);
+  const wanted = badgesOf(entry);
+  mkdirSync(join(dir, 'docs', 'badges'), { recursive: true });
+  for (const { file, text } of wanted) {
+    writeFileSync(join(dir, ...file.split('/')), text.replace(/\n/g, '\r\n'));
+  }
+  assert.equal(render(dir, { check: true }).code, 0, 'a CRLF working copy is current');
+
+  const changed = wanted[0].file;
+  writeFileSync(join(dir, ...changed.split('/')), 'changed\r\n');
+  const stale = render(dir, { check: true });
+  assert.equal(stale.code, 1, 'a changed image is stale');
+  assert.ok(stale.lines.includes(`stale ${changed}`), 'and the stale image is named');
 });
 
 test('a platform entry carries one state: override when set, else its own state', () => {

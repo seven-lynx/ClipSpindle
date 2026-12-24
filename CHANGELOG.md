@@ -16,27 +16,24 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Wrap the changelog and README lines under the house limit —
-  the new `d905012` entry in `CHANGELOG.md` and the README sentence linking `docs/branding/`
-  are rewrapped inside 100 columns, so `test/changelog.test.js` and `test/readme.test.js`
-  pass. Proved by `test/changelog.test.js`.
+- **pending** · 2026-12-24 · Hold the badge check across line endings —
+  `scripts/badges.mjs` compares a committed badge after normalizing CRLF, so
+  `node scripts/badges.mjs --check` exits 0 on a Windows checkout with a clean working copy,
+  and `test/package.test.js` holds both the CRLF case and a changed image failing.
+  Proved by `test/package.test.js`.
 
-- **6b7ecfe** · 2026-12-24 · Hold the brand baseline with a test —
-  `test/branding.test.js` reads the assets `docs/branding/README.md` links and the PNG IHDR
-  and SVG viewBox sizes the baseline states, and `README.md` names the brand doc from its page
-  section, so a missing asset or a resized export fails the suite. Proved by
-  `test/branding.test.js`.
-
-- **6d63188** · 2026-12-24 · Give the page its favicon —
-  `gui/index.html` links `/favicon.svg` and `gui/server.js` serves `docs/branding/favicon.svg`
-  as `image/svg+xml` from its literal route table; `test/gui.test.js` fetches the icon and
-  checks the read-only refusal, so the favicon the brand baseline holds reaches the browser tab.
-  Proved by `test/gui.test.js`.
-
-- **e172606** · 2026-12-24 · Record the v0.1.0 squash merge so main's changelog gate is green —
-  `CHANGELOG.md` replaces the branch release entries with one entry for the squash merge
-  `d905012` that repeats its subject, so the changelog check exits 0 on `main`'s history.
+- **2980eb0** · 2026-12-24 · Record the segment 49 squash merge in the changelog —
+  `CHANGELOG.md` replaces the four branch entries with one entry for the squash merge
+  `b61de61` that repeats its subject, so the changelog check exits 0 on `main`'s history.
   Proved by `test/changelog.test.js`.
+
+- **b61de61** · 2026-12-24 · 49-the-release-leftovers-are-paid: The release leftovers are
+  paid (#53) — the segment arrived in this squash merge: `CHANGELOG.md` records the v0.1.0
+  squash merge `d905012`; `gui/index.html` links `/favicon.svg` and `gui/server.js` serves
+  `docs/branding/favicon.svg` as `image/svg+xml`; `test/branding.test.js` holds the brand
+  assets and sizes while `README.md` links the brand doc; and the changelog and README lines
+  are wrapped inside 100 columns. Proved by `test/changelog.test.js`, `test/gui.test.js`,
+  `test/branding.test.js` and `test/readme.test.js`.
 
 - **d905012** · 2026-12-24 · 48-the-v0-1-0-release-is-cut: The v0.1.0 tag and release
   exist on main (#52) — the segment arrived in this squash merge: `docs/release-notes/v0.1.0.md`
