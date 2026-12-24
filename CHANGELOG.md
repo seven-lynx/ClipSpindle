@@ -16,7 +16,12 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Cut v0.1.0 —
+- **pending** · 2026-12-24 · Backfill the v0.1.0 merge entry so the changelog gate is green —
+  `CHANGELOG.md` stamps the 0.1.0 release entry with the squash merge `e384a00`, whose subject
+  repeats `(#50)`, and records this commit above it, so the changelog check reports every commit
+  in main's history. Proved by `test/changelog.test.js`.
+
+- **e384a00** · 2026-12-24 · Cut v0.1.0 (#50) —
   `package.json` and `package-lock.json` state `0.1.0`; the changelog opens on `0.1.0 — 2026-12-24`
   and the squashed segment 45 record names its merge commit `18f6e64`. `README.md` names the
   `v0.1.0` install and the first release, `docs/user-guide.md` states `0.1.0`, and
