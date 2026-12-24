@@ -16,7 +16,13 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Give the page its favicon —
+- **pending** · 2026-12-24 · Hold the brand baseline with a test —
+  `test/branding.test.js` reads the assets `docs/branding/README.md` links and the PNG IHDR
+  and SVG viewBox sizes the baseline states, and `README.md` names the brand doc from its page
+  section, so a missing asset or a resized export fails the suite. Proved by
+  `test/branding.test.js`.
+
+- **6d63188** · 2026-12-24 · Give the page its favicon —
   `gui/index.html` links `/favicon.svg` and `gui/server.js` serves `docs/branding/favicon.svg`
   as `image/svg+xml` from its literal route table; `test/gui.test.js` fetches the icon and
   checks the read-only refusal, so the favicon the brand baseline holds reaches the browser tab.

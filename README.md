@@ -180,7 +180,7 @@ made by a page at any other address is answered `403` before its body is read; a
 states no `Origin` is served, because the suite and a person's `curl` are callers too. The file it
 writes is the film the CLI previews and exports, with the kit's colours, type, caption theme and
 end card drawn into it. `--port <n>` picks a port; without one it asks for a free one and prints
-the URL.
+the URL. The browser tab carries the favicon in [`docs/branding/`](docs/branding/README.md), which also holds the mark, lockup and social card.
 
 ## Status
 
