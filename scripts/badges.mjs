@@ -250,7 +250,9 @@ export function render(root, { check = false } = {}) {
   for (const item of wanted) {
     const full = path.join(root, ...item.file.split('/'));
     const before = existsSync(full) ? readFileSync(full, 'utf8') : '';
-    if (before === item.text) {
+    // A checkout may turn the committed file CRLF while the renderer writes LF; the image is the
+    // text, so the comparison reads both as LF and a changed picture still fails.
+    if (before.replace(/\r\n/g, '\n') === item.text) {
       lines.push(`keep  ${item.file}`);
       continue;
     }

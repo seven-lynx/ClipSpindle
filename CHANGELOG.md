@@ -16,7 +16,13 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Record the segment 49 squash merge in the changelog —
+- **pending** · 2026-12-24 · Hold the badge check across line endings —
+  `scripts/badges.mjs` compares a committed badge after normalizing CRLF, so
+  `node scripts/badges.mjs --check` exits 0 on a Windows checkout with a clean working copy,
+  and `test/package.test.js` holds both the CRLF case and a changed image failing.
+  Proved by `test/package.test.js`.
+
+- **2980eb0** · 2026-12-24 · Record the segment 49 squash merge in the changelog —
   `CHANGELOG.md` replaces the four branch entries with one entry for the squash merge
   `b61de61` that repeats its subject, so the changelog check exits 0 on `main`'s history.
   Proved by `test/changelog.test.js`.
