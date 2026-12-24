@@ -116,6 +116,29 @@ test('the release version agrees across the package, lock, changelog, README and
   );
 });
 
+test('the release notes state the version, the date, the install and the limits', () => {
+  const pkg = JSON.parse(read('package.json'));
+  const notes = read(`docs/release-notes/v${pkg.version}.md`);
+  assert.match(
+    notes,
+    new RegExp(`^# ClipSpindle ${pkg.version.replace(/\./g, '\\.')}$`, 'm'),
+    'the notes open on the version',
+  );
+  const opened = /^## \d+\.\d+\.\d+ \u2014 (\d{4}-\d{2}-\d{2})$/m.exec(read('CHANGELOG.md'));
+  assert.ok(opened, 'the changelog opens the release with its date');
+  assert.ok(
+    notes.includes(`Released ${opened[1]}.`),
+    'the notes carry the date the changelog gives the release',
+  );
+  assert.match(notes, /git checkout v\d+\.\d+\.\d+/, 'the notes carry the tagged install');
+  assert.match(notes, /generation\.local/, 'the notes state what a local run needs');
+  assert.match(notes, /mock/, 'the notes state what a mock asset is not');
+  assert.ok(
+    read('README.md').includes(`docs/release-notes/v${pkg.version}.md`),
+    'the README links the notes',
+  );
+});
+
 test('a local generation renders, previews and exports through the command line', async (t) => {
   if (!installed(t)) return;
 

@@ -383,7 +383,9 @@ exports/<format>.yaml (what a delivery actually used).
   program the project names, and it opens no connection of its own because the program does
   (README.md:47-50). The page answers only loopback Host/Origin, otherwise 403
   (gui/server.js:136,285).
-- First release: v0.1.0 is tagged; package.json states 0.1.0 (README.md Status).
+- First release: v0.1.0 is tagged, and its release page carries the notes at
+  https://github.com/seven-lynx/clipspindle/releases/tag/v0.1.0; package.json states 0.1.0
+  (README.md Status).
 - Uninstall/cleanup: delete the cloned repo; per project, delete exports/, jobs/, logs/,
   assets/generated/ to reset derived state. No global install state beyond `npm link`.
 

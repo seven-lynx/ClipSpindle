@@ -16,10 +16,25 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Backfill the v0.1.0 merge entry so the changelog gate is green —
+- **pending** · 2026-12-24 · Cut the v0.1.0 tag and release page from main —
+  the annotated tag `v0.1.0` and its GitHub release page exist on `origin/main` with the notes
+  file as the body; `docs/user-guide.md` names the page beside the tag. `release --check` reports
+  the head published and Latest. Proved by `test/release.test.js`.
+
+- **87e412b** · 2026-12-24 · Write the v0.1.0 release notes into the tree —
+  `docs/release-notes/v0.1.0.md` states what 0.1.0 ships, its tagged install and its two known
+  limits; `README.md` links it, and `test/release.test.js` holds the notes to the version
+  surfaces and the changelog date. Proved by `test/release.test.js`.
+
+- **a09fe17** · 2026-12-24 · Record the squash merge main's changelog left unrecorded —
+  `CHANGELOG.md` repeats the squash subject `(#51)` in the segment 47 entry and stamps it
+  `6dc7ce1`, then records this commit above it, so `changelog.mjs` exits 0 on main's history.
+  Proved by `test/changelog.test.js`.
+
+- **6dc7ce1** · 2026-12-24 · Backfill the v0.1.0 merge entry so the changelog gate is green (#51) —
   `CHANGELOG.md` stamps the 0.1.0 release entry with the squash merge `e384a00`, whose subject
-  repeats `(#50)`, and records this commit above it, so the changelog check reports every commit
-  in main's history. Proved by `test/changelog.test.js`.
+  repeats `(#50)`, and records the squash merge `6dc7ce1` above it, so the changelog check
+  reports every commit in main's history. Proved by `test/changelog.test.js`.
 
 - **e384a00** · 2026-12-24 · Cut v0.1.0 (#50) —
   `package.json` and `package-lock.json` state `0.1.0`; the changelog opens on `0.1.0 — 2026-12-24`
