@@ -75,7 +75,8 @@ node bin/clipspindle.js --help
 
 The source archive for
 [v0.1.0](https://github.com/seven-lynx/clipspindle/releases/tag/v0.1.0) is attached to its
-release too. Cloning without the checkout follows the default branch.
+release too. Cloning without the checkout follows the default branch. The
+[v0.1.0 release notes](docs/release-notes/v0.1.0.md) say what it ships and what it leaves out.
 
 `npm ci` installs exactly the tree `package-lock.json` pins rather than resolving the range again;
 `npm test` runs the suite, which reads the project's own files and needs no browser, no media and
