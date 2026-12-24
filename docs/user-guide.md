@@ -4,7 +4,7 @@ This guide explains the `clipspindle` CLI for a human who uses it. It is organiz
 want to do, not by source layout. Every assertion traces to a `file:line` or to a command run in
 this checkout (quoted output). Claims that could not be traced are marked unverified.
 
-Version researched: 0.0.0 (unreleased). Repo: https://github.com/seven-lynx/clipspindle.git
+Version researched: 0.1.0. Repo: https://github.com/seven-lynx/clipspindle.git
 (AGPL-3.0-only).
 
 ## Table of contents
@@ -37,13 +37,11 @@ What it is not:
 
 - not a video model (generation models are replaceable components; the tool coordinates planning,
   generation, assembly, and export, README.md:13-14),
-- not a hosted service (nothing is released, README.md:158-159).
+- not a hosted service: the tool opens no connection of its own (README.md).
 
 License: AGPL-3.0-only (package.json "license", LICENSE file, README.md:199-204). Repository:
-https://github.com/seven-lynx/clipspindle.git (README.md:57). Current version: 0.0.0, private,
-unreleased (package.json "version", "private"). Checkout: branch
-feat/32-a-shot-is-written-not-asked-for, commit dd3f1a84d6ba42228eea8aaa576c5dba2ce0b68c
-(2026-12-21).
+https://github.com/seven-lynx/clipspindle.git (README.md:57). Current version: 0.1.0
+(package.json "version"), private so npm publish stays off. Checkout: tag v0.1.0 (2026-12-24).
 
 ## 2. Install and requirements
 
@@ -385,7 +383,7 @@ exports/<format>.yaml (what a delivery actually used).
   program the project names, and it opens no connection of its own because the program does
   (README.md:47-50). The page answers only loopback Host/Origin, otherwise 403
   (gui/server.js:136,285).
-- Nothing released: package.json stays 0.0.0 until a first release (README.md:158-159).
+- First release: v0.1.0 is tagged; package.json states 0.1.0 (README.md Status).
 - Uninstall/cleanup: delete the cloned repo; per project, delete exports/, jobs/, logs/,
   assets/generated/ to reset derived state. No global install state beyond `npm link`.
 
@@ -422,7 +420,7 @@ verified against source; that split is marked below.
 | --- | --- |
 | Purpose: brief + assets -> storyboard, rough cut, export; one engine, CLI + page | README.md:1-22; package.json "description" |
 | Node >= 22, ESM, one dep fontkit ^3.0.0 | package.json "engines", "type", "dependencies"; README.md:37-38 |
-| Version 0.0.0, private, unreleased | package.json "version", "private" |
+| Version 0.1.0 (private) | package.json "version", "private" |
 | License AGPL-3.0-only | package.json "license"; LICENSE; README.md:199 |
 | Repo URL | README.md:57 |
 | Exit codes 0/1/2/3 | bin/clipspindle.js:19-22, :134; observed: unknown verb exit 2, non-project exit 1 |
