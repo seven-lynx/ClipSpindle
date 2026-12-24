@@ -16,7 +16,12 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Hold the brand baseline with a test —
+- **pending** · 2026-12-24 · Wrap the changelog and README lines under the house limit —
+  the new `d905012` entry in `CHANGELOG.md` and the README sentence linking `docs/branding/`
+  are rewrapped inside 100 columns, so `test/changelog.test.js` and `test/readme.test.js`
+  pass. Proved by `test/changelog.test.js`.
+
+- **6b7ecfe** · 2026-12-24 · Hold the brand baseline with a test —
   `test/branding.test.js` reads the assets `docs/branding/README.md` links and the PNG IHDR
   and SVG viewBox sizes the baseline states, and `README.md` names the brand doc from its page
   section, so a missing asset or a resized export fails the suite. Proved by
@@ -33,11 +38,12 @@ release opens an `Unreleased` heading above it the same way.
   `d905012` that repeats its subject, so the changelog check exits 0 on `main`'s history.
   Proved by `test/changelog.test.js`.
 
-- **d905012** · 2026-12-24 · 48-the-v0-1-0-release-is-cut: The v0.1.0 tag and release exist on main (#52) —
-  the segment arrived in this squash merge: `docs/release-notes/v0.1.0.md` states what 0.1.0
-  ships with its tagged install and known limits and `README.md` links it; the annotated tag
-  `v0.1.0` and its GitHub release page exist on `origin/main` with the notes file as the body,
-  and `release --check` reports the head published and Latest. Proved by `test/release.test.js`.
+- **d905012** · 2026-12-24 · 48-the-v0-1-0-release-is-cut: The v0.1.0 tag and release
+  exist on main (#52) — the segment arrived in this squash merge: `docs/release-notes/v0.1.0.md`
+  states what 0.1.0 ships with its tagged install and known limits and `README.md` links it; the
+  annotated tag `v0.1.0` and its GitHub release page exist on `origin/main` with the notes file
+  as the body, and `release --check` reports the head published and Latest. Proved by
+  `test/release.test.js`.
 
 - **6dc7ce1** · 2026-12-24 · Backfill the v0.1.0 merge entry so the changelog gate is green (#51) —
   `CHANGELOG.md` stamps the 0.1.0 release entry with the squash merge `e384a00`, whose subject
