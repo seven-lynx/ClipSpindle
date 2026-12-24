@@ -1,0 +1,193 @@
+// The first release has to be one fact in more than one place, and the loop it promises has to run
+// through the command line on real media. The version surfaces are read from the tracked files a
+// reader meets; the loop is a local backend whose program writes a playable clip with ffmpeg, then
+// generate, assemble, preview and export as a person would type them. On a machine with no ffmpeg
+// the loop reports a skip and the gate still exits 0.
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+import { initProject } from '../src/init.js';
+import { planProject } from '../src/planner.js';
+import { readStoryboardTree, updateScene } from '../src/storyboard.js';
+import { toValue } from '../src/yaml.js';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const BIN = join(ROOT, 'bin', 'clipspindle.js');
+const read = (rel) => readFileSync(join(ROOT, rel), 'utf8');
+
+const PROGRAM = 'ffmpeg';
+const PROBE = 'ffprobe';
+
+/** The first line a program prints for `-version`, or `null` when this machine cannot run it. */
+function versionOf(program) {
+  const run = spawnSync(program, ['-version'], { encoding: 'utf8', windowsHide: true });
+  if (run.error !== undefined || run.status !== 0) return null;
+  return String(run.stdout ?? '').split('\n')[0].trim();
+}
+
+function installed(t) {
+  for (const program of [PROGRAM, PROBE]) {
+    if (versionOf(program) === null) {
+      t.skip(`no ${program} on this machine, so the release loop is unproved here`);
+      return false;
+    }
+  }
+  return true;
+}
+
+function workspace(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+function cli(args) {
+  return spawnSync(process.execPath, [BIN, ...args], { cwd: ROOT, encoding: 'utf8', windowsHide: true });
+}
+
+function measured(file) {
+  const run = spawnSync(
+    PROBE,
+    [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=avg_frame_rate:format=duration',
+      '-of',
+      'json',
+      file,
+    ],
+    { encoding: 'utf8', windowsHide: true },
+  );
+  assert.equal(run.status, 0, `the probe read ${file} back: ${run.stderr}`);
+  const probed = JSON.parse(run.stdout);
+  const [numerator, denominator] = String(probed.streams[0].avg_frame_rate).split('/').map(Number);
+  return { seconds: Number(probed.format.duration), rate: numerator / denominator };
+}
+
+/**
+ * A local generator that writes a playable clip: the task names the output, duration, size and
+ * rate, and ffmpeg's colour source honours all four without a model on this machine.
+ */
+const GENERATOR = [
+  "import { spawnSync } from 'node:child_process';",
+  "import { mkdirSync, readFileSync } from 'node:fs';",
+  "import { dirname } from 'node:path';",
+  "const task = JSON.parse(readFileSync(process.argv[2], 'utf8'));",
+  'const { duration_seconds, resolution, fps } = task.settings;',
+  'mkdirSync(dirname(task.output), { recursive: true });',
+  "const made = spawnSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i',",
+  '  `color=c=#123456:s=${resolution}:r=${fps}:d=${duration_seconds}`,',
+  "  '-pix_fmt', 'yuv420p', '-y', task.output], { encoding: 'utf8', windowsHide: true });",
+  'if (made.status !== 0) {',
+  "  process.stderr.write(made.stderr || 'ffmpeg failed\\n');",
+  '  process.exit(1);',
+  '}',
+  'console.log(JSON.stringify({ fraction: 0.5 }));',
+  'console.log(JSON.stringify({ fraction: 1 }));',
+  '',
+].join('\n');
+
+test('the release version agrees across the package, lock, changelog, README and guide', () => {
+  const pkg = JSON.parse(read('package.json'));
+  assert.match(pkg.version, /^\d+\.\d+\.\d+$/, 'the package states a semver version');
+  assert.notEqual(pkg.version, '0.0.0', 'the first release has a version of its own');
+
+  const lock = JSON.parse(read('package-lock.json'));
+  assert.equal(lock.version, pkg.version, 'the lock states the package version');
+  assert.equal(lock.packages?.['']?.version, pkg.version, 'and so does its root entry');
+
+  const opened = /^## (\d+\.\d+\.\d+) — (\d{4}-\d{2}-\d{2})$/m.exec(read('CHANGELOG.md'));
+  assert.ok(opened, 'the changelog opens a version with its date');
+  assert.equal(opened[1], pkg.version, 'the changelog names the version the package states');
+
+  assert.ok(read('README.md').includes(`v${pkg.version}`), 'the README names the tagged install');
+  assert.ok(
+    read('docs/user-guide.md').includes(`Version researched: ${pkg.version}`),
+    'the user guide names the released version',
+  );
+});
+
+test('a local generation renders, previews and exports through the command line', async (t) => {
+  if (!installed(t)) return;
+
+  const dir = initProject({ name: 'release-proof', cwd: workspace(t), template: 'product-ad' }).dir;
+  writeFileSync(
+    join(dir, 'brief.md'),
+    ['# Release proof', '', '## What this is', '', 'Meet a clearer way. Try it today.', ''].join('\n'),
+  );
+  planProject({ dir, overwrite: true });
+
+  const ids = toValue(readStoryboardTree(dir).tree).scenes.map((scene) => scene.id);
+  assert.equal(ids.length, 2, 'a two-sentence brief plans two scenes');
+  for (const id of ids) updateScene(dir, id, { 'visual.type': 'generated_video', duration_seconds: 1 });
+
+  const node = process.execPath.replace(/\\/g, '/');
+  let project = readFileSync(join(dir, 'project.yaml'), 'utf8');
+  assert.match(project, /^ {2}video_backend: local$/m, 'the template asks for the local backend');
+  project = project.replace(
+    /^ {2}video_backend: local$/m,
+    [
+      '  video_backend: local',
+      '  local:',
+      '    model:',
+      '      name: release-proof',
+      '      file: assets/models/release-proof.ckpt',
+      '    runtime:',
+      `      command: "${node}"`,
+      '      args:',
+      '        - "scripts/generate.mjs"',
+    ].join('\n'),
+  );
+  project = project.replace(
+    'require_approval_before_final_export: true',
+    'require_approval_before_final_export: false',
+  );
+  writeFileSync(join(dir, 'project.yaml'), project);
+
+  mkdirSync(join(dir, 'assets', 'models'), { recursive: true });
+  writeFileSync(join(dir, 'assets', 'models', 'release-proof.ckpt'), 'weights');
+  mkdirSync(join(dir, 'scripts'), { recursive: true });
+  writeFileSync(join(dir, 'scripts', 'generate.mjs'), GENERATOR);
+
+  const generated = cli(['generate', dir, '--json']);
+  assert.equal(generated.status, 0, `generate exited ${generated.status}: ${generated.stderr}`);
+  const run = JSON.parse(generated.stdout);
+  assert.equal(run.state, 'complete', 'the generation job finished');
+  for (const id of ids) {
+    const asset = join(dir, 'assets', 'generated', `${id}.mp4`);
+    assert.ok(existsSync(asset), `the local program wrote ${id}.mp4`);
+    assert.ok(statSync(asset).size > 0, 'and the clip holds bytes');
+  }
+
+  const assembled = cli(['assemble', dir]);
+  assert.equal(assembled.status, 0, `assemble exited ${assembled.status}: ${assembled.stderr}`);
+  assert.ok(existsSync(join(dir, 'edit', 'rough-cut.yaml')), 'assemble wrote the cut');
+
+  const previewed = cli(['preview', dir, '--json']);
+  assert.equal(previewed.status, 0, `preview exited ${previewed.status}: ${previewed.stderr}`);
+  const preview = JSON.parse(previewed.stdout);
+  const previewFile = join(dir, preview.relative);
+  assert.ok(existsSync(previewFile), 'preview wrote edit/preview.mp4');
+  assert.ok(measured(previewFile).seconds > 0, 'and the probe reads a film back');
+
+  const exported = cli(['export', dir, '--json']);
+  assert.equal(exported.status, 0, `export exited ${exported.status}: ${exported.stderr}`);
+  const delivery = JSON.parse(exported.stdout);
+  const exportFile = join(dir, delivery.relative);
+  assert.ok(existsSync(exportFile), 'export wrote the delivery');
+  assert.equal(delivery.record.duration_seconds, 2, 'the delivery record states the cut length');
+  const version = JSON.parse(read('package.json')).version;
+  assert.equal(delivery.record.software, `clipspindle ${version}`, 'the record names the release');
+
+  const probed = measured(exportFile);
+  assert.ok(Math.abs(probed.seconds - 2) <= 1 / probed.rate + 1e-9, 'the film lasts what the cut says');
+});

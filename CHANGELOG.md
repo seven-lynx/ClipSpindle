@@ -9,32 +9,29 @@ there is one. One entry waits at a time, at the top of its group. The next commi
 file fills it in, and a filled-in hash has to name a commit whose subject says what its entry says -
 that agreement is what keeps this history honest rather than merely tidy.
 
-Nothing is tagged yet: `package.json` stays at `0.0.0` until the first release, and that release
-promotes the heading below to a version and a date.
+The first release is tagged: `0.1.0` is the heading below, with the date it was cut; a later
+release opens an `Unreleased` heading above it the same way.
 
-## Unreleased
+## 0.1.0 — 2026-12-24
 
 ### Cross-cutting
 
-- **pending** · 2026-12-23 · The README answers troubleshooting, backup and feedback —
-  `README.md` gains a troubleshooting section that names the common refusals and links the user
-  guide, a backup and restore section that says a project is a directory and which paths are
-  derived, a feedback section that names the issue tracker and the private security route, and a
-  pointer to `NOTICE` from the licence; `test/readme.test.js` reads each section. Proved by
-  `test/readme.test.js`.
+- **pending** · 2026-12-24 · Cut v0.1.0 —
+  `package.json` and `package-lock.json` state `0.1.0`; the changelog opens on `0.1.0 — 2026-12-24`
+  and the squashed segment 45 record names its merge commit `18f6e64`. `README.md` names the
+  `v0.1.0` install and the first release, `docs/user-guide.md` states `0.1.0`, and
+  `test/release.test.js` holds the version surfaces together while proving a local generation
+  renders, previews and exports through the command line. Proved by `test/release.test.js`.
 
-- **9cf65c8** · 2026-12-23 · Third-party notices name every dependency —
-  `NOTICE` lists every package `package-lock.json` installs with its version, license and
-  copyright line, and reproduces the MIT permission notice; `test/notices.test.js` keeps the
-  table in step with the lock. Proved by `test/notices.test.js`.
-
-- **ac1d283** · 2026-12-23 · Contributing names public steps, and a test refuses a local citation —
-  `CONTRIBUTING.md` replaces the citations to an excluded guidance tree with the commands a clone
-  can run (`npm ci`, `npm test`), states the changelog rule in the same commit and points at the
-  pull request template. `test/citations.test.js` walks the published files a clone carries and
-  fails on a citation of a local-only record; the missing entry for the brand baseline commit
-  `a9d8b23` is backfilled and the previous pending hash is stamped. Proved by
-  `test/citations.test.js`.
+- **18f6e64** · 2026-12-23 · 45-honest-front-door: The front door is honest (#49) —
+  the segment's three changes arrived in this squash merge: `CONTRIBUTING.md` gives the public
+  steps a clone can run (`npm ci`, `npm test`, the changelog rule and the pull request template)
+  and `test/citations.test.js` refuses a published file that cites a local-only record; `NOTICE`
+  lists every package `package-lock.json` installs with its version, license and copyright line
+  and reproduces the MIT notice, with `test/notices.test.js` keeping it in step; `README.md`
+  answers troubleshooting, backup and restore, and feedback and points at `NOTICE` from the
+  licence, with `test/readme.test.js` reading each section. Proved by `test/citations.test.js`,
+  `test/notices.test.js` and `test/readme.test.js`.
 
 - **a9d8b23** · 2026-12-23 · Add Designer brand baseline (#48) —
   the approved brand baseline lands under `docs/branding/`: the README, primary and mono marks,

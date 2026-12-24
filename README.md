@@ -63,12 +63,19 @@ voice on disk - with what each installs, weighs, costs a scene and is licensed t
 
 ## Get it
 
+To install the first release, check out its tag before the locked install:
+
 ```powershell
 git clone https://github.com/seven-lynx/clipspindle.git
 cd clipspindle
+git checkout v0.1.0
 npm ci
 node bin/clipspindle.js --help
 ```
+
+The source archive for
+[v0.1.0](https://github.com/seven-lynx/clipspindle/releases/tag/v0.1.0) is attached to its
+release too. Cloning without the checkout follows the default branch.
 
 `npm ci` installs exactly the tree `package-lock.json` pins rather than resolving the range again;
 `npm test` runs the suite, which reads the project's own files and needs no browser, no media and
@@ -182,8 +189,9 @@ The count is rendered from `docs/platforms.json` and folded from the plan's segm
 refuses a stale image.
 
 
-Early, and specific about it: nothing is released, `package.json` stays at `0.0.0` until a first
-release, and two gaps are worth knowing before you start.
+The first release is v0.1.0 (2026-12-24): `package.json` and `package-lock.json` state it, the
+changelog opens on it, and `test/release.test.js` proves a local generation renders, previews and
+exports. Two gaps are worth knowing before you start.
 
 - `generate` runs the backend `project.yaml` names. `mock` writes a deterministic placeholder per
   scene, which proves the pipeline without a GPU; `local` runs a program on this machine, and it
@@ -237,8 +245,9 @@ The suite reads tracked files only, so a clone has everything the gate needs and
 local. What a green run does not prove is worth the same honesty:
 
 - **No program is called.** Every renderer test reads the argv a renderer would be handed, except
-  `test/fixtures.test.js`, which runs the one this machine has. What covers it: that test on a
-  machine with `ffmpeg`, and the published job, which installs the pair for exactly that.
+  `test/fixtures.test.js` and `test/release.test.js`, which run the one this machine has. What
+  covers it: those tests on a machine with `ffmpeg`, and the published job, which installs the pair
+  for exactly that.
 - **No model is loaded.** A backend is proved against `mock` and against a script, never against
   weights. What covers it: a `local` generation run, which needs the two things `project.yaml`
   states - the weights and the program.
@@ -246,7 +255,8 @@ local. What a green run does not prove is worth the same honesty:
   covers it: nothing here, on purpose - a test that reached the network would be a gate that fails
   on a train.
 - **No media is decoded.** Except the fixture film, which a program draws and measures. What
-  covers it: `test/fixtures.test.js`, on a machine where the program exists.
+  covers it: `test/fixtures.test.js` and `test/release.test.js`, on a machine where the program
+  exists.
 - **No font is measured on a machine without one.** `test/overlays.test.js` skips the caption
   budget and `test/render.test.js` skips a caption wrapped in the kit's own type, where no system
   font is installed. What covers it: a machine with a font, which every desktop has.
