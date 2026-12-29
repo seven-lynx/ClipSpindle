@@ -52,7 +52,7 @@ Runtime and OS:
   it is drawn in (package.json "engines", "dependencies"; README.md:37-38).
 - ffmpeg and ffprobe on PATH for `preview` and `export` only. ffmpeg draws the frames; ffprobe reads
   the film back so the export record cannot claim a film that does not exist (README.md:39-42).
-  ffmpeg is the default renderer, `DEFAULT_RENDERER = 'ffmpeg'` (src/render.js:92).
+  ffmpeg is the default renderer, `DEFAULT_RENDERER = 'ffmpeg'` (src/render.js:100).
 
 Offline behavior: nothing leaves the machine. The page binds 127.0.0.1 and answers only a request
 addressed to `127.0.0.1`, `localhost` or `[::1]`; the tool opens no connection of its own
@@ -69,7 +69,7 @@ node bin/clipspindle.js --help
 ```
 
 `npm link` puts `clipspindle` on PATH if you would rather type that than a path into `bin/`
-(README.md:67).
+(README.md:85).
 
 One command to check the install works:
 
@@ -192,7 +192,7 @@ Defaults (all traced):
 - `--script` untimed scene: `SCRIPT_DEFAULT_SECONDS = 4` (src/planner.js:80).
 - `--job`: `DEFAULT_JOB = 'generate'` (src/jobs.js:92); job names match
   `JOB_ID /^[A-Za-z_][A-Za-z0-9_-]*$/` (src/jobs.js:89).
-- `--renderer`: `DEFAULT_RENDERER = 'ffmpeg'` (src/render.js:92).
+- `--renderer`: `DEFAULT_RENDERER = 'ffmpeg'` (src/render.js:100).
 - `--format` list: landscape 16:9, vertical 9:16, square 1:1, portrait 4:5, classic 4:3, tall 3:4
   (src/export.js:101-108). Flagless export follows project.yaml's shape; a project stating no usable
   shape falls back to `DEFAULT_FORMAT = 'vertical'` (src/export.js:89,602).
@@ -290,7 +290,7 @@ Closed lists (enforced, refused with the names there are):
 - SHOT_STYLES: photoreal, documentary, cinematic, film_35mm, cold_fluorescent, overcast, neon_noir,
   claymation (src/formats.js:301-310).
 - TRANSITIONS: cut, fade (src/assemble.js:80).
-- ASPECT_RATIOS: 16:9, 9:16, 1:1, 4:5, 4:3, 3:4 (src/project.js:64).
+- ASPECT_RATIOS: 16:9, 9:16, 1:1, 4:5, 4:3, 3:4 (src/project.js:63).
 - Backends: local, mock (docs/formats.md Backends).
 - Profiles: low-memory, balanced, quality (src/profiles.js:53-74).
 - COLOR_ROLES: background, text, accent (src/brand.js:78).
