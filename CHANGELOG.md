@@ -12,20 +12,29 @@ that agreement is what keeps this history honest rather than merely tidy.
 The first release is tagged: `0.1.0` is the heading below, with the date it was cut; a later
 release opens an `Unreleased` heading above it the same way.
 
+## Unreleased
+
+### Cross-cutting
+
+- **pending** · 2026-12-29 · Move the citation numbers onto the lines they name —
+  seven `path:line` claims in `CHANGELOG.md` and `docs/user-guide.md` pointed at a blank
+  line or at a line naming something else, so a reader following `DEFAULT_RENDERER`
+  (`src/render.js:100`), the aspect ratios (`src/project.js:63`), the mock's placeholder
+  write (`src/backends/mock.js:242`), `writeText` (`src/project.js:121`) or the rough-cut
+  write (`src/timeline.js:425`) landed nowhere. The numbers now name those lines, and the
+  two changelog entries for the branch steps segment 50 squashed away are folded into the
+  squash merge's own entry. Proved by `test/changelog.test.js`.
+
 ## 0.1.0 — 2026-12-24
 
 ### Cross-cutting
 
-- **pending** · 2026-12-24 · Hold the badge check across line endings —
-  `scripts/badges.mjs` compares a committed badge after normalizing CRLF, so
-  `node scripts/badges.mjs --check` exits 0 on a Windows checkout with a clean working copy,
-  and `test/package.test.js` holds both the CRLF case and a changed image failing.
-  Proved by `test/package.test.js`.
-
-- **2980eb0** · 2026-12-24 · Record the segment 49 squash merge in the changelog —
-  `CHANGELOG.md` replaces the four branch entries with one entry for the squash merge
-  `b61de61` that repeats its subject, so the changelog check exits 0 on `main`'s history.
-  Proved by `test/changelog.test.js`.
+- **9a59082** · 2026-12-24 · 50-the-post-release-checks-hold: The post-release checks hold
+  on main (#54) — the segment arrived in this squash merge: `scripts/badges.mjs` normalizes
+  CRLF before comparing a committed badge, so `node scripts/badges.mjs --check` exits 0 on a
+  Windows checkout with a clean working copy, and `test/package.test.js` holds both the CRLF
+  case and a changed image failing; the changelog entries for the two branch steps are
+  folded into this one. Proved by `test/package.test.js`.
 
 - **b61de61** · 2026-12-24 · 49-the-release-leftovers-are-paid: The release leftovers are
   paid (#53) — the segment arrived in this squash merge: `CHANGELOG.md` records the v0.1.0
@@ -833,7 +842,7 @@ release opens an `Unreleased` heading above it the same way.
   them leaves whole files rather than half a project; `refuseOccupied` stays the reason the
   ordering is safe, and the comment beside the write says so. The two writes that stay plain say
   why in a sentence each: the task file `src/backends/local.js:509` puts in the `mkdtemp`
-  directory it deletes with it, and the placeholder media `src/backends/mock.js:236` writes for a
+  directory it deletes with it, and the placeholder media `src/backends/mock.js:242` writes for a
   step to record. `test/init.test.js` asks what a fresh tree can prove - a target holding
   `storyboard.yaml.tmp` is refused before the first byte, and a published project carries no
   temporary beside its files - because nothing can be planted in a tree `init` has not made yet.
@@ -847,7 +856,7 @@ release opens an `Unreleased` heading above it the same way.
   fails with rather than inventing the tree. `logs/<job>.log` is stated as the one exception,
   because a log is a sequence of entries and a torn last line is a line that did not finish. The
   section is the format's promise rather than the code's: it names the temporary and the rename and
-  leaves the implementation to `writeText` (`src/project.js:98`), so the doc and the module state
+  leaves the implementation to `writeText` (`src/project.js:121`), so the doc and the module state
   one rule instead of two. Proved by `test/formats.test.js`.
 
 - **f38ffcf** · 2026-12-20 · The record a run leaves — the job record (`src/jobs.js:209`), the
@@ -866,7 +875,7 @@ release opens an `Unreleased` heading above it the same way.
   pass as they were. Proved by `test/jobs.test.js`.
 
 - **82a6fbd** · 2026-12-20 · Put every project write through it — the storyboard
-  (`src/storyboard.js:107`, `:219`), the rough cut (`src/assemble.js:250`, `src/timeline.js:422`),
+  (`src/storyboard.js:107`, `:219`), the rough cut (`src/assemble.js:250`, `src/timeline.js:425`),
   the alternates (`src/variants.js:276`) and a kit (`src/brand.js:319`) stop opening the file they
   publish and hand its text to `writeText` instead, so the five documents a person edits by hand
   and a run rewrites under them are each the file before the write or the file after it, never the
