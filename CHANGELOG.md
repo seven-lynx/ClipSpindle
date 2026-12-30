@@ -16,7 +16,13 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-30 · The report names a picture that repeats —
+- **b1c7d7a** · 2026-12-30 · Record the #56 merge —
+  The merge commit `b1c7d7a` that landed segment 51 as "Merge pull request #56 from
+  seven-lynx/feat/51-a-post-the-phone-would-watch" is recorded here, because a merge commit carries
+  no entry of its own and the changelog check would otherwise call it unrecorded. Proved by
+  `test/changelog.test.js`.
+
+- **9fdab51** · 2026-12-30 · The report names a picture that repeats —
   The delivery report gains a `pictures` item: it counts the scenes the model drew and the distinct
   files behind them, and a file used by more than one scene is a `warn` naming the file and every
   scene it returns in. A recording or a still used twice is not counted, because the item is about
