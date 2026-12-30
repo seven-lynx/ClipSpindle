@@ -173,6 +173,9 @@ const captionsOf = (report) => report.items.find((one) => one.id === 'captions')
 /** The beat item of a report, for the same reason. */
 const beatOf = (report) => report.items.find((one) => one.id === 'beat');
 
+/** The pictures item of a report, for the same reason. */
+const picturesOf = (report) => report.items.find((one) => one.id === 'pictures');
+
 /** A scheduled scene the model shot, and the storyboard row that states the shot behind it. */
 const shotFilm = ({ beat = 2.7083333333333335, shotSeconds = 1.0416666666666667, slow = 1 } = {}) => ({
   frame: { resolution: '1080x1920', fps: 24 },
@@ -204,6 +207,24 @@ const shotStory = ({ shotSeconds = 1.0416666666666667, slow = 1 } = {}) => ({
       },
     ],
   },
+});
+
+/** A film whose generated scenes name the files they were cut from, one path per scene. */
+const picturesFilm = (...paths) => ({
+  frame: { resolution: '1080x1920', fps: 24 },
+  duration_seconds: 12,
+  audio: { narration: null, music: null },
+  scenes: paths.map((path, index) => ({
+    id: `scene-0${index + 1}`,
+    duration_seconds: 1,
+    drawn: false,
+    still: false,
+    path,
+  })),
+});
+
+const picturesStory = (...ids) => ({
+  storyboard: { scenes: ids.map((id) => ({ id, visual: { type: 'generated_video' } })) },
 });
 
 /** A rendered film with no sound at all: the three facts the fold reads off a render. */
@@ -318,6 +339,7 @@ test('a delivery writes its report beside its record, and both say the same verd
     'duration',
     'audio',
     'captions',
+    'pictures',
   ]);
   for (const one of report.items) {
     assert.deepEqual(Object.keys(one), ['id', 'status', 'message']);
@@ -365,6 +387,7 @@ test('a film that carries its narration is a pass, and the sentence names the tr
     'duration',
     'audio',
     'captions',
+    'pictures',
     'loudness',
   ]);
   assert.match(captionsOf(report).message, /caption lines burnt into the picture/);
@@ -414,6 +437,38 @@ test('a generated scene that states no seconds is a skipped check, not a pass', 
     report.skipped.find((one) => one.id === 'beat'),
     { id: 'beat', message: 'no generated scene states the seconds of its shot' },
   );
+});
+
+test('a picture used by more than one generated scene is named with the scenes', () => {
+  const report = qualityReport({
+    rendered: picturesFilm(
+      'assets/generated/shot-main.mp4',
+      'assets/generated/shot-b.mp4',
+      'assets/generated/shot-main.mp4',
+    ),
+    loaded: picturesStory('scene-01', 'scene-02', 'scene-03'),
+  });
+  const pictures = picturesOf(report);
+
+  assert.equal(pictures.status, 'warn');
+  assert.match(pictures.message, /3 generated scenes are cut from 2 pictures/);
+  assert.match(
+    pictures.message,
+    /assets\/generated\/shot-main\.mp4 is scene-01 and scene-03/,
+  );
+});
+
+test('a generated picture per scene passes, and a film of cards has none to repeat', () => {
+  const distinct = qualityReport({
+    rendered: picturesFilm('assets/generated/one.mp4', 'assets/generated/two.mp4'),
+    loaded: picturesStory('scene-01', 'scene-02'),
+  });
+  assert.equal(picturesOf(distinct).status, 'pass');
+  assert.match(picturesOf(distinct).message, /2 generated scenes are cut from 2 pictures/);
+
+  const cards = qualityReport({ rendered: silent, loaded: stated(2) });
+  assert.equal(picturesOf(cards).status, 'pass');
+  assert.match(picturesOf(cards).message, /no scene is drawn from a model/);
 });
 
 // A mix nine units under its neighbours is the case the measurement exists for: the film is whole, it
@@ -515,7 +570,7 @@ test('the doc states the items, the three statuses and the fold', () => {
   const end = rest.search(/^#{2,3} /m);
   const text = (end < 0 ? rest : rest.slice(0, end)).replace(/\s+/g, ' ');
 
-  for (const id of ['resolution', 'duration', 'audio', 'loudness', 'captions', 'beat']) {
+  for (const id of ['resolution', 'duration', 'audio', 'loudness', 'captions', 'pictures', 'beat']) {
     assert.ok(text.includes(`\`${id}\``), `the doc names the ${id} item`);
   }
   for (const status of REPORT_STATUSES) {

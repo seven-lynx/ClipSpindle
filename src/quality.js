@@ -280,6 +280,64 @@ function generatedScenes({ rendered, loaded }) {
     .filter(({ source }) => source?.visual?.type === 'generated_video');
 }
 
+/** `a, b and c` - the order a person reads a list of scene ids in. */
+function andList(items) {
+  if (items.length === 1) return items[0];
+  if (items.length === 2) return `${items[0]} and ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+/**
+ * The pictures a film is made of, against the scenes that show them.
+ *
+ * A generated clip is expensive, so a cut often takes several windows from one file: the same
+ * picture returns in scene after scene and the film reads as a loop at arm's length. The item counts
+ * the generated scenes and the distinct files behind them, and names every file a second scene
+ * shows. A recording or a still used twice is not counted - the item is about the model's output,
+ * which is the part a film cannot hide.
+ */
+function picturesOf({ rendered, loaded }) {
+  const rows = generatedScenes({ rendered, loaded }).filter(
+    ({ scene }) => typeof scene?.path === 'string' && scene.path !== '',
+  );
+
+  if (rows.length === 0) {
+    return item({
+      id: 'pictures',
+      status: 'pass',
+      message: 'no scene is drawn from a model, so no picture can repeat',
+    });
+  }
+
+  const byPath = new Map();
+  for (const { scene } of rows) {
+    if (!byPath.has(scene.path)) byPath.set(scene.path, []);
+    byPath.get(scene.path).push(scene.id);
+  }
+
+  const repeated = [...byPath.entries()].filter(([, ids]) => ids.length > 1);
+  const verb = rows.length === 1 ? 'is cut' : 'are cut';
+  const pictures = `${byPath.size} picture${byPath.size === 1 ? '' : 's'}`;
+
+  if (repeated.length === 0) {
+    return item({
+      id: 'pictures',
+      status: 'pass',
+      message:
+        `${counted(rows.length, 'generated scene')} ${verb} from ${pictures} - ` +
+        'no picture is used twice',
+    });
+  }
+
+  return item({
+    id: 'pictures',
+    status: 'warn',
+    message:
+      `${counted(rows.length, 'generated scene')} ${verb} from ${pictures} - ` +
+      repeated.map(([path, ids]) => `${path} is ${andList(ids)}`).join('; '),
+  });
+}
+
 /**
  * Whether the picture the model made lasts as long as the beat it fills.
  *
@@ -412,6 +470,8 @@ export function qualityReport({ rendered, loaded, loudness = null }) {
     captionsItem({ rendered, loaded }),
   ];
   const skipped = [];
+
+  items.push(picturesOf({ rendered, loaded }));
 
   const beat = beatOf({ rendered, loaded });
   if (beat.item !== undefined) items.push(beat.item);

@@ -16,7 +16,14 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-30 · The report names a shot that freezes —
+- **pending** · 2026-12-30 · The report names a picture that repeats —
+  The delivery report gains a `pictures` item: it counts the scenes the model drew and the distinct
+  files behind them, and a file used by more than one scene is a `warn` naming the file and every
+  scene it returns in. A recording or a still used twice is not counted, because the item is about
+  the model's output. The item is stated in `src/quality.js` and `docs/formats.md`. Proved by
+  `test/quality.test.js`.
+
+- **478cef8** · 2026-12-30 · The report names a shot that freezes —
   `exports/<format>.report.yaml` gains a `beat` item: for every generated scene whose storyboard
   states the seconds of its shot, the picture it holds at its slow-down is compared with the
   seconds the cut gives it, and a scene that stops short is a `warn` naming the scene, both
