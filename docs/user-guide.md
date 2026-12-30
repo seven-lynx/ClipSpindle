@@ -231,7 +231,7 @@ docs/formats.md project.yaml and src/init.js DEFAULTS):
 - output: aspect_ratio (default 9:16), resolution (default 720x1280), fps (default 24), subtitles
   (default true).
 - style: visual_direction, caption_theme (default 'brand-default'), brand_assets.
-- generation: profile (default low-memory), video_backend (default local), max_parallel_jobs,
+- generation: profile (default quality), video_backend (default local), max_parallel_jobs,
   unload_model_after_job, local{model{name,file}, runtime{command,args}}.
 - review: require_approval_before_final_export (default true).
 
@@ -452,7 +452,7 @@ verified against source; that split is marked below.
 | File constants project.yaml / storyboard.yaml / edit/rough-cut.yaml | src/project.js:52-54 |
 | Preview 480 px, veryfast crf 30, edit/preview.mp4 | src/render.js:107,110,153 |
 | Page binds 127.0.0.1; loopback Host/Origin else 403 | gui/server.js:136,285,449 |
-| init DEFAULTS (en, 30s, 9:16, 720x1280, fps 24, subtitles true, local, low-memory, approval true) | src/init.js:64-77 |
+| init DEFAULTS (en, 30s, 9:16, 720x1280, fps 24, subtitles true, local, quality, approval true) | src/init.js:64-77 |
 | init writes project.yaml, brief.md, (+ storyboard.yaml) and 6 asset dirs | src/init.js:46-52 (ASSET_DIRECTORIES), initProject |
 | Quick start command sequence | README.md:74-83 (outputs at :84-87) |
 | Env vars (none read by the tool; driver reads COMFY_*) | bin/clipspindle.js:27-29; docs/formats.md comfy_driver.py |

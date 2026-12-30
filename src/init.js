@@ -65,7 +65,7 @@ export const DEFAULTS = Object.freeze({
   output: Object.freeze({ aspect_ratio: '9:16', resolution: '720x1280', fps: 24, subtitles: true }),
   style: Object.freeze({ caption_theme: 'brand-default', brand_assets: 'assets/graphics/brand/' }),
   generation: Object.freeze({
-    profile: 'low-memory',
+    profile: 'quality',
     video_backend: 'local',
     max_parallel_jobs: 1,
     unload_model_after_job: true,

@@ -69,6 +69,10 @@ function planned(t) {
   writeFileSync(join(dir, 'brief.md'), BRIEF);
   // The template seeded a storyboard; the plan this test wants is the one that replaces it.
   planProject({ dir, overwrite: true });
+
+  // The fixture states the one-take profile it was written against; `quality(t)` asks for the other.
+  const path = join(dir, 'project.yaml');
+  writeFileSync(path, readFileSync(path, 'utf8').replace(/^(  profile:).*$/m, '$1 low-memory'));
   return dir;
 }
 

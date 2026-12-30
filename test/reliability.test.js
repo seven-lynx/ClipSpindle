@@ -64,7 +64,7 @@ const BRIEF = ['# Spring feature launch', '', '## What this is', '', BEATS.join(
  * `profile` rewrites `generation.profile` in `project.yaml`, the way a person with an editor would:
  * the run reads the file, so the test changes the file rather than the run.
  */
-function planned(t, { template = 'product-ad', profile = null } = {}) {
+function planned(t, { template = 'product-ad', profile = 'low-memory' } = {}) {
   const dir = initProject({ name: 'spring-launch', cwd: workspace(t), template }).dir;
   writeFileSync(join(dir, 'brief.md'), BRIEF);
   // A template seeds a storyboard; the plan this test wants is the one that replaces it.
@@ -75,7 +75,6 @@ function planned(t, { template = 'product-ad', profile = null } = {}) {
     writeFileSync(file, readFileSync(file, 'utf8').replace(/^(  profile:).*$/m, `$1 ${profile}`));
     assert.equal(readProject(dir).project.generation.profile, profile, 'the project states the profile');
   }
-
   return dir;
 }
 

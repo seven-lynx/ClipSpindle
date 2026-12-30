@@ -16,7 +16,39 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-29 · Move the citation numbers onto the lines they name —
+- **pending** · 2026-12-30 · The report names a picture that repeats —
+  The delivery report gains a `pictures` item: it counts the scenes the model drew and the distinct
+  files behind them, and a file used by more than one scene is a `warn` naming the file and every
+  scene it returns in. A recording or a still used twice is not counted, because the item is about
+  the model's output. The item is stated in `src/quality.js` and `docs/formats.md`. Proved by
+  `test/quality.test.js`.
+
+- **478cef8** · 2026-12-30 · The report names a shot that freezes —
+  `exports/<format>.report.yaml` gains a `beat` item: for every generated scene whose storyboard
+  states the seconds of its shot, the picture it holds at its slow-down is compared with the
+  seconds the cut gives it, and a scene that stops short is a `warn` naming the scene, both
+  numbers and the seconds the last frame is held. A film with no generated scene passes; one that
+  states no seconds skips the check, and `skipped` says so. `HELD_FRAME_TOLERANCE_SECONDS` is
+  stated in `src/quality.js` and the item in `docs/formats.md`. Proved by `test/quality.test.js`.
+
+- **b1ee3d5** · 2026-12-30 · A picture of another shape fills the frame with itself —
+  `filterText` no longer pads a media scene onto the flat background: the shaped stream is split, a
+  covered, blurred and dimmed copy fills the frame, and the whole picture is laid over it, so a
+  16:9 demo, still or model clip inside a 9:16 film arrives on its own picture rather than on bars.
+  A drawn card keeps its colour, because there is no picture behind it. `FILL_BLUR_SIGMA` and
+  `FILL_DIM` are stated in `src/render.js` and in `docs/formats.md`. Proved by
+  `test/render.test.js`, including a real render where `ffmpeg` is installed.
+
+- **ae157ec** · 2026-12-30 · The first project is shot for a phone —
+  `init` writes `generation.profile: quality`, the four-take 704x1280 cell that is the only one a
+  phone kept, so a new project is not set up on the takes that read as a mannequin at arm's length;
+  `low-memory` stays the stated profile for a smaller card, and the fixture tests that measure other
+  behavior now say which profile they mean. The entry for `628583b` also gains the number of the
+  pull request it landed as, so the changelog check stops calling that commit unrecorded. Files:
+  `src/init.js`, `docs/formats.md`, `docs/user-guide.md`, `test/init.test.js` and the fixtures that
+  state `low-memory`. Proved by `test/init.test.js`.
+
+- **628583b** · 2026-12-29 · Move the citation numbers onto the lines they name (#55) —
   seven `path:line` claims in `CHANGELOG.md` and `docs/user-guide.md` pointed at a blank
   line or at a line naming something else, so a reader following `DEFAULT_RENDERER`
   (`src/render.js:100`), the aspect ratios (`src/project.js:63`), the mock's placeholder

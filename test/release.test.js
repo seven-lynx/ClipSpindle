@@ -174,6 +174,8 @@ test('a local generation renders, previews and exports through the command line'
     'require_approval_before_final_export: true',
     'require_approval_before_final_export: false',
   );
+  // The proof is the pipeline, not the profile: one take names the file the assertions read.
+  project = project.replace(/^(  profile:).*$/m, '$1 low-memory');
   writeFileSync(join(dir, 'project.yaml'), project);
 
   mkdirSync(join(dir, 'assets', 'models'), { recursive: true });

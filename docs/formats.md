@@ -196,7 +196,7 @@ style:
   brand_assets: "assets/graphics/brand/"
 
 generation:
-  profile: "low-memory"
+  profile: "quality"
   video_backend: "local"
   local:
     model:
@@ -1787,7 +1787,8 @@ them is the backend's to say. An 8 GB target makes one GPU-heavy job at a time t
 
 The list is closed for the reason the templates are: a profile the tool does not know is not a run it
 can schedule, so it is refused with the three there are rather than guessed at. `low-memory` is what
-a project that states none is read as, at the value `init` writes.
+a project that states none is read as, and `quality` is what `init` writes - the cell segment 41
+kept for a phone.
 
 | Profile | What it asks of the machine |
 |---|---|
@@ -1822,9 +1823,11 @@ and `interpolation` is how many frames are made for each generated one (`1` is n
 `mock` states the same numbers as `local` because it is a placeholder of the same shape: it stands
 in for the run it replaces, and its record compares leaf by leaf with the real one. `quality`
 maximises all five - four takes, fifty steps, the largest frame, a refine pass and frame
-interpolation - and `low-memory` keeps the numbers a run without knobs already used: one take,
-twenty-five steps, 480x848, no refine, none. None of the profiles promises that a model fits an
-8 GB card; `validate` and the record are where a machine's real limit is reported.
+interpolation - and is what a new project starts on, because those are the takes a phone keeps.
+`low-memory` keeps the numbers a run without knobs already used: one take, twenty-five steps,
+480x848, no refine, none, and stays the stated choice for a smaller card. None of the profiles
+promises that a model fits an 8 GB card; `validate` and the record are where a machine's real limit
+is reported.
 
 `status` resolves the named profile against `generation.video_backend` and prints the five numbers
 with it, so a project that states `generation.profile: quality` reads the night's cost before a
@@ -2023,6 +2026,8 @@ in. `warnings` and `failures` count the two, read off the same fold that wrote t
 | `audio` | The track the film carries - a narration track, a music bed, or both. `warn` when it carries none while a scene states narration: the words were written and never spoken, and a silent film over those words is one nobody reaches the end of. |
 | `loudness` | What the film measures against the one target. `pass` within `1` of `-14` LUFS and `warn` outside it, with the value, the target and the tolerance in the sentence; `warn` when nothing could measure it, naming what could not. It is the only item that costs a second read of the file - `ffmpeg -af ebur128 -f null -` - and it is measured by the program that drew the film unless the renderer names a `meter` of its own. |
 | `captions` | Whether the film's words are in the picture. `pass` when the cues are burnt in, `fail` when the storyboard states narration and no cue reaches the film - naming the scene and `captions.enabled`, the field that changes it - and `pass` when no scene states narration at all. |
+| `pictures` | The generated scenes against the distinct files behind them. `pass` when every generated scene cuts its own picture, `warn` when one file fills more than one scene, naming the file and the scenes it returns in. A recording or a still used twice is not counted: the item is about the model's output. |
+| `beat` | Whether the picture the model made lasts as long as the beat it fills. A scene states its shot's `seconds` and the cut gives it a beat; a shot that stops short is `warn`, naming the scene, the seconds of picture and the seconds the last frame is held. A film with no generated scene is a `pass`; a generated scene that states no seconds skips the check, and `skipped` says why. |
 
 Two absences are stated rather than passed over. A film with no audio track skips `loudness`, and the
 report's `skipped` list says why - a check silently left out would read as one that passed. A meter
@@ -2131,6 +2136,14 @@ maps `[a]` at `aac` `192k`.
 The video is `libx264` in `yuv420p`, `+faststart`, closed at the length the plan reports with `-t` - a
 length that counts the cut, the fades and the card - so a music bed longer than the film cannot make a
 longer film. A delivery encodes `medium` at `crf 20`.
+
+A picture of another shape fills the frame with itself. Every scene is still fitted inside the frame
+rather than cropped, because a screenshot has to stay readable, but the room the fit leaves is a copy
+of the same picture scaled to cover the frame, blurred at `FILL_BLUR_SIGMA` (`20`) and dimmed by
+`FILL_DIM` (`-0.08`), with the whole picture laid over it. A drawn card keeps the flat colour, because
+there is no picture behind it, and a source that already matches the frame draws the copy behind
+itself and the frame is the picture it was. The blur is the treatment a social edit gives a source of
+another shape; the bars it replaces are what a phone reads as a re-upload.
 
 A render command line is budgeted at `ARGV_BUDGET_CHARS` characters - `8191`, the Windows `cmd.exe`
 limit - and a film whose argv measures over it is refused before the program is started, naming the
