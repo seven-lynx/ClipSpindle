@@ -170,6 +170,42 @@ const loudnessOf = (report) => report.items.find((one) => one.id === 'loudness')
 /** The captions item of a report, for the same reason. */
 const captionsOf = (report) => report.items.find((one) => one.id === 'captions');
 
+/** The beat item of a report, for the same reason. */
+const beatOf = (report) => report.items.find((one) => one.id === 'beat');
+
+/** A scheduled scene the model shot, and the storyboard row that states the shot behind it. */
+const shotFilm = ({ beat = 2.7083333333333335, shotSeconds = 1.0416666666666667, slow = 1 } = {}) => ({
+  frame: { resolution: '1080x1920', fps: 24 },
+  duration_seconds: 16,
+  audio: { narration: null, music: null },
+  scenes: [
+    {
+      id: 'scene-02',
+      duration_seconds: beat,
+      drawn: false,
+      still: false,
+      path: 'assets/generated/shot-main.mp4',
+    },
+  ],
+});
+
+const shotStory = ({ shotSeconds = 1.0416666666666667, slow = 1 } = {}) => ({
+  storyboard: {
+    scenes: [
+      {
+        id: 'scene-02',
+        narration: 'A robot walks through a doorway.',
+        visual: {
+          type: 'generated_video',
+          source: 'assets/generated/shot-main.mp4',
+          shot: { seconds: shotSeconds },
+          clip: { slow_down: slow, hold: true },
+        },
+      },
+    ],
+  },
+});
+
 /** A rendered film with no sound at all: the three facts the fold reads off a render. */
 const silent = {
   frame: { resolution: '1080x1920', fps: 30 },
@@ -291,7 +327,10 @@ test('a delivery writes its report beside its record, and both say the same verd
 
   assert.deepEqual(
     report.skipped,
-    [{ id: 'loudness', message: 'the film carries no audio track' }],
+    [
+      { id: 'beat', message: 'no generated scene states the seconds of its shot' },
+      { id: 'loudness', message: 'the film carries no audio track' },
+    ],
     'a check that could not be made is stated rather than left out',
   );
 
@@ -316,7 +355,11 @@ test('a film that carries its narration is a pass, and the sentence names the tr
   assert.equal(report.status, 'pass');
   assert.equal(report.warnings, 0);
   assert.match(audioOf(report).message, /carries a narration track/);
-  assert.equal(report.skipped, undefined, 'nothing was skipped, so the file has no such line');
+  assert.deepEqual(
+    report.skipped,
+    [{ id: 'beat', message: 'no generated scene states the seconds of its shot' }],
+    'a check that could not be made is stated rather than left out',
+  );
   assert.deepEqual(report.items.map((one) => one.id), [
     'resolution',
     'duration',
@@ -328,6 +371,49 @@ test('a film that carries its narration is a pass, and the sentence names the tr
   assert.equal(captionsOf(report).status, 'pass');
   assert.match(loudnessOf(report).message, /-14\.2 LUFS against a target of -14 LUFS/);
   assert.equal(loudnessOf(report).status, 'pass', 'within the tolerance this build states');
+});
+
+// The phone sees a frozen frame before it reads a sentence: a clip shorter than its beat is held on
+// its last frame, and the report names the seconds rather than leaving a person to find them.
+test('a shot shorter than its beat is a warn with both seconds', () => {
+  const report = qualityReport({
+    rendered: shotFilm(),
+    loaded: shotStory(),
+  });
+  const beat = beatOf(report);
+
+  assert.equal(beat.status, 'warn');
+  assert.match(beat.message, /1 generated scene stops? before the beat ends/);
+  assert.match(beat.message, /scene-02 shows 1\.042s of picture in a 2\.708s beat/);
+  assert.match(beat.message, /the last 1\.667s holds one frame/);
+});
+
+test('a shot that fills its beat passes, and a slow-down counts as picture', () => {
+  const filled = qualityReport({
+    rendered: shotFilm({ beat: 2.7083333333333335, shotSeconds: 3 }),
+    loaded: shotStory({ shotSeconds: 3 }),
+  });
+  assert.equal(beatOf(filled).status, 'pass');
+  assert.match(beatOf(filled).message, /fills? its beat/);
+
+  const slowed = qualityReport({
+    rendered: shotFilm({ beat: 2.7083333333333335, shotSeconds: 1.5, slow: 2 }),
+    loaded: shotStory({ shotSeconds: 1.5, slow: 2 }),
+  });
+  assert.equal(beatOf(slowed).status, 'pass', '3 seconds of picture fills a 2.708 second beat');
+});
+
+test('a generated scene that states no seconds is a skipped check, not a pass', () => {
+  const report = qualityReport({
+    rendered: shotFilm(),
+    loaded: { storyboard: { scenes: [{ id: 'scene-02', visual: { type: 'generated_video', shot: {} } }] } },
+  });
+
+  assert.equal(beatOf(report), undefined);
+  assert.deepEqual(
+    report.skipped.find((one) => one.id === 'beat'),
+    { id: 'beat', message: 'no generated scene states the seconds of its shot' },
+  );
 });
 
 // A mix nine units under its neighbours is the case the measurement exists for: the film is whole, it
@@ -429,7 +515,7 @@ test('the doc states the items, the three statuses and the fold', () => {
   const end = rest.search(/^#{2,3} /m);
   const text = (end < 0 ? rest : rest.slice(0, end)).replace(/\s+/g, ' ');
 
-  for (const id of ['resolution', 'duration', 'audio', 'loudness', 'captions']) {
+  for (const id of ['resolution', 'duration', 'audio', 'loudness', 'captions', 'beat']) {
     assert.ok(text.includes(`\`${id}\``), `the doc names the ${id} item`);
   }
   for (const status of REPORT_STATUSES) {

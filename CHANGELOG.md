@@ -16,13 +16,21 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-30 · A picture of another shape fills the frame with itself —
+- **pending** · 2026-12-30 · The report names a shot that freezes —
+  `exports/<format>.report.yaml` gains a `beat` item: for every generated scene whose storyboard
+  states the seconds of its shot, the picture it holds at its slow-down is compared with the
+  seconds the cut gives it, and a scene that stops short is a `warn` naming the scene, both
+  numbers and the seconds the last frame is held. A film with no generated scene passes; one that
+  states no seconds skips the check, and `skipped` says so. `HELD_FRAME_TOLERANCE_SECONDS` is
+  stated in `src/quality.js` and the item in `docs/formats.md`. Proved by `test/quality.test.js`.
+
+- **b1ee3d5** · 2026-12-30 · A picture of another shape fills the frame with itself —
   `filterText` no longer pads a media scene onto the flat background: the shaped stream is split, a
   covered, blurred and dimmed copy fills the frame, and the whole picture is laid over it, so a
   16:9 demo, still or model clip inside a 9:16 film arrives on its own picture rather than on bars.
   A drawn card keeps its colour, because there is no picture behind it. `FILL_BLUR_SIGMA` and
-  `FILL_DIM` are stated in `src/render.js` and in `docs/formats.md`. Proved by `test/render.test.js`,
-  including a real render where `ffmpeg` is installed.
+  `FILL_DIM` are stated in `src/render.js` and in `docs/formats.md`. Proved by
+  `test/render.test.js`, including a real render where `ffmpeg` is installed.
 
 - **ae157ec** · 2026-12-30 · The first project is shot for a phone —
   `init` writes `generation.profile: quality`, the four-take 704x1280 cell that is the only one a
