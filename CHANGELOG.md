@@ -16,7 +16,16 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-29 · Move the citation numbers onto the lines they name —
+- **pending** · 2026-12-30 · The first project is shot for a phone —
+  `init` writes `generation.profile: quality`, the four-take 704x1280 cell that is the only one a
+  phone kept, so a new project is not set up on the takes that read as a mannequin at arm's length;
+  `low-memory` stays the stated profile for a smaller card, and the fixture tests that measure other
+  behavior now say which profile they mean. The entry for `628583b` also gains the number of the
+  pull request it landed as, so the changelog check stops calling that commit unrecorded. Files:
+  `src/init.js`, `docs/formats.md`, `docs/user-guide.md`, `test/init.test.js` and the fixtures that
+  state `low-memory`. Proved by `test/init.test.js`.
+
+- **628583b** · 2026-12-29 · Move the citation numbers onto the lines they name (#55) —
   seven `path:line` claims in `CHANGELOG.md` and `docs/user-guide.md` pointed at a blank
   line or at a line naming something else, so a reader following `DEFAULT_RENDERER`
   (`src/render.js:100`), the aspect ratios (`src/project.js:63`), the mock's placeholder

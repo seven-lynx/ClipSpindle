@@ -196,7 +196,7 @@ style:
   brand_assets: "assets/graphics/brand/"
 
 generation:
-  profile: "low-memory"
+  profile: "quality"
   video_backend: "local"
   local:
     model:
@@ -1787,7 +1787,8 @@ them is the backend's to say. An 8 GB target makes one GPU-heavy job at a time t
 
 The list is closed for the reason the templates are: a profile the tool does not know is not a run it
 can schedule, so it is refused with the three there are rather than guessed at. `low-memory` is what
-a project that states none is read as, at the value `init` writes.
+a project that states none is read as, and `quality` is what `init` writes - the cell segment 41
+kept for a phone.
 
 | Profile | What it asks of the machine |
 |---|---|
@@ -1822,9 +1823,11 @@ and `interpolation` is how many frames are made for each generated one (`1` is n
 `mock` states the same numbers as `local` because it is a placeholder of the same shape: it stands
 in for the run it replaces, and its record compares leaf by leaf with the real one. `quality`
 maximises all five - four takes, fifty steps, the largest frame, a refine pass and frame
-interpolation - and `low-memory` keeps the numbers a run without knobs already used: one take,
-twenty-five steps, 480x848, no refine, none. None of the profiles promises that a model fits an
-8 GB card; `validate` and the record are where a machine's real limit is reported.
+interpolation - and is what a new project starts on, because those are the takes a phone keeps.
+`low-memory` keeps the numbers a run without knobs already used: one take, twenty-five steps,
+480x848, no refine, none, and stays the stated choice for a smaller card. None of the profiles
+promises that a model fits an 8 GB card; `validate` and the record are where a machine's real limit
+is reported.
 
 `status` resolves the named profile against `generation.video_backend` and prints the five numbers
 with it, so a project that states `generation.profile: quality` reads the night's cost before a

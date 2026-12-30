@@ -132,6 +132,11 @@ function built(t) {
   const plan = clipspindle(['plan', '--overwrite'], dir);
   assert.equal(plan.status, 0, plan.stderr);
 
+  // The fixture states the one-take profile it was written against; the default profile is the
+  // subject of `test/init.test.js`, not of every run here.
+  const file = join(dir, 'project.yaml');
+  writeFileSync(file, readFileSync(file, 'utf8').replace(/^(  profile:).*$/m, '$1 low-memory'));
+
   return dir;
 }
 
@@ -229,6 +234,10 @@ test('a script drives a whole project, and every read is the report the engine m
   const plan = clipspindle(['plan', '--overwrite'], dir);
   assert.equal(plan.status, 0, plan.stderr);
   assert.match(plan.stdout, /^Replanned 3 scenes in .*storyboard\.yaml$/m);
+
+  // The script exercises one run end to end, at the one-take profile its comparison fixture states.
+  const settings = join(dir, 'project.yaml');
+  writeFileSync(settings, readFileSync(settings, 'utf8').replace(/^(  profile:).*$/m, '$1 low-memory'));
 
   // The machine is named rather than defaulted: `validate` reports a machine that has no `ffmpeg`,
   // and now the `ffprobe` an export measures its delivery with - and this test is about the project,

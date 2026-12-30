@@ -16,8 +16,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { ASSET_DIRECTORIES, BRIEF_FILE, InitError, initProject } from '../src/init.js';
+import { ASSET_DIRECTORIES, BRIEF_FILE, DEFAULTS, InitError, initProject } from '../src/init.js';
 import { PROJECT_FILE, STORYBOARD_FILE, readProject, validateProject } from '../src/project.js';
+import { resolveProfile } from '../src/profiles.js';
 import { TEMPLATES } from '../src/templates/index.js';
 import { parse, toValue } from '../src/yaml.js';
 
@@ -66,6 +67,15 @@ test('the command writes the project docs/formats.md describes', (t) => {
   assert.equal(project.style.brand_assets, 'assets/graphics/brand/');
   assert.equal(project.generation.max_parallel_jobs, 1);
   assert.equal(project.review.require_approval_before_final_export, true);
+});
+
+test('a project starts on the profile the phone bar kept', () => {
+  const profile = resolveProfile(DEFAULTS.generation.profile);
+
+  assert.equal(DEFAULTS.generation.profile, 'quality', 'a new project is not set up on spent takes');
+  assert.equal(profile.size, '704x1280', 'the cell segment 41 kept, at the shape init already writes');
+  assert.equal(profile.takes, 4, 'four seeds, one kept');
+  assert.equal(resolveProfile('low-memory').size, '480x848', 'a stated choice still buys the small cell');
 });
 
 test('the brief is the skeleton a person fills in, opened by the title', (t) => {

@@ -207,7 +207,7 @@ test('a block the file leaves out falls back to the built-in defaults, and only 
     ),
     ['default', 'default', 'default', 'default'],
   );
-  assert.equal(rowFor(report, 'generation.profile').value, 'low-memory', 'the default is the value that won');
+  assert.equal(rowFor(report, 'generation.profile').value, 'quality', 'the default is the value that won');
   assert.equal(rowFor(report, 'output.fps').layer, 'project', 'and the rest of the file still wins its own');
 });
 
@@ -232,7 +232,7 @@ test('a flag wins for the run, the project over the user, the user over the defa
   });
   assert.deepEqual(rowFor(report, 'generation.profile'), {
     path: 'generation.profile',
-    value: 'low-memory',
+    value: 'quality',
     layer: 'default',
   });
 });
