@@ -735,7 +735,7 @@ test('every scene passes the same grade chain, and a clip and a screenshot meet 
   assert.ok(args.includes('-loop'), 'the screenshot is held for its scene while the clip plays');
 });
 
-test('a picture of another shape fills the frame with itself, and a card keeps its colour', (t) => {
+test('a picture of another shape fills the frame with itself, and a card keeps its color', (t) => {
   const dir = cut(t);
   const script = filterText(planRender({ dir }));
 
@@ -759,7 +759,7 @@ test('a picture of another shape fills the frame with itself, and a card keeps i
   const card = script.split('\n').find((line) => line.startsWith('[2:v]'));
   assert.ok(card !== undefined, 'the drawn card is the third scene');
   assert.equal(card.includes('split'), false, 'a card has no picture behind it to blur');
-  assert.equal(card.includes('overlay='), false, 'and nothing is laid over its colour');
+  assert.equal(card.includes('overlay='), false, 'and nothing is laid over its color');
 });
 
 test('a render of another shape has the picture at its edge, not a flat band', async (t) => {

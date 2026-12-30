@@ -16,6 +16,11 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** · 2026-12-30 · Use the house spelling in the new lines —
+  Three sentences this slice added said `colour`; the house spells it `color`, so `docs/formats.md`,
+  `CHANGELOG.md` and `test/render.test.js` now say the word the ruling names. Proved by
+  `test/changelog.test.js`.
+
 - **b1c7d7a** · 2026-12-30 · Record the #56 merge —
   The merge commit `b1c7d7a` that landed segment 51 as "Merge pull request #56 from
   seven-lynx/feat/51-a-post-the-phone-would-watch" is recorded here, because a merge commit carries
@@ -41,7 +46,7 @@ release opens an `Unreleased` heading above it the same way.
   `filterText` no longer pads a media scene onto the flat background: the shaped stream is split, a
   covered, blurred and dimmed copy fills the frame, and the whole picture is laid over it, so a
   16:9 demo, still or model clip inside a 9:16 film arrives on its own picture rather than on bars.
-  A drawn card keeps its colour, because there is no picture behind it. `FILL_BLUR_SIGMA` and
+  A drawn card keeps its color, because there is no picture behind it. `FILL_BLUR_SIGMA` and
   `FILL_DIM` are stated in `src/render.js` and in `docs/formats.md`. Proved by
   `test/render.test.js`, including a real render where `ffmpeg` is installed.
 

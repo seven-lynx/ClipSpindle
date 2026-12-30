@@ -2140,7 +2140,7 @@ longer film. A delivery encodes `medium` at `crf 20`.
 A picture of another shape fills the frame with itself. Every scene is still fitted inside the frame
 rather than cropped, because a screenshot has to stay readable, but the room the fit leaves is a copy
 of the same picture scaled to cover the frame, blurred at `FILL_BLUR_SIGMA` (`20`) and dimmed by
-`FILL_DIM` (`-0.08`), with the whole picture laid over it. A drawn card keeps the flat colour, because
+`FILL_DIM` (`-0.08`), with the whole picture laid over it. A drawn card keeps the flat color, because
 there is no picture behind it, and a source that already matches the frame draws the copy behind
 itself and the frame is the picture it was. The blur is the treatment a social edit gives a source of
 another shape; the bars it replaces are what a phone reads as a re-upload.
