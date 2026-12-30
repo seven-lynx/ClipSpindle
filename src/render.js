@@ -188,6 +188,17 @@ export const XFADE_TRANSITIONS = Object.freeze({
 export const DRAWN_BACKGROUND = 'black';
 
 /**
+ * The blur and the dim a picture of another shape gives the frame behind it.
+ *
+ * A scene is fitted inside the frame rather than cropped to it, so a source of another shape used to
+ * arrive on the flat background - the bars a phone reads as a re-upload. The copy that fills them is
+ * the same picture, covered, blurred and dimmed, which is the treatment a social edit gives it and
+ * needs no field a project has to state.
+ */
+export const FILL_BLUR_SIGMA = 20;
+export const FILL_DIM = -0.08;
+
+/**
  * The colour a card's words are drawn in when the kit states no `text` role of its own.
  *
  * `DRAWN_BACKGROUND`'s other half: a project that never wrote a kit has its cards drawn the way this
@@ -1201,37 +1212,65 @@ export function filterText(plan) {
   }
 
   plan.scenes.forEach((scene, index) => {
-    const chain = [
-      `scale=${frame.width}:${frame.height}:force_original_aspect_ratio=decrease`,
-      `pad=${frame.width}:${frame.height}:(ow-iw)/2:(oh-ih)/2`,
-      'setsar=1',
-      `fps=${frame.fps}`,
-    ];
+    let head = `[${index}:v]`;
+    let chain;
 
     // A moving clip is cut from its window rather than played from its first frame: trim selects the
     // in-point, a slow-down states its rate in `setpts`, `tpad` clones the last frame when the clip
     // is shorter than its beat, and the final trim closes the output at the scene's own length. A
     // still or a drawn scene is already its scene's length, so it keeps the shorter chain.
-    if (!scene.drawn && !scene.still) {
-      const clip = scene.clip ?? CLIP_DEFAULTS;
-      chain.push(
-        clip.in_point_seconds > 0
-          ? `trim=start=${clip.in_point_seconds}:duration=${scene.duration_seconds}`
-          : `trim=duration=${scene.duration_seconds}`,
-      );
-      chain.push(
-        clip.slow_down === 1
-          ? 'setpts=PTS-STARTPTS'
-          : `setpts=(PTS-STARTPTS)/${clip.slow_down}`,
-      );
-      if (clip.hold) chain.push(`tpad=stop_mode=clone:stop_duration=${scene.duration_seconds}`);
-      if (clip.in_point_seconds > 0 || clip.slow_down !== 1 || clip.hold) {
-        chain.push(`trim=duration=${scene.duration_seconds}`);
-      }
+    if (scene.drawn) {
+      chain = [
+        `scale=${frame.width}:${frame.height}:force_original_aspect_ratio=decrease`,
+        `pad=${frame.width}:${frame.height}:(ow-iw)/2:(oh-ih)/2`,
+        'setsar=1',
+        `fps=${frame.fps}`,
+        `trim=duration=${scene.duration_seconds}`,
+        'setpts=PTS-STARTPTS',
+        'format=yuv420p',
+        ...gradeFilters(frame),
+      ];
     } else {
-      chain.push(`trim=duration=${scene.duration_seconds}`, 'setpts=PTS-STARTPTS');
+      const shaped = [];
+
+      if (scene.still) {
+        shaped.push('setsar=1', `fps=${frame.fps}`, `trim=duration=${scene.duration_seconds}`, 'setpts=PTS-STARTPTS');
+      } else {
+        const clip = scene.clip ?? CLIP_DEFAULTS;
+        shaped.push(
+          clip.in_point_seconds > 0
+            ? `trim=start=${clip.in_point_seconds}:duration=${scene.duration_seconds}`
+            : `trim=duration=${scene.duration_seconds}`,
+        );
+        shaped.push(
+          clip.slow_down === 1
+            ? 'setpts=PTS-STARTPTS'
+            : `setpts=(PTS-STARTPTS)/${clip.slow_down}`,
+        );
+        shaped.push('setsar=1', `fps=${frame.fps}`);
+        if (clip.hold) shaped.push(`tpad=stop_mode=clone:stop_duration=${scene.duration_seconds}`);
+        if (clip.in_point_seconds > 0 || clip.slow_down !== 1 || clip.hold) {
+          shaped.push(`trim=duration=${scene.duration_seconds}`);
+        }
+      }
+
+      // The picture is fitted inside the frame, and the room the fit leaves is filled with the same
+      // picture: a copy that covers the frame, blurred and dimmed, with the whole picture laid over
+      // it. Nothing is cropped, so a screenshot stays readable; nothing is a flat bar, so a phone does
+      // not read the film as a re-upload. A source that already matches the frame draws the copy
+      // behind itself and the frame is the picture it was.
+      lines.push(
+        `${head}${shaped.join(',')},split=2[fill${index}a][fill${index}b]`,
+        `[fill${index}a]scale=${frame.width}:${frame.height}:force_original_aspect_ratio=increase,` +
+          `crop=${frame.width}:${frame.height},gblur=sigma=${FILL_BLUR_SIGMA},` +
+          `eq=brightness=${FILL_DIM}[fill${index}c]`,
+        `[fill${index}b]scale=${frame.width}:${frame.height}:force_original_aspect_ratio=decrease[fill${index}d]`,
+        `[fill${index}c][fill${index}d]overlay=x=(W-w)/2:y=(H-h)/2:format=auto[fill${index}]`,
+      );
+
+      head = `[fill${index}]`;
+      chain = ['setsar=1', 'format=yuv420p', ...gradeFilters(frame)];
     }
-    chain.push('format=yuv420p', ...gradeFilters(frame));
 
     const card = cards.get(scene.id);
     if (card !== undefined) chain.push(...drawtexts(card, { color: layerColor(plan, card), font }));
@@ -1264,7 +1303,7 @@ export function filterText(plan) {
       chain.push(`fade=t=in:st=0:d=${round(Math.min(FADE_SECONDS, scene.duration_seconds / 2))}`);
     }
 
-    lines.push(`[${index}:v]${chain.join(',')}[s${index}]`);
+    lines.push(`${head}${chain.join(',')}[s${index}]`);
   });
 
   const finalVideo = logo === null ? 'v' : 'vraw';

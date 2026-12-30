@@ -2135,6 +2135,14 @@ The video is `libx264` in `yuv420p`, `+faststart`, closed at the length the plan
 length that counts the cut, the fades and the card - so a music bed longer than the film cannot make a
 longer film. A delivery encodes `medium` at `crf 20`.
 
+A picture of another shape fills the frame with itself. Every scene is still fitted inside the frame
+rather than cropped, because a screenshot has to stay readable, but the room the fit leaves is a copy
+of the same picture scaled to cover the frame, blurred at `FILL_BLUR_SIGMA` (`20`) and dimmed by
+`FILL_DIM` (`-0.08`), with the whole picture laid over it. A drawn card keeps the flat colour, because
+there is no picture behind it, and a source that already matches the frame draws the copy behind
+itself and the frame is the picture it was. The blur is the treatment a social edit gives a source of
+another shape; the bars it replaces are what a phone reads as a re-upload.
+
 A render command line is budgeted at `ARGV_BUDGET_CHARS` characters - `8191`, the Windows `cmd.exe`
 limit - and a film whose argv measures over it is refused before the program is started, naming the
 length measured. While the inline graph fits under `SAFE_ARGV_CHARS` (`4096`) the graph rides in the

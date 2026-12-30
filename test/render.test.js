@@ -13,6 +13,7 @@
 // than the fade joining it, and a caption wider than the safe area holds.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -717,7 +718,9 @@ test('every scene passes the same grade chain, and a clip and a screenshot meet 
   const plan = planRender({ dir });
   const { args, script } = renderArgv({ plan });
   const grade = gradeFilters(plan.frame);
-  const chains = [...script.matchAll(/\[(\d+):v\]([^\n;]+)/g)].map((match) => match[2]);
+  const chains = plan.scenes.map((scene, index) =>
+    script.split('\n').find((line) => line.includes(`[s${index}]`)),
+  );
 
   assert.equal(chains.length, 3, 'one chain per scene: clip, screenshot and drawn card');
   for (const chain of chains) {
@@ -730,6 +733,74 @@ test('every scene passes the same grade chain, and a clip and a screenshot meet 
   assert.ok(chains[0].includes(`scale=${plan.frame.width}:${plan.frame.height}:flags=lanczos`));
   assert.ok(chains[1].includes(`scale=${plan.frame.width}:${plan.frame.height}:flags=lanczos`));
   assert.ok(args.includes('-loop'), 'the screenshot is held for its scene while the clip plays');
+});
+
+test('a picture of another shape fills the frame with itself, and a card keeps its colour', (t) => {
+  const dir = cut(t);
+  const script = filterText(planRender({ dir }));
+
+  assert.ok(script.includes('split=2[fill0a][fill0b]'), 'the first picture is split before it is fitted');
+  assert.ok(
+    script.includes(
+      '[fill0a]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,' +
+        'gblur=sigma=20,eq=brightness=-0.08[fill0c]',
+    ),
+    script,
+  );
+  assert.ok(
+    script.includes('[fill0b]scale=720:1280:force_original_aspect_ratio=decrease[fill0d]'),
+    script,
+  );
+  assert.ok(
+    script.includes('[fill0c][fill0d]overlay=x=(W-w)/2:y=(H-h)/2:format=auto[fill0]'),
+    script,
+  );
+
+  const card = script.split('\n').find((line) => line.startsWith('[2:v]'));
+  assert.ok(card !== undefined, 'the drawn card is the third scene');
+  assert.equal(card.includes('split'), false, 'a card has no picture behind it to blur');
+  assert.equal(card.includes('overlay='), false, 'and nothing is laid over its colour');
+});
+
+test('a render of another shape has the picture at its edge, not a flat band', async (t) => {
+  if (spawnSync('ffmpeg', ['-version'], { encoding: 'utf8' }).status !== 0) {
+    return t.skip('no ffmpeg on this machine, so no frame to read');
+  }
+
+  const dir = planned(t);
+  mkdirSync(join(dir, 'assets', 'source'), { recursive: true });
+  const source = join(dir, 'assets', 'source', 'wide.mp4');
+  const made = spawnSync(
+    'ffmpeg',
+    ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=red:s=320x180:d=2',
+      '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-y', source],
+    { encoding: 'utf8' },
+  );
+  assert.equal(made.status, 0, made.stderr);
+
+  updateScene(dir, 'scene-01', {
+    'visual.type': 'generated_video',
+    'visual.status': 'ready',
+    'visual.source': 'assets/source/wide.mp4',
+    duration_seconds: 1,
+  });
+  assembleProject({ dir });
+
+  const preview = await previewProject({ dir, renderer: 'ffmpeg' });
+  const sample = spawnSync(
+    'ffmpeg',
+    ['-v', 'error', '-ss', '0.6', '-i', preview.path,
+      '-vf', `crop=2:2:${Math.floor(preview.frame.width / 2)}:2`,
+      '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'],
+    { maxBuffer: 1024 * 1024 },
+  );
+
+  assert.equal(sample.status, 0, String(sample.stderr));
+  const [red, green, blue] = sample.stdout;
+  assert.ok(
+    red > 80 && green < 80 && blue < 80,
+    `the top band is the blurred picture rather than the flat background: rgb(${red},${green},${blue})`,
+  );
 });
 
 test('a kit may state its grade, and a project that states none gets this build\'s', (t) => {
@@ -841,10 +912,15 @@ test('the graph fits every scene, joins them, and mixes the audio under both', (
 
   assert.ok(
     script.includes(
-      '[0:v]scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2,' +
-        'setsar=1,fps=24,trim=duration=5,setpts=PTS-STARTPTS,' +
-        'tpad=stop_mode=clone:stop_duration=5,trim=duration=5,format=yuv420p,' +
-        `${gradeFilters(planRender({ dir: faded(withAudio(t)) }).frame).join(',')},`,
+      '[0:v]trim=duration=5,setpts=PTS-STARTPTS,setsar=1,fps=24,' +
+        'tpad=stop_mode=clone:stop_duration=5,trim=duration=5,' +
+        'split=2[fill0a][fill0b]',
+    ),
+    script,
+  );
+  assert.ok(
+    script.includes(
+      `[fill0]setsar=1,format=yuv420p,${gradeFilters(planRender({ dir: faded(withAudio(t)) }).frame).join(',')},`,
     ),
     script,
   );
@@ -1300,7 +1376,8 @@ test('a kit that states no logo draws no overlay and renders as it did', (t) => 
   const script = filterText(plan);
 
   assert.equal(plan.brand.logo, null);
-  assert.equal(script.includes('overlay='), false);
+  assert.equal(script.includes('[logo]'), false, 'the film keeps the fill and draws no mark');
+  assert.equal(script.includes('overlay=x=main_w-overlay_w'), false);
   assert.equal(script.includes('[logo]'), false);
   assert.equal(args.includes(join(plan.dir, 'assets/graphics/brand/logo.png')), false);
   assert.equal(script.includes('[vraw]'), false, 'the film still ends on the same label');
@@ -1319,7 +1396,11 @@ test('a missing logo is reported once for the whole film', (t) => {
   assert.equal(missing[0].code, 'asset-missing');
   assert.equal(missing[0].message, `brands/default.yaml: logo "${path}" is not a file`);
   assert.equal(plan.brand.logo.presence, 'missing');
-  assert.equal(filterText(plan).includes('overlay='), false, 'and there is no logo to draw');
+  assert.equal(
+    filterText(plan).includes('overlay=x=main_w-overlay_w'),
+    false,
+    'and there is no logo to draw',
+  );
 });
 
 test('a kit lower third is drawn as an accent band with the name and title in the kit type', (t) => {
