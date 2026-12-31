@@ -16,7 +16,7 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · The honesty list is checked, not just written —
+- **b80c82d** · 2026-12-31 · Check the honesty list a green run cannot prove —
   `README.md`'s "what a green run does not prove" section is five paragraphs claiming a test and a
   reason, and nothing read it, so a renamed test file would have left a pointer to nothing. A new
   `test/readme.test.js` reads each bullet and fails when one loses its bold claim, loses its
