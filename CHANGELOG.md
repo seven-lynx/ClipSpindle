@@ -16,6 +16,10 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **52ff8e7** · 2026-12-31 · chore: record the record -
+  The entry for the entry, because this file records every commit and a commit that writes this
+  file needs one line the same way. Proved by `test/changelog.test.js`.
+
 - **5771181** · 2026-12-31 · chore: record the step that added the tag check -
   The record commit for the step above, landed with its own entry so the check that reads
   the history is green on the tip. Proved by `test/changelog.test.js`.
