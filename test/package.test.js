@@ -412,6 +412,65 @@ test('a feature request asks for the verb, and a hole goes somewhere private', (
   assert.doesNotMatch(settings, /url:.*\/issues\/new/, 'with no link that sends a hole to the tracker');
 });
 
+// The pull request template is the third form in the tree and the only one nothing read. It is prose
+// with headings rather than a YAML form, so the reader is the headings and the section each owns. The
+// Verification section is the one that makes a promise instead of asking a question - it says the
+// command, the exit and the counts are copied from the done event's evidence - so it is held to naming
+// the fields that evidence has. A heading dropped in a tidy-up takes its question with it, which is
+// the failure the issue forms were already protected against and this one was not.
+
+/** Every `## ` heading in the template, in the order it appears. */
+const HEADINGS = ['What', 'Why', 'Steps', 'Verification', 'Behavior', 'Docs', 'Refs', 'Ruling'];
+
+/** The template cut into one block per heading, holding the prose under it and nothing else. */
+function templateSections(source) {
+  const found = [];
+  let current = null;
+  for (const line of source.replace(/\r\n/g, '\n').split('\n')) {
+    const heading = /^## (.+)$/.exec(line);
+    if (heading !== null) {
+      current = { heading: heading[1].trim(), lines: [] };
+      found.push(current);
+    } else if (current !== null) {
+      current.lines.push(line);
+    }
+  }
+  return found.map(({ heading, lines }) => ({ heading, body: lines.join('\n').trim() }));
+}
+
+test('the pull request template keeps its eight headings, in order', () => {
+  const form = '.github/pull_request_template.md';
+  assert.ok(exists(form), `${form} is the form a branch is described by`);
+
+  const sections = templateSections(read(form));
+  assert.deepEqual(
+    sections.map(({ heading }) => heading),
+    HEADINGS,
+    'the headings are the eight questions a branch answers, and a body is read against them',
+  );
+
+  // Every heading owns prose: a heading with nothing under it is a question a reviewer asks in the
+  // pull request instead, which is the reply this template exists to save.
+  for (const { heading, body } of sections) {
+    assert.notEqual(body, '', `## ${heading} says what it is asking for`);
+  }
+});
+
+test('the Verification section asks for the evidence a done event carries', () => {
+  const { body } = templateSections(read('.github/pull_request_template.md')).find(
+    ({ heading }) => heading === 'Verification',
+  );
+
+  // The section is filled from the recorded event rather than from memory, so it names the event and
+  // the three fields a reader compares it against: the command, its exit, and what it printed.
+  assert.match(body, /done\s+event/i, 'it names the event the numbers come from');
+  for (const field of ['Verify:', 'exit', 'counts']) {
+    assert.match(body, new RegExp(field.replace(':', '\\s*:'), 'i'), `it asks for the ${field} the event records`);
+  }
+  assert.match(body, /Red-first/i, 'and for the red-first counts, which a green run cannot show');
+  assert.match(body, /A check not run/, 'and says that a check not run says so');
+});
+
 // A green run is a claim, and a claim a reader cannot check is a slogan. What the suite does not
 // prove is the half a person has to know before trusting it, so the README carries the list - and
 // the list is read against the suite rather than believed: a test file that gains a skip and is not

@@ -16,6 +16,15 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** · 2026-12-31 · 53-the-pull-request-and-the-gate-are-what-a-stranger-runs/01-the-pull-request-template-is-read-as-a-form:
+  Read the pull request template as a form —
+  `.github/pull_request_template.md` asks every branch for the eight questions a reviewer needs and
+  was the one form in the tree no code read, so a heading dropped in a tidy-up took its question
+  with it. `test/package.test.js` now parses the template into its headings and the prose each one
+  owns, asserts the eight in order, and holds the Verification section to the `Verify:`, the exit
+  and the counts a done event records. Each of the three mutations — a renamed heading, a dropped
+  field, an empty section — was run and turned the test red. Proved by `npm test`.
+
 - **807c928** · 2026-12-31 · Record the segment merge —
   The merge commit GitHub made for the segment carried no entry, so the changelog check called
   it unrecorded. This entry names it, and the stamp commit that follows fills its hash.
