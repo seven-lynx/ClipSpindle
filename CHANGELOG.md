@@ -16,11 +16,10 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · A tag is a heading a reader can find -
-  The file said a release opens a heading and no test looked: `0.1.0` was named in prose, the tag
-  `v0.1.0` was cut on 2026-12-24, and nothing compared the two. `test/changelog.test.js` reads
-  `git tag --list` and refuses a tag whose version has no heading, proved by a probe tag naming a
-  version no heading carries. Proved by `test/changelog.test.js`.
+- **7f90223** · 2026-12-31 · 48-the-release-exists-on-origin/02-the-changelog-names-every-tag:
+  a tag with no heading is refused - The record commit of the step that added the check that reads
+  `git tag --list` against the headings this file opens.
+  Proved by `test/changelog.test.js`.
 
 - **877af4d** · 2026-12-31 · chore: record the commits this slice has landed -
   The merge main owed, the release page written into the tree, and the two records after it, so the
