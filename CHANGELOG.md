@@ -16,6 +16,14 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** - 2026-12-31 - 54-the-recurrence-is-gated/04-the-segment-close-reads-the-show-it-closed: Read a segment page before closing it -
+  A segment closed on its Definition of done, and the scaffold writes a placeholder sentence that reads
+  like one, so a slice could close on prose nobody wrote. `node scripts/gate.mjs --segment <id>` reads
+  the page, quotes the bullets back, and refuses the scaffold sentence, a Definition of done with no
+  bullet, a bullet naming no command or path, and a page still carrying the scaffold's opening line.
+  `CONTRIBUTING.md` names the check and the ledger one beside it. Proved by `test/package.test.js`,
+  which closes this slice's own page and refuses a fixture carrying the scaffold sentence.
+
 - **pending** - 2026-12-31 - 54-the-recurrence-is-gated/03-a-red-verify-has-a-reason-to-be-red: Refuse a Verify: that cannot start -
   The `cmd` class recurred 100 times after its closure and every row is a command that failed to run
   rather than a work that was never there. `scripts/verify-lint.mjs` reads every step page's `Verify:`
