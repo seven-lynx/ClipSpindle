@@ -3,7 +3,7 @@
 // clone. The walk skips the gate itself and the directories that exist only in one checkout.
 
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -70,6 +70,21 @@ test('CONTRIBUTING names the steps a clone can run', () => {
   assert.match(text, /npm ci/, 'the locked install is named');
   assert.match(text, /npm test/, 'the suite a contributor runs is named');
   assert.match(text, /CHANGELOG\.md/, 'the changelog rule is named');
+});
+
+// The gate is three checks and the page that describes a change described one of them for a while -
+// `npm test` - so a contributor's first branch could be green here and red at the rule. The page now
+// names the gate, and this holds it to naming the command and to that command existing: a page
+// pointing at a script nobody published is the same defect as a page citing a directory nobody has.
+test('CONTRIBUTING names the gate, and the gate it names is here', () => {
+  const text = read('CONTRIBUTING.md');
+  const named = /node scripts\/gate\.mjs/.exec(text);
+  assert.ok(named, `CONTRIBUTING tells a contributor the gate:\n${text.slice(0, 400)}`);
+  assert.ok(existsSync(new URL('../scripts/gate.mjs', import.meta.url)), 'and the gate it names is tracked');
+
+  // The page explains the two checks a clone meets, so a contributor reading a `skip` line knows it
+  // is the expected answer rather than a broken checkout.
+  assert.match(text, /skip/, 'the page says a clone skips the checks it cannot run');
 });
 
 test('a guide citation names the identifier its line carries', () => {

@@ -17,6 +17,16 @@ release opens an `Unreleased` heading above it the same way.
 ### Cross-cutting
 
 - **pending** · 2026-12-31 · 53-the-pull-request-and-the-gate-are-what-a-stranger-runs/
+  03-a-contributor-is-told-the-gate: Tell a contributor the gate —
+  `CONTRIBUTING.md` named `npm ci` and `npm test` and nothing else, so the page that describes a
+  change described one of the three checks a commit is held to. It now names `node scripts/gate.mjs`
+  as the gate, says what a clone sees when the two plan checks are not on the machine (`skip` and
+  the reason), and keeps `npm test` as the half that runs anywhere. `test/citations.test.js` asserts
+  the page names the command, that the script it names is tracked, and that the skip is explained;
+  removing the command or the sentence was run and turned the test red. Proved by
+  `test/citations.test.js`.
+
+- **2f521f7** · 2026-12-31 · 53-the-pull-request-and-the-gate-are-what-a-stranger-runs/
   02-the-gate-is-one-command: State the gate once, in a tracked script —
   The three checks a commit runs were three commands in a rule file a clone does not carry, retyped
   each turn. `scripts/gate.mjs` is the one place they are written: it runs the show, the changelog
