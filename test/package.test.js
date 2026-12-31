@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { PROGRESS_ID, PLATFORM_ID, badgesOf, render } from '../scripts/badges.mjs';
+import { CHECKS, ROOT, gate } from '../scripts/gate.mjs';
 import { platformIds, platformOf, platformProblem, readPlatforms } from '../src/platforms-entry.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
@@ -410,6 +411,117 @@ test('a feature request asks for the verb, and a hole goes somewhere private', (
   assert.match(settings, /^blank_issues_enabled: false$/m, 'the blank issue is off');
   assert.match(settings, ADVISORY, 'and the private channel is offered beside the forms');
   assert.doesNotMatch(settings, /url:.*\/issues\/new/, 'with no link that sends a hole to the tracker');
+});
+
+// The pull request template is the third form in the tree and the only one nothing read. It is prose
+// with headings rather than a YAML form, so the reader is the headings and the section each owns. The
+// Verification section is the one that makes a promise instead of asking a question - it says the
+// command, the exit and the counts are copied from the done event's evidence - so it is held to naming
+// the fields that evidence has. A heading dropped in a tidy-up takes its question with it, which is
+// the failure the issue forms were already protected against and this one was not.
+
+/** Every `## ` heading in the template, in the order it appears. */
+const HEADINGS = ['What', 'Why', 'Steps', 'Verification', 'Behavior', 'Docs', 'Refs', 'Ruling'];
+
+/** The template cut into one block per heading, holding the prose under it and nothing else. */
+function templateSections(source) {
+  const found = [];
+  let current = null;
+  for (const line of source.replace(/\r\n/g, '\n').split('\n')) {
+    const heading = /^## (.+)$/.exec(line);
+    if (heading !== null) {
+      current = { heading: heading[1].trim(), lines: [] };
+      found.push(current);
+    } else if (current !== null) {
+      current.lines.push(line);
+    }
+  }
+  return found.map(({ heading, lines }) => ({ heading, body: lines.join('\n').trim() }));
+}
+
+test('the pull request template keeps its eight headings, in order', () => {
+  const form = '.github/pull_request_template.md';
+  assert.ok(exists(form), `${form} is the form a branch is described by`);
+
+  const sections = templateSections(read(form));
+  assert.deepEqual(
+    sections.map(({ heading }) => heading),
+    HEADINGS,
+    'the headings are the eight questions a branch answers, and a body is read against them',
+  );
+
+  // Every heading owns prose: a heading with nothing under it is a question a reviewer asks in the
+  // pull request instead, which is the reply this template exists to save.
+  for (const { heading, body } of sections) {
+    assert.notEqual(body, '', `## ${heading} says what it is asking for`);
+  }
+});
+
+test('the Verification section asks for the evidence a done event carries', () => {
+  const { body } = templateSections(read('.github/pull_request_template.md')).find(
+    ({ heading }) => heading === 'Verification',
+  );
+
+  // The section is filled from the recorded event rather than from memory, so it names the event and
+  // the three fields a reader compares it against: the command, its exit, and what it printed.
+  assert.match(body, /done\s+event/i, 'it names the event the numbers come from');
+  for (const field of ['Verify:', 'exit', 'counts']) {
+    assert.match(body, new RegExp(field.replace(':', '\\s*:'), 'i'), `it asks for the ${field} the event records`);
+  }
+  assert.match(body, /Red-first/i, 'and for the red-first counts, which a green run cannot show');
+  assert.match(body, /A check not run/, 'and says that a check not run says so');
+});
+
+// The gate is three checks and it was three commands in a rule file no clone carries, retyped each
+// turn. `scripts/gate.mjs` states them once. What a test can hold is the half that fails silently: a
+// script that prints a green line over a check that returned non-zero is worse than no script, so the
+// reader here is the exit code and the words, not the code path.
+
+test('the gate runs the three checks in the order the rules give', () => {
+  assert.ok(exists('scripts/gate.mjs'), 'the gate is a tracked script rather than a rule');
+  assert.deepEqual(
+    CHECKS.map(({ name }) => name),
+    ['guard', 'changelog', 'test'],
+    'the show, then the changelog, then the suite - the order a failing run is read in',
+  );
+  for (const check of CHECKS) assert.ok(check.why !== '', `${check.name} says what it proves`);
+});
+
+test('a check that fails turns the gate red and is named', () => {
+  // A stubbed spawn: the test is the reading of the exit, not a second copy of the checks it runs.
+  // `changelog` is the one that goes red; the other two answer clean. The stub reads the argv the
+  // script builds, so it fails for the same reason the real tool would.
+  const spawn = (command, args) => {
+    if (args?.some((arg) => String(arg).includes('gate-changelog'))) return { status: 1, stdout: '' };
+    return { status: 0, stdout: '\u2139 tests 3\n\u2139 fail 0\n' };
+  };
+
+  // The two local scripts are passed as the paths the caller would pass. They are named from the
+  // tree rather than written out, because this file is published and the directory is not.
+  const tools = {
+    guard: join(ROOT, 'test', 'fixtures', 'gate-guard.mjs'),
+    changelog: join(ROOT, 'test', 'fixtures', 'gate-changelog.mjs'),
+  };
+  const result = gate(ROOT, { spawn, tools });
+  assert.equal(result.code, 1, 'one red check is a red gate');
+  assert.ok(
+    result.lines.some((text) => /^no\s+changelog\b/.test(text)),
+    `the failing check is named in its own line:\n${result.lines.join('\n')}`,
+  );
+  assert.match(result.lines.at(-1), /changelog failed/, 'and the verdict says which one stopped the commit');
+});
+
+test('a check whose tree is not here says skip, and the gate is green over what it ran', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-gate-'));
+  try {
+    const result = gate(dir, { spawn: () => ({ status: 0, stdout: '' }) });
+    const skipped = result.lines.filter((text) => /^skip\b/.test(text));
+    assert.equal(skipped.length, 3, `an empty tree skips every check it cannot run:\n${result.lines.join('\n')}`);
+    assert.equal(result.code, 0, 'nothing that ran failed, so the gate is green and says what it skipped');
+    assert.match(result.lines.at(-1), /0 check\(s\) run, 3 skipped/, 'and the count makes the gap visible');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // A green run is a claim, and a claim a reader cannot check is a slogan. What the suite does not

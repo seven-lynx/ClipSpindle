@@ -16,6 +16,36 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** · 2026-12-31 · 53-the-pull-request-and-the-gate-are-what-a-stranger-runs/
+  03-a-contributor-is-told-the-gate: Tell a contributor the gate —
+  `CONTRIBUTING.md` named `npm ci` and `npm test` and nothing else, so the page that describes a
+  change described one of the three checks a commit is held to. It now names `node scripts/gate.mjs`
+  as the gate, says what a clone sees when the two plan checks are not on the machine (`skip` and
+  the reason), and keeps `npm test` as the half that runs anywhere. `test/citations.test.js` asserts
+  the page names the command, that the script it names is tracked, and that the skip is explained;
+  removing the command or the sentence was run and turned the test red. Proved by
+  `test/citations.test.js`.
+
+- **2f521f7** · 2026-12-31 · 53-the-pull-request-and-the-gate-are-what-a-stranger-runs/
+  02-the-gate-is-one-command: State the gate once, in a tracked script —
+  The three checks a commit runs were three commands in a rule file a clone does not carry, retyped
+  each turn. `scripts/gate.mjs` is the one place they are written: it runs the show, the changelog
+  and the suite in the rules' order, prints one line each with that command's own exit, and exits 1
+  naming the first that failed. A check whose tree is not here - a clone with no show, or no tool
+  beside it - says `skip` and the reason rather than failing a gate nobody there can complete, and
+  the verdict counts what actually ran. A test reads the order, runs the gate with a stubbed red
+  check and asserts the red gate and the name, and runs it over an empty tree to assert the skip is
+  visible. Proved by `test/package.test.js`.
+
+- **6ca4fcc** · 2026-12-31 · 53-the-pull-request-and-the-gate-are-what-a-stranger-runs/
+  01-the-pull-request-template-is-read-as-a-form: Read the pull request template as a form —
+  `.github/pull_request_template.md` asks every branch for the eight questions a reviewer needs and
+  was the one form in the tree no code read, so a heading dropped in a tidy-up took its question
+  with it. `test/package.test.js` now parses the template into its headings and the prose each one
+  owns, asserts the eight in order, and holds the Verification section to the `Verify:`, the exit
+  and the counts a done event records. Each of the three mutations - a renamed heading, a dropped
+  field, an empty section - was run and turned the test red. Proved by `test/package.test.js`.
+
 - **807c928** · 2026-12-31 · Record the segment merge —
   The merge commit GitHub made for the segment carried no entry, so the changelog check called
   it unrecorded. This entry names it, and the stamp commit that follows fills its hash.
