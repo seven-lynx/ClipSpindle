@@ -16,6 +16,11 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** · 2026-12-31 · Record the commit that checks the honesty list —
+  The entry for `b80c82d` carried a title that paraphrased the commit's subject, so the changelog
+  check could not match the two and called the commit unrecorded. The entry now repeats the
+  subject, and is stamped. Proved by `test/changelog.test.js`.
+
 - **b80c82d** · 2026-12-31 · Check the honesty list a green run cannot prove —
   `README.md`'s "what a green run does not prove" section is five paragraphs claiming a test and a
   reason, and nothing read it, so a renamed test file would have left a pointer to nothing. A new
