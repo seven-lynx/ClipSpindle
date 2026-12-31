@@ -16,36 +16,47 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** - 2026-12-31 - 54-the-recurrence-is-gated/04-the-segment-close-reads-the-show-it-closed: Read a segment page before closing it -
-  A segment closed on its Definition of done, and the scaffold writes a placeholder sentence that reads
-  like one, so a slice could close on prose nobody wrote. `node scripts/gate.mjs --segment <id>` reads
-  the page, quotes the bullets back, and refuses the scaffold sentence, a Definition of done with no
-  bullet, a bullet naming no command or path, and a page still carrying the scaffold's opening line.
-  `CONTRIBUTING.md` names the check and the ledger one beside it. Proved by `test/package.test.js`,
-  which closes this slice's own page and refuses a fixture carrying the scaffold sentence.
+- **pending** · 2026-12-31 · Record the segment’s commits -
+  The four entries this slice wrote named their steps and the shape the file keeps: one waiting
+  hash, the separator this file uses, and every line inside the house width. This commit fills
+  f31d9d9 in and carries itself. Proved by `test/changelog.test.js`.
 
-- **pending** - 2026-12-31 - 54-the-recurrence-is-gated/03-a-red-verify-has-a-reason-to-be-red: Refuse a Verify: that cannot start -
-  The `cmd` class recurred 100 times after its closure and every row is a command that failed to run
-  rather than a work that was never there. `scripts/verify-lint.mjs` reads every step page's `Verify:`
-  and refuses the shapes that cannot start: a bare `cd` with nothing chained, a `cd` that climbs out
-  of the tree, and a node call naming a file the tree does not carry. It also found eleven pages
-  carrying the same `Verify:` line twice, collapsed to one. Proved by `test/reliability.test.js`,
-  which runs the linter over the show and over a fixture that climbs out.
+- **f31d9d9** · 2026-12-31 · 54-the-recurrence-is-gated/04-the-segment-close-reads-the-show:
+  it-closed: Read the page - A segment closed on its Definition of done, and the scaffold writes a
+  placeholder sentence that reads like one, so a slice could close on prose nobody wrote.
+  `node scripts/gate.mjs --segment <id>` reads the page, quotes the bullets back, and refuses the
+  scaffold sentence, a Definition of done with no bullet, a bullet naming no command or path, and a
+  page still carrying the scaffold's opening line. `CONTRIBUTING.md` names the check and the
+  ledger one beside it. Proved by `test/package.test.js`, which closes this slice's own page and
+  refuses a fixture carrying the scaffold sentence.
 
-- **pending** - 2026-12-31 - 54-the-recurrence-is-gated/02-the-gate-is-where-the-rules-say: Prove the gate as a command -
-  `test/package.test.js` read the gate as a function, so the entry point - the flag, the spawn, the
-  exit - was the half nobody held, and `scripts/gate.mjs` carried two statements on one line where the
-  gate is invoked. A test now spawns `node scripts/gate.mjs` and reads a line per check and the
-  trailing verdict; a second names a tools directory whose guard exits 1 and reads exit 1 with
-  `no guard` rather than a stack trace. Proved by `test/package.test.js`.
+- **4d988f3** · 2026-12-31 · 54-the-recurrence-is-gated/03-a-red-verify-has-a-reason-to-be-red:
+  Refuse a dead
+  verify - The `cmd` class recurred 100 times after its closure and every row is a command that
+  failed to run rather than a work that was never there. `scripts/verify-lint.mjs` reads every
+  step page's `Verify:` and refuses the shapes that cannot start: a bare `cd` with nothing
+  chained, a `cd` that climbs out of the tree, and a node call naming a file the tree does not
+  carry. It also found eleven pages carrying the same `Verify:` line twice, now one. Proved by
+  `test/reliability.test.js`, which runs the linter over the show and over a fixture that climbs
+  out.
 
-- **pending** - 2026-12-31 - 54-the-recurrence-is-gated/01-the-ledger-is-committed: Publish the retro ledger and hold it -
-  The rows this tree wrote sat in a profile ledger outside every clone, so `claim` (56) and `cmd` (100)
-  kept recurring past their closures while `npm test` could read none of it. `docs/retro-ledger.jsonl` is
-  those rows, in the profile order, and `scripts/retro-check.mjs` is the spine run against the file: an
-  id read twice, a class or cost outside the vocabulary, an occurrence with no evidence, a close with no
-  rung are each named by line and id. Proved by `test/reliability.test.js`, which runs the published file
-  green and a copy carrying a repeated id red.
+- **4a835f7** · 2026-12-31 · 54-the-recurrence-is-gated/02-the-gate-is-where-the-rules-say: Prove
+  the
+  gate as a command - `test/package.test.js` read the gate as a function, so the entry point - the
+  flag, the spawn, the exit - was the half nobody held, and `scripts/gate.mjs` carried two
+  statements on one line where the gate is invoked. A test now spawns `node scripts/gate.mjs` and
+  reads a line per check and the trailing verdict; a second names a tools directory whose guard
+  exits 1 and reads exit 1 with `no guard` rather than a stack trace. Proved by
+  `test/package.test.js`.
+
+- **a3ea7fd** · 2026-12-31 · 54-the-recurrence-is-gated/01-the-ledger-is-committed: Publish the
+  ledger - The rows this tree wrote sat in a profile ledger outside every clone, so `claim` (56)
+  and `cmd` (100) kept recurring past their closures while `npm test` could read none of it.
+  `docs/retro-ledger.jsonl` is those rows, in the profile order, and `scripts/retro-check.mjs` is
+  the spine run against the file: an id read twice, a class or cost outside the vocabulary, an
+  occurrence with no evidence, a close with no rung are each named by line and id. Proved by
+  `test/reliability.test.js`, which runs the published file green and a copy carrying a repeated
+  id red.
 
 - **57a828c** · 2026-12-31 · Merge pull request 58 from
   seven-lynx/feat/53-the-gate-a-stranger-runs — the merge that put the gate segment on main, with
