@@ -9,11 +9,15 @@
 // states no test can reach with a real model.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
+import { check as checkLedger } from '../scripts/retro-check.mjs';
 import { BACKEND_METHODS, BackendError } from '../src/backends/index.js';
 import { createMockBackend } from '../src/backends/mock.js';
 import { BACKEND_NAMES } from '../src/backends/select.js';
@@ -37,6 +41,8 @@ import {
   resolveProfile,
 } from '../src/profiles.js';
 import { readProject } from '../src/project.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 import { render as renderStatus, status } from '../src/status.js';
 import { updateScene } from '../src/storyboard.js';
 
@@ -536,3 +542,52 @@ test('a resumed run appends to the lines already there, and a log that will not 
 });
 
 
+
+// The retro ledger, published. The fold that counts recurrences lives in a profile outside every
+// clone, so the rows this tree wrote are tracked in `docs/retro-ledger.jsonl` and held by
+// `scripts/retro-check.mjs` - the spine's rules, run against the file rather than against a memory.
+// A repeated id is the case that matters: the fold keys on it, so a second row under one id is a
+// record the summary counts twice, which is how a class looked closed while it was still open.
+
+test('the published retro ledger is green, and a repeated id turns the check red', () => {
+  const ledger = readFileSync(join(ROOT, 'docs', 'retro-ledger.jsonl'), 'utf8');
+  const green = checkLedger(ledger);
+  assert.deepEqual(green.findings, [], 'the published ledger holds the spine');
+  assert.ok(green.rows > 0, 'the ledger carries rows');
+
+  const rows = ledger.split('\n').filter((line) => line.trim() !== '');
+  const repeated = `${rows.join('\n')}\n${rows[0]}\n`;
+  const red = checkLedger(repeated);
+  assert.equal(red.findings.length, 1, 'one row, one finding');
+  assert.match(red.findings[0].why, /^id already read at line 1$/, 'the finding names the first line');
+  assert.equal(red.findings[0].id, JSON.parse(rows[0]).id, 'and the id it repeats');
+
+  const sparse = checkLedger('{"v":1,"event":"occurrence","id":"RET-1","at":"2026-12-31T00:00:00.000Z"}\n');
+  assert.deepEqual(
+    sparse.findings.map((finding) => finding.why),
+    ['no class', 'an occurrence says no what', 'an occurrence carries no evidence'],
+    'a row missing what the fold reads is named field by field',
+  );
+});
+
+test('the retro checker runs as a command over this tree', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-retro-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const copy = join(dir, 'retro-ledger.jsonl');
+  writeFileSync(copy, readFileSync(join(ROOT, 'docs', 'retro-ledger.jsonl')));
+
+  const ok = spawnSync(process.execPath, [join(ROOT, 'scripts', 'retro-check.mjs'), '--file', copy], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  assert.equal(ok.status, 0, ok.stderr);
+  assert.match(ok.stdout, /^ok\s+read \d+ row\(s\), \d+ id\(s\), from docs\/retro-ledger\.jsonl$/m);
+
+  writeFileSync(copy, `${readFileSync(copy, 'utf8')}${readFileSync(join(ROOT, 'docs', 'retro-ledger.jsonl'), 'utf8').split('\n')[0]}\n`);
+  const no = spawnSync(process.execPath, [join(ROOT, 'scripts', 'retro-check.mjs'), '--file', copy], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  });
+  assert.equal(no.status, 1, 'a repeated id exits 1');
+  assert.match(no.stderr, /id already read at line 1/);
+});

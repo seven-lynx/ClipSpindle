@@ -16,6 +16,14 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** - 2026-12-31 - 54-the-recurrence-is-gated/01-the-ledger-is-committed: Publish the retro ledger and hold it -
+  The rows this tree wrote sat in a profile ledger outside every clone, so `claim` (56) and `cmd` (100)
+  kept recurring past their closures while `npm test` could read none of it. `docs/retro-ledger.jsonl` is
+  those rows, in the profile order, and `scripts/retro-check.mjs` is the spine run against the file: an
+  id read twice, a class or cost outside the vocabulary, an occurrence with no evidence, a close with no
+  rung are each named by line and id. Proved by `test/reliability.test.js`, which runs the published file
+  green and a copy carrying a repeated id red.
+
 - **57a828c** · 2026-12-31 · Merge pull request 58 from
   seven-lynx/feat/53-the-gate-a-stranger-runs — the merge that put the gate segment on main, with
   the pull request template read as a form, scripts/gate.mjs stating the three checks once, and
