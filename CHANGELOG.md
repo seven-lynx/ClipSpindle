@@ -16,6 +16,13 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** - 2026-12-31 - 54-the-recurrence-is-gated/02-the-gate-is-where-the-rules-say: Prove the gate as a command -
+  `test/package.test.js` read the gate as a function, so the entry point - the flag, the spawn, the
+  exit - was the half nobody held, and `scripts/gate.mjs` carried two statements on one line where the
+  gate is invoked. A test now spawns `node scripts/gate.mjs` and reads a line per check and the
+  trailing verdict; a second names a tools directory whose guard exits 1 and reads exit 1 with
+  `no guard` rather than a stack trace. Proved by `test/package.test.js`.
+
 - **pending** - 2026-12-31 - 54-the-recurrence-is-gated/01-the-ledger-is-committed: Publish the retro ledger and hold it -
   The rows this tree wrote sat in a profile ledger outside every clone, so `claim` (56) and `cmd` (100)
   kept recurring past their closures while `npm test` could read none of it. `docs/retro-ledger.jsonl` is

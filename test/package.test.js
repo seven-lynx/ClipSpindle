@@ -5,6 +5,7 @@
 // `npm test` meaningful from the first commit instead of green by absence.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -660,4 +661,38 @@ test('a page naming a platform the entry has not got is refused, and one that ha
   assert.equal(platformProblem('# A step\n\nno header\n', entry), null, 'a page stating none is not refused');
   assert.match(platformProblem(page('node'), entry), /not a platform id/, 'an id it has not got is refused');
   assert.match(platformProblem(page('node'), entry), /"web"/, 'and the sentence names the ids it does have');
+});
+
+// A gate is a command before it is a function. The three tests above read `gate()`; these read the
+// process, because the half a stranger hits is the entry point - a flag parsed into a variable, a
+// spawn that throws, an exit code - and none of that is visible from the function.
+
+test('the gate runs as a command, and its last line is the verdict', () => {
+  const run = spawnSync(process.execPath, [join(ROOT, 'scripts', 'gate.mjs')], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 300000,
+  });
+  // `npm test` inside the gate is the suite that is running this test, so the child is held to the
+  // verdict rather than to the exit: a red exit here is the suite it re-ran, not the entry point.
+  const out = `${run.stdout}${run.stderr}`;
+  assert.match(out, /^gate: \d+ check\(s\) run, \d+ skipped, .*$/m, `a verdict line is printed:\n${out}`);
+  assert.match(out, /^(ok|no|skip)\s+(guard|changelog|test)\b/m, 'and one line per check');
+});
+
+test('a named tools directory that goes red is an exit, not a crash', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-gate-tools-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'guard.mjs'), 'process.exit(1);\n');
+  writeFileSync(join(dir, 'changelog.mjs'), 'process.exit(0);\n');
+
+  const run = spawnSync(process.execPath, [join(ROOT, 'scripts', 'gate.mjs'), `--tools=${dir}`], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 300000,
+  });
+  const out = `${run.stdout}${run.stderr}`;
+  assert.equal(run.status, 1, `a red guard is exit 1, not a stack trace:\n${out}`);
+  assert.match(out, /^no\s+guard\b/m, 'the check is named');
+  assert.match(out, /^gate: guard failed \(exit 1\)/m, 'and the verdict says which one');
 });

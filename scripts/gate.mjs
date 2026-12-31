@@ -83,7 +83,8 @@ export function counts(output) {
  * still decided by the first that failed.
  */
 export function gate(root = ROOT, { spawn = spawnSync, tools = {} } = {}) {
-  const results = CHECKS.map((check) => runCheck(check, root, { spawn, tools }));  const lines = results.map((result) =>
+  const results = CHECKS.map((check) => runCheck(check, root, { spawn, tools }));
+  const lines = results.map((result) =>
     result.skipped
       ? line('skip', result.name, result.detail)
       : line(result.code === 0 ? 'ok' : 'no', result.name, result.detail),
