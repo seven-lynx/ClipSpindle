@@ -21,6 +21,12 @@ release opens an `Unreleased` heading above it the same way.
   commit exists. This one fills in the hashes and lands its own entry in the same change.
   Proved by `test/changelog.test.js`.
 
+- **35f35ea** · 2026-12-31 · Merge pull request 57 from seven-lynx/rebuild-52 —
+  The segment arrives in this squash merge: a `Verify:` line a command prompt cannot run is
+  refused as one `ok`/`no` line, a page naming a platform id the entry has not got is refused by
+  a test, and a record names the branch it read on both sides of its `Verify:`.
+  Proved by `test/citations.test.js`.
+
 - **b3643c7** · 2026-12-31 · Publish the segment count —
   The segment closes at 46 of 46, so the count badge and the entry it is drawn from move
   together; `scripts/badges.mjs` wrote both, and `test/package.test.js` proves the committed
