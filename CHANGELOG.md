@@ -16,7 +16,12 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · Record the segment's commits —
+- **807c928** · 2026-12-31 · Record the segment merge —
+  The merge commit GitHub made for the segment carried no entry, so the changelog check called
+  it unrecorded. This entry names it, and the stamp commit that follows fills its hash.
+  Proved by `test/changelog.test.js`.
+
+- **7e67ce5** · 2026-12-31 · Record the segment's commits —
   The entries for the commits above name their subjects, and a hash cannot be written before the
   commit exists. This one fills in the hashes and lands its own entry in the same change.
   Proved by `test/changelog.test.js`.
