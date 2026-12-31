@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { PROGRESS_ID, PLATFORM_ID, badgesOf, render } from '../scripts/badges.mjs';
+import { CHECKS, ROOT, gate } from '../scripts/gate.mjs';
 import { platformIds, platformOf, platformProblem, readPlatforms } from '../src/platforms-entry.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
@@ -469,6 +470,58 @@ test('the Verification section asks for the evidence a done event carries', () =
   }
   assert.match(body, /Red-first/i, 'and for the red-first counts, which a green run cannot show');
   assert.match(body, /A check not run/, 'and says that a check not run says so');
+});
+
+// The gate is three checks and it was three commands in a rule file no clone carries, retyped each
+// turn. `scripts/gate.mjs` states them once. What a test can hold is the half that fails silently: a
+// script that prints a green line over a check that returned non-zero is worse than no script, so the
+// reader here is the exit code and the words, not the code path.
+
+test('the gate runs the three checks in the order the rules give', () => {
+  assert.ok(exists('scripts/gate.mjs'), 'the gate is a tracked script rather than a rule');
+  assert.deepEqual(
+    CHECKS.map(({ name }) => name),
+    ['guard', 'changelog', 'test'],
+    'the show, then the changelog, then the suite - the order a failing run is read in',
+  );
+  for (const check of CHECKS) assert.ok(check.why !== '', `${check.name} says what it proves`);
+});
+
+test('a check that fails turns the gate red and is named', () => {
+  // A stubbed spawn: the test is the reading of the exit, not a second copy of the checks it runs.
+  // `changelog` is the one that goes red; the other two answer clean. The stub reads the argv the
+  // script builds, so it fails for the same reason the real tool would.
+  const spawn = (command, args) => {
+    if (args?.some((arg) => String(arg).includes('gate-changelog'))) return { status: 1, stdout: '' };
+    return { status: 0, stdout: '\u2139 tests 3\n\u2139 fail 0\n' };
+  };
+
+  // The two local scripts are passed as the paths the caller would pass. They are named from the
+  // tree rather than written out, because this file is published and the directory is not.
+  const tools = {
+    guard: join(ROOT, 'test', 'fixtures', 'gate-guard.mjs'),
+    changelog: join(ROOT, 'test', 'fixtures', 'gate-changelog.mjs'),
+  };
+  const result = gate(ROOT, { spawn, tools });
+  assert.equal(result.code, 1, 'one red check is a red gate');
+  assert.ok(
+    result.lines.some((text) => /^no\s+changelog\b/.test(text)),
+    `the failing check is named in its own line:\n${result.lines.join('\n')}`,
+  );
+  assert.match(result.lines.at(-1), /changelog failed/, 'and the verdict says which one stopped the commit');
+});
+
+test('a check whose tree is not here says skip, and the gate is green over what it ran', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-gate-'));
+  try {
+    const result = gate(dir, { spawn: () => ({ status: 0, stdout: '' }) });
+    const skipped = result.lines.filter((text) => /^skip\b/.test(text));
+    assert.equal(skipped.length, 3, `an empty tree skips every check it cannot run:\n${result.lines.join('\n')}`);
+    assert.equal(result.code, 0, 'nothing that ran failed, so the gate is green and says what it skipped');
+    assert.match(result.lines.at(-1), /0 check\(s\) run, 3 skipped/, 'and the count makes the gap visible');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // A green run is a claim, and a claim a reader cannot check is a slogan. What the suite does not
