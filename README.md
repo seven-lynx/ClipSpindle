@@ -133,6 +133,7 @@ Every action has a command, and each one is a thin verb over the engine in `src/
 | `init <name>` | Create a project: `project.yaml`, `brief.md`, the media directories, a template's storyboard. |
 | `plan [dir]` | Draft `storyboard.yaml` from the brief in `brief.md`, or from a markdown script with `--script`. |
 | `validate [dir]` | Report what stands between a project and a run. |
+| `verify <page>` | Read a step page's `Verify:` line the way `cmd.exe` will run it. |
 | `status [dir]` | Name the project, the setting that won in each layer, and each scene's asset. |
 | `generate [dir]` | Fill the scenes a job still owes, recording what produced each asset. |
 | `approve <scene>` | Set a scene `ready` and record the digest and the size of the file it names, so an approval is a fact about bytes. Name the project first if it is not this directory. |

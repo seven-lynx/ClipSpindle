@@ -8,6 +8,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
+import { describeVerify, verifyLine, verifyProblem } from '../src/verify.js';
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(ROOT, rel), 'utf8');
 
@@ -78,4 +80,32 @@ test('a guide citation names the identifier its line carries', () => {
   assert.ok(cited.length > 0, 'the guide names an identifier beside the file it lives in');
   assert.ok(cited.includes('DEFAULT_RENDERER'), 'the default renderer is cited by name');
   assert.ok(cited.includes('SCHEMA_VERSION'), 'the schema version is cited by name');
+});
+
+// A `Verify:` runs through `cmd.exe`, so the line is a command and nothing else. Backticks around a
+// test file are markdown, and a page carrying them was refused only when its step came up in the
+// order - five pages rewritten by hand before this reader existed.
+test('a Verify line is read as the shell will run it, and markdown is refused', () => {
+  const page = (line) => `# A step\n\nid: s/01\n\nOwns: src/x.js\nDone means: the thing.\nVerify: ${line}\n`;
+  assert.equal(verifyLine(page('node --test test/x.test.js')), 'node --test test/x.test.js', 'the line is the command');
+  assert.equal(verifyLine('# A step\n\nVerify:\n'), '', 'an empty tail is the empty command');
+  assert.equal(verifyLine('# A step\n\nno verify here\n'), null, 'a page with no line says so');
+
+  assert.equal(verifyProblem(page('node --test test/x.test.js')), null, 'a plain command is a command');
+  assert.equal(verifyProblem(page('node --test test/x.test.js && node scripts/check.mjs')), null, 'and so is a chain');
+  assert.notEqual(verifyProblem(page('`node --test test/x.test.js`')), null, 'a backtick is refused');
+  assert.match(verifyProblem(page('`node --test test/x.test.js`')), /backtick/, 'a backtick is named');
+  assert.match(verifyProblem(page('**node --test test/x.test.js**')), /emphasis/, 'so is emphasis');
+  assert.match(verifyProblem(page('node --test test/x.test.js <<EOF')), /here-string/, 'and a here-string');
+  assert.match(verifyProblem(page('-')), /placeholder/, 'and an unfilled scaffold');
+  assert.match(verifyProblem('# A step\n\nno verify here\n'), /no Verify: line/, 'and a page with no line at all');
+});
+
+test('a Verify refusal is one line a script can read', () => {
+  const ok = describeVerify('seg/01', '# A step\n\nVerify: node --test test/x.test.js\n');
+  assert.deepEqual(ok, { line: 'ok seg/01', code: 0 }, 'a runnable page is ok, and says nothing more');
+  const bad = describeVerify('seg/01', '# A step\n\nVerify: `node --test test/x.test.js`\n');
+  assert.equal(bad.code, 1, 'a page the prompt cannot run exits 1');
+  assert.ok(bad.line.startsWith('no seg/01: '), 'and the line opens with the id it refused');
+  assert.match(bad.line, /backtick/, 'and says which character stopped it');
 });
