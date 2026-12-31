@@ -16,6 +16,11 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** · 2026-12-31 · Record the segment's commits —
+  The entries for the commits above name their subjects, and a hash cannot be written before the
+  commit exists. This one fills in the hashes and lands its own entry in the same change.
+  Proved by `test/changelog.test.js`.
+
 - **b3643c7** · 2026-12-31 · Publish the segment count —
   The segment closes at 46 of 46, so the count badge and the entry it is drawn from move
   together; `scripts/badges.mjs` wrote both, and `test/package.test.js` proves the committed
