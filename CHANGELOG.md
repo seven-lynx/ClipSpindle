@@ -16,6 +16,10 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **5771181** · 2026-12-31 · chore: record the step that added the tag check -
+  The record commit for the step above, landed with its own entry so the check that reads
+  the history is green on the tip. Proved by `test/changelog.test.js`.
+
 - **7f90223** · 2026-12-31 · 48-the-release-exists-on-origin/02-the-changelog-names-every-tag:
   a tag with no heading is refused - The record commit of the step that added the check that reads
   `git tag --list` against the headings this file opens.
