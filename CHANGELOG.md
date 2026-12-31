@@ -2,6 +2,15 @@
 
 ### Cross-cutting
 
+- **pending** · 2026-12-31 · 48-the-release-exists-on-origin/03-the-package-names-the-version-it-
+  ships: the command line prints the version it ships - `--version` prints the number `package.json`
+  states, read from the file rather than typed a second time in `bin/clipspindle.js`, so a report
+  can quote one number and a release has one place to move it. Proved by `test/package.test.js`.
+
+- **4973d8c** · 2026-12-31 · chore: wrap the entry that names the tag check - The entry above the
+  tag check's own was wider than the house line length, so this commit wraps it and records itself.
+  Proved by `test/changelog.test.js`.
+
 - **7f90223** · 2026-12-31 · 48-the-release-exists-on-origin/02-the-changelog-names-every-tag:
   a tag with no heading is refused - The commit that landed the tag check.
   The commit that landed the tag check. Proved by `test/changelog.test.js`.

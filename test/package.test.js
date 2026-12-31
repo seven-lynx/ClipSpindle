@@ -478,6 +478,19 @@ test('the Verification section asks for the evidence a done event carries', () =
 // script that prints a green line over a check that returned non-zero is worse than no script, so the
 // reader here is the exit code and the words, not the code path.
 
+test('the command line prints the version it ships', () => {
+  const doc = JSON.parse(read('package.json'));
+  const run = spawnSync(process.execPath, [join(ROOT, 'bin', 'clipspindle.js'), '--version'], {
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, `--version exits 0: ${run.stderr}`);
+  assert.equal(
+    run.stdout.trim(),
+    doc.version,
+    'the version printed is the one package.json states, so nobody types the number twice',
+  );
+});
+
 test('the gate runs the three checks in the order the rules give', () => {
   assert.ok(exists('scripts/gate.mjs'), 'the gate is a tracked script rather than a rule');
   assert.deepEqual(
