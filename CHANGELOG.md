@@ -16,6 +16,22 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **38ff9f0** · 2026-12-31 · Record the stamp of the stamp -
+  Fills the hash of `487ac9a` and carries itself, which is the second pass a file takes when its own
+  stamp lands after it. Proved by `test/changelog.test.js`.
+
+- **pending** · 2026-12-31 · Record the #59 merge -
+  The merge commit `1a775b9` that landed segment 54 as "Merge pull request #59 from
+  seven-lynx/feat/54-the-recurrence-is-gated" is recorded here, because a merge commit carries no
+  entry of its own and the changelog check would otherwise call it unrecorded. Proved by
+  `test/changelog.test.js`.
+
+- **pending** · 2026-12-31 · Record the release the tag already points at -
+  `test/release.test.js` reads `docs/release-notes/v0.1.0.md`, and the file was not in the tree, so
+  the one page v0.1.0 published had no copy a clone could read. The release body is now written to
+  that path, byte for byte, and the test that reads it passes on the file rather than on nothing.
+  Proved by `test/release.test.js`.
+
 - **487ac9a** · 2026-12-31 · Record the stamp -
   Fills the hash of the commit before it, and carries itself. Proved by `test/changelog.test.js`.
 
