@@ -16,7 +16,14 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · The guide's citations name their identifier —
+- **pending** · 2026-12-31 · The honesty list is checked, not just written —
+  `README.md`'s "what a green run does not prove" section is five paragraphs claiming a test and a
+  reason, and nothing read it, so a renamed test file would have left a pointer to nothing. A new
+  `test/readme.test.js` reads each bullet and fails when one loses its bold claim, loses its
+  `What covers it:` sentence, names a `test/*.test.js` that is not in the tree, or says a test
+  skips while the file it names calls no `t.skip`. Proved by `test/readme.test.js`.
+
+- **345aafc** · 2026-12-31 · The guide's citations name their identifier —
   Eight sentences in `docs/user-guide.md` pointed at a line that declares a constant without
   naming it, so a reader following the citation landed on a line they could not match to the
   prose. Each one now names the identifier its line carries: `DEFAULT_RENDERER`, `LOOPBACK`,

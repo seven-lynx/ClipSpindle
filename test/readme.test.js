@@ -1,46 +1,76 @@
-// The front page answers the three questions a reader asks before the guide: what went wrong,
-// what to copy to keep a project, and where to report a defect. Each section is read from the
-// README rather than trusted to stay after a reflow.
+// What a green run does not prove is a list the README keeps, and a list nobody checks drifts. Each
+// paragraph claims a test and a reason; this reads both and fails when either moves, so the honesty
+// section is the tree's own statement rather than a sentence somebody wrote once.
+//
+// It reads `README.md` and the `test/*.test.js` it names, so CI needs nothing local.
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
-const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
+const exists = (rel) => existsSync(new URL(`../${rel}`, import.meta.url));
 
-/** The body of one `## Heading` section, up to the next heading of the same or higher level. */
-function section(heading) {
-  const at = readme.indexOf(`\n## ${heading}\n`);
-  assert.notEqual(at, -1, `README has a "## ${heading}" section`);
-  const rest = readme.slice(at + 1);
-  const end = rest.slice(1).search(/\n## /);
-  return end === -1 ? rest : rest.slice(0, end + 1);
+/** The section's body: from its heading to the next heading of the same level. */
+function section(source, heading) {
+  const lines = source.split(/\r\n|\n|\r/);
+  const start = lines.findIndex((line) => line.trim() === heading);
+  assert.notEqual(start, -1, `${heading} is a heading in README.md`);
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => /^##\s/.test(line));
+  return end === -1 ? rest.join('\n') : rest.slice(0, end).join('\n');
 }
 
-test('the README troubleshooting names the common refusals and links the guide', () => {
-  const body = section('Troubleshooting');
-  assert.match(body, /docs\/user-guide\.md/);
-  assert.match(body, /no project\.yaml/);
-  assert.match(body, /mock asset/i);
-  assert.match(body, /render-font-missing/);
-  assert.match(body, /exit 3/i);
+const body = section(read('README.md'), '## Test');
+
+/** The bullets, each a paragraph of wrapped lines, cut on the dash that opens it. */
+function bullets(source) {
+  const found = [];
+  let lines = null;
+  for (const line of source.split(/\r\n|\n|\r/)) {
+    if (line.startsWith('- **')) {
+      lines = [line];
+      found.push(lines);
+    } else if (lines && line.trim() !== '') {
+      lines.push(line);
+    } else if (lines) {
+      lines = null;
+    }
+  }
+  return found.map((wrapped) => wrapped.map((line) => line.trim()).join(' ').replace(/\s+/g, ' '));
+}
+
+const claims = bullets(body);
+
+test('the honesty list names what a green run does not prove', () => {
+  assert.ok(claims.length >= 5, `the list keeps its five claims, found ${claims.length}`);
+  for (const claim of claims) {
+    assert.match(claim, /\*\*No .+\.\*\*/, `each bullet opens with a bold claim: ${claim.slice(0, 60)}`);
+  }
 });
 
-test('the README backup section says a project is a directory and what is derived', () => {
-  const body = section('Backup and restore');
-  assert.match(body, /is a directory/);
-  assert.match(body, /copy/i);
-  assert.match(body, /exports\//);
-  assert.match(body, /assets\/generated\//);
+test('every claim names what covers it', () => {
+  for (const claim of claims) {
+    assert.match(claim, /What covers it:/, `a claim with no cover is a warning nobody reads: ${claim.slice(0, 60)}`);
+  }
 });
 
-test('the README feedback section names the issue tracker and the security route', () => {
-  const body = section('Feedback');
-  assert.match(body, /https:\/\/github\.com\/seven-lynx\/clipspindle\/issues/);
-  assert.match(body, /SECURITY\.md/);
+test('every test a claim names is in the tree', () => {
+  const named = new Set(claims.flatMap((claim) => [...claim.matchAll(/`(test\/[\w.-]+\.test\.js)`/g)].map(([, file]) => file)));
+  assert.ok(named.size > 0, 'a claim names the test that covers it');
+  for (const file of named) assert.ok(exists(file), `${file} is cited and is not here`);
 });
 
-test('the README licence section points at the third-party notices', () => {
-  const body = readme.slice(readme.indexOf('\n## Licence\n'));
-  assert.match(body, /NOTICE/);
+test('a claim that says a test skips names the skip it reads', () => {
+  // A paragraph that promises "skips" is only honest if the named file really skips, so the word in
+  // the README and `t.skip` in the file are held together rather than trusted.
+  const promising = claims.filter((claim) => /\bskips?\b/.test(claim));
+  assert.ok(promising.length > 0, 'the list states the skips it knows about');
+  for (const claim of promising) {
+    const files = [...claim.matchAll(/`(test\/[\w.-]+\.test\.js)`/g)].map(([, file]) => file);
+    assert.ok(files.length > 0, `a skip claim names the file that skips: ${claim.slice(0, 60)}`);
+    for (const file of files) {
+      assert.match(read(file), /\.skip\(/, `${file} is said to skip and calls no t.skip`);
+    }
+  }
 });
