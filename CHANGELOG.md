@@ -16,10 +16,17 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · Record the commit that checks the honesty list —
+- **pending** · 2026-12-31 · Record the changelog correction —
+  The entry for `b80c82d` carried a title that paraphrased the commit's subject, so the changelog
+  check could not match the two and called the commit unrecorded; the entry now repeats the
+  subject. The commits that followed are records of records, so each carries its own entry in the
+  commit that lands it rather than a rewrite of history the protected branch refuses. Proved by
+  `test/changelog.test.js`.
+
+- **3a9a536** · 2026-12-31 · Record the commit that checks the honesty list —
   The entry for `b80c82d` carried a title that paraphrased the commit's subject, so the changelog
   check could not match the two and called the commit unrecorded. The entry now repeats the
-  subject, and is stamped. Proved by `test/changelog.test.js`.
+  subject. Proved by `test/changelog.test.js`.
 
 - **b80c82d** · 2026-12-31 · Check the honesty list a green run cannot prove —
   `README.md`'s "what a green run does not prove" section is five paragraphs claiming a test and a
