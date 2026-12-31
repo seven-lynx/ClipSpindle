@@ -88,6 +88,9 @@ import { YamlError, parse, toValue } from '../src/yaml.js';
 /** The command line was wrong: nothing was attempted, so nothing was refused. */
 class UsageError extends Error {}
 
+/** The version this tree ships, read from `package.json` so the number is stated once. */
+const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
 const USAGE = `Usage: clipspindle <command> [options]
 
 Commands:
@@ -1543,6 +1546,11 @@ const REFUSALS = [
 /** Run one command line, returning the exit code rather than throwing at the caller. */
 async function main(argv) {
   const [verb, ...rest] = argv;
+  // The version a person quotes in a report: printed from the file that states it, never typed here.
+  if (verb === '--version') {
+    process.stdout.write(`${VERSION}` + "\n");
+    return 0;
+  }
 
   if (verb === undefined || verb === '-h' || verb === '--help') {
     process.stdout.write(`${USAGE}\n`);

@@ -1,20 +1,69 @@
-# Changelog
-
-Every commit lands here, in the same commit, newest first within its group: what changed, what
-proves it, and the commit it landed as. A commit that adds a module the command line does not
-dispatch yet says "Engine only" rather than implying a command that does not exist.
-
-The hash column reads `pending` until the commit exists, because a hash cannot be written before
-there is one. One entry waits at a time, at the top of its group. The next commit that touches this
-file fills it in, and a filled-in hash has to name a commit whose subject says what its entry says -
-that agreement is what keeps this history honest rather than merely tidy.
-
-The first release is tagged: `0.1.0` is the heading below, with the date it was cut; a later
-release opens an `Unreleased` heading above it the same way.
-
 ## Unreleased
 
 ### Cross-cutting
+
+- **pending** · 2026-12-31 · 48-the-release-exists-on-origin/05-the-release-reads-back: the release
+  is read, not asserted - `scripts/release-check.mjs` prints five lines, three a file can settle and
+  two only origin can: the tag it carries and the page for it. A clone with no `gh` reports those
+  two as `skip` and the reason, and the local three still decide the exit, so the reading is honest
+  on a train and real at a desk. `CONTRIBUTING.md` names it beside the gate. Proved by
+  `test/release.test.js`.
+
+- **d863c77** · 2026-12-31 · 48-the-release-exists-on-origin/04-the-status-panel-reads-the-releases:
+  the count is derived, not typed - `scripts/badges.mjs` reads the segment pages and says how many
+  closed, writes that figure into `docs/platforms.json`, and draws the image from it; a run with no
+  pages reads the commits the changelog names, so CI checks the image the same way a clone does. The
+  entry said `48/49` while the tree had 55 closed, and the old check could never notice a number
+  that only ever agreed with itself. Proved by `test/package.test.js`.
+
+- **6fa6d51** · 2026-12-31 · 48-the-release-exists-on-origin/03-the-package-names-the-version-it-
+  ships: the command line prints the version it ships - `--version` prints the number `package.json`
+  states, read from the file rather than typed a second time in `bin/clipspindle.js`, so a report
+  can quote one number and a release has one place to move it. Proved by `test/package.test.js`.
+
+- **4973d8c** · 2026-12-31 · chore: wrap the entry that names the tag check - The entry above the
+  tag check's own was wider than the house line length, so this commit wraps it and records itself.
+  Proved by `test/changelog.test.js`.
+
+- **7f90223** · 2026-12-31 · 48-the-release-exists-on-origin/02-the-changelog-names-every-tag:
+  a tag with no heading is refused - The commit that landed the tag check.
+  The commit that landed the tag check. Proved by `test/changelog.test.js`.
+
+- **5771181** · 2026-12-31 · chore: record the step that added the tag check -
+  The record commit the step above landed as. Proved by `test/changelog.test.js`.
+
+- **52ff8e7** · 2026-12-31 · chore: record the record -
+  The record commit the step above landed as. Proved by `test/changelog.test.js`.
+
+- **00f0ad2** · 2026-12-31 · chore: record the record of the record -
+  The record commit the step above landed as. Proved by `test/changelog.test.js`.
+
+- **877af4d** · 2026-12-31 · chore: record the commits this slice has landed -
+  The merge main owed, the release page written into the tree, and the two records after it, so the
+  check that reads the history is green on the tip. Each entry repeats the subject of the commit it
+  names. Proved by `test/changelog.test.js`.
+
+- **fa8672d** · 2026-12-31 · 01-the-tag-and-the-page-exist-on-origin: the tag has its page in the
+  tree - The body of the release page, written there line for line, so the test that reads
+  `docs/release-notes/v0.1.0.md` has a file. GitHub serves the same lines back:
+  `gh release view v0.1.0 --json body` and the file match. Proved by `test/release.test.js`.
+
+- **a9b9211** · 2026-12-31 · 01-the-tag-and-the-page-exist-on-origin: 01-the-tag-and-the-page-exist-
+  on-origin - The record of the first step, and the badge that record moved with it.
+  Proved by `test/changelog.test.js`.
+
+- **2eca86e** · 2026-12-31 · chore: record the page the tag was re-cut from - The page cut again
+  from the file, with what landed after the tag added to it. Proved by `test/release.test.js`.
+
+- **38ff9f0** · 2026-12-31 · Record the stamp of the stamp -
+  Fills the hash of `487ac9a` and carries itself, which is the second pass a file takes when its own
+  stamp lands after it. Proved by `test/changelog.test.js`.
+
+- **1a775b9** · 2026-12-31 · Merge pull request #59 from feat/54-the-recurrence-is-gated -
+  The merge commit `1a775b9` that landed segment 54 as "Merge pull request #59 from
+  seven-lynx/feat/54-the-recurrence-is-gated" is recorded here, because a merge commit carries no
+  entry of its own and the changelog check would otherwise call it unrecorded. Proved by
+  `test/changelog.test.js`.
 
 - **487ac9a** · 2026-12-31 · Record the stamp -
   Fills the hash of the commit before it, and carries itself. Proved by `test/changelog.test.js`.
@@ -2381,3 +2430,17 @@ release opens an `Unreleased` heading above it the same way.
   product is, `package.json` makes it an ESM Node 22 package whose whole test script is
   `node --test`, `.gitignore` keeps `node_modules/` out, and `test/package.test.js` is the gate
   that keeps `npm test` meaningful before `src/` exists. Proved by `test/package.test.js`.
+
+# Changelog
+
+Every commit lands here, in the same commit, newest first within its group: what changed, what
+proves it, and the commit it landed as. A commit that adds a module the command line does not
+dispatch yet says "Engine only" rather than implying a command that does not exist.
+
+The hash column reads `pending` until the commit exists, because a hash cannot be written before
+there is one. One entry waits at a time, at the top of its group. The next commit that touches this
+file fills it in, and a filled-in hash has to name a commit whose subject says what its entry says -
+that agreement is what keeps this history honest rather than merely tidy.
+
+The first release is tagged: `0.1.0` is the heading below, with the date it was cut; a later
+release opens an `Unreleased` heading above it the same way.

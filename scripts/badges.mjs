@@ -10,6 +10,12 @@
 // Deterministic bytes are the contract, not a nicety: an image is committed beside the count
 // it shows, so a run that rewrites the same badge is a diff that says nothing, and a
 // `--check` that cannot tell stale from fresh is a check that cannot fail.
+//
+// The count is derived, not typed. `progress.closed` and `progress.total` are what the last `--check`
+// read from the tree, written back on the run that moved them; the figure a reader sees comes from
+// the segment pages here, or from the changelog's headings in a clone, which has no plan tool. A
+// number a person edits by hand is a number nobody re-reads, so `--check` compares the entry to what
+// it derived and refuses an entry that says anything else.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -171,6 +177,73 @@ export function endpointOf(badge) {
   return { schemaVersion: 1, label: badge.label, message: badge.message, color: badge.color };
 }
 
+/**
+ * The show's segment pages, one directory each: `{ id, closed }`, in the order the directory lists.
+ *
+ * This file lives in the tree, which a clone has and CI does not, so a caller that finds nothing here
+ * falls back to `fromChangelog`. `closed` is a segment whose page carries its `## Gate` line, which is
+ * the same line the record closes the segment on.
+ */
+export function fromShow(dir) {
+  let names = [];
+  try {
+    names = readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    return [];
+  }
+  const segments = [];
+  for (const name of names) {
+    let page = '';
+    try {
+      page = readFileSync(path.join(dir, name, 'segment.md'), 'utf8');
+    } catch {
+      continue;
+    }
+    segments.push({ id: name, closed: /^## Gate$/m.test(page) });
+  }
+  return segments;
+}
+
+/**
+ * What a clone can read: the changelog states one bullet per commit and one `pending` for the turn in
+ * hand, so the commits it names are the count and the one still waiting is the work in flight. The
+ * headings are releases, not slices, and a release is not a segment, so they are not counted.
+ */
+export function fromChangelog(text) {
+  const entries = [...text.matchAll(/^- \*\*([0-9a-f]{7}|pending)\*\*/gm)].map((match) => match[1]);
+  const open = entries.filter((hash) => hash === 'pending').length;
+  return { closed: entries.length - open, total: entries.length, open };
+}
+
+/**
+ * The count a tree states, with the source named so a reader knows which half of the promise was
+ * checked. This file ships in a clone and may not name the guidance trees, so it has no default
+ * directory for the pages: the caller that keeps them hands the path in with `show`, the way
+ * `gate --show` already reads a segment page, and a run with no `show` reads the changelog.
+ */
+export function deriveProgress(root, show = '') {
+  const segments = show === '' ? [] : fromShow(path.resolve(show));
+  if (segments.length > 0) {
+    return {
+      source: 'the segment pages',
+      closed: segments.filter((segment) => segment.closed).length,
+      total: segments.length,
+      open: segments.filter((segment) => !segment.closed).map((segment) => segment.id),
+    };
+  }
+  let text = '';
+  try {
+    text = readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
+  } catch {
+    return { source: 'none', closed: 0, total: 0, open: [] };
+  }
+  const { closed, total, open } = fromChangelog(text);
+  return { source: 'CHANGELOG.md', closed, total, open: open === 0 ? [] : ['the entry still to stamp'] };
+}
+
 /** The state a platform entry carries: a person's override when set, else its own state. */
 export function stateFor(platform) {
   return platform?.override !== undefined ? platform.override : platform?.state;
@@ -230,7 +303,7 @@ export function badgesOf(data) {
  * A write is skipped when the bytes already match, so a committed badge does not churn, and
  * `--check` is the same comparison without the write - one rule, two exits.
  */
-export function render(root, { check = false } = {}) {
+export function render(root, { check = false, show = '', strict = false } = {}) {
   const entry = path.join(root, 'docs', 'platforms.json');
   let data;
   try {
@@ -245,7 +318,35 @@ export function render(root, { check = false } = {}) {
     return { code: 2, lines: [`${entry}: ${error.message}`] };
   }
 
-  const lines = [];
+  // What the tree counts, and what a stale entry refuses on. The image is always the thing `--check`
+  // compares, because CI runs a clone that has no pages; an entry that trails the pages is a finding
+  // only where the pages are read, so `--check --entry` is the flag this workspace adds to the job.
+  const derived = deriveProgress(root, show);
+  const typed = { closed: data.progress.closed, total: data.progress.total };
+  const agrees = derived.closed === typed.closed && derived.total === typed.total;
+  const counted = [
+    `count ${derived.closed}/${derived.total} from ${derived.source}`,
+    ...(agrees ? [] : [`entry  ${typed.closed}/${typed.total} in ${path.join(root, 'docs', 'platforms.json')}`]),
+  ];
+  if (check && !agrees && (strict || derived.source !== 'CHANGELOG.md')) {
+    return {
+      code: 1,
+      lines: [
+        ...counted,
+        '',
+        `stale docs/platforms.json - the tree counts ${derived.closed}/${derived.total}, the entry says ` +
+          `${typed.closed}/${typed.total}; run the renderer, then commit the entry and its image`,
+      ],
+    };
+  }
+  if (!check && !agrees) {
+    data.progress.closed = derived.closed;
+    data.progress.total = derived.total;
+    writeFileSync(entry, `${JSON.stringify(data, null, 2)}\n`, 'utf8');
+    wanted = badgesOf(data);
+  }
+
+  const lines = counted;
   const findings = [];
   for (const item of wanted) {
     const full = path.join(root, ...item.file.split('/'));
@@ -267,7 +368,7 @@ export function render(root, { check = false } = {}) {
 
   if (check) {
     for (const orphan of orphans(root, wanted)) findings.push(`orphan ${orphan}`);
-    if (findings.length === 0) return { code: 0, lines: [`ok   ${wanted.length} badge(s) current`] };
+    if (findings.length === 0) return { code: 0, lines: [...lines, `ok   ${wanted.length} badge(s) current`] };
     const tail = ['', `${findings.length} finding(s): run the renderer, then commit the images`];
     return { code: 1, lines: [...findings, ...tail] };
   }
@@ -295,8 +396,10 @@ function orphans(root, wanted) {
 const USAGE = [
   'badges  render docs/platforms.json into docs/badges/<id>.svg',
   '',
-  '  node scripts/badges.mjs            write every image the entry asks for',
-  '  node scripts/badges.mjs --check    exit 1 when one is stale, missing or orphaned',
+  '  node scripts/badges.mjs            derive the count, write the entry and every image',
+  '  node scripts/badges.mjs --check    exit 1 when an image is stale, missing or an orphan',
+  '  --entry                            with --check, also refuse an entry that trails the tree',
+  '  --show <dir>                       the segment pages, when the caller that keeps them hands them in',
 ];
 
 /**
@@ -305,9 +408,16 @@ const USAGE = [
  */
 export function main(argv = [], { stdout = () => {}, stderr = () => {} } = {}, root = process.cwd()) {
   let check = false;
-  for (const arg of argv) {
+  let strict = false;
+  let show = '';
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
     if (arg === '--check') check = true;
-    else if (arg === '--help' || arg === '-h') {
+    else if (arg === '--entry') strict = true;
+    else if (arg === '--show') {
+      show = argv[i + 1] ?? '';
+      i += 1;
+    } else if (arg === '--help' || arg === '-h') {
       for (const line of USAGE) stdout(line);
       return 0;
     } else {
@@ -315,7 +425,7 @@ export function main(argv = [], { stdout = () => {}, stderr = () => {} } = {}, r
       return 2;
     }
   }
-  const result = render(root, { check });
+  const result = render(root, check ? { check, show, strict } : { show });
   const out = result.code === 2 ? stderr : stdout;
   for (const line of result.lines) out(line);
   return result.code;

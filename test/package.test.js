@@ -6,12 +6,11 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { PROGRESS_ID, PLATFORM_ID, badgesOf, render } from '../scripts/badges.mjs';
+import { PROGRESS_ID, PLATFORM_ID, badgesOf, deriveProgress, fromChangelog, render } from '../scripts/badges.mjs';
 import { CHECKS, ROOT, gate } from '../scripts/gate.mjs';
 import { platformIds, platformOf, platformProblem, readPlatforms } from '../src/platforms-entry.js';
 
@@ -478,6 +477,19 @@ test('the Verification section asks for the evidence a done event carries', () =
 // script that prints a green line over a check that returned non-zero is worse than no script, so the
 // reader here is the exit code and the words, not the code path.
 
+test('the command line prints the version it ships', () => {
+  const doc = JSON.parse(read('package.json'));
+  const run = spawnSync(process.execPath, [join(ROOT, 'bin', 'clipspindle.js'), '--version'], {
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, `--version exits 0: ${run.stderr}`);
+  assert.equal(
+    run.stdout.trim(),
+    doc.version,
+    'the version printed is the one package.json states, so nobody types the number twice',
+  );
+});
+
 test('the gate runs the three checks in the order the rules give', () => {
   assert.ok(exists('scripts/gate.mjs'), 'the gate is a tracked script rather than a rule');
   assert.deepEqual(
@@ -575,6 +587,9 @@ test('the README says what a green run does not prove', () => {
 // comparison in the suite every build turn runs, written over normalized line endings so a Windows
 // checkout - CRLF in the working copy, LF in the file the renderer writes - fails only when the
 // image itself stopped matching its entry.
+//
+// The count is read from the entry and compared to the image here; the entry's own figure is compared
+// to the tree in the test below, because this one runs in CI where the plan tool is not checked out.
 test('the committed badges are the ones docs/platforms.json asks for', () => {
   const wanted = badgesOf(JSON.parse(read('docs/platforms.json')));
   assert.ok(wanted.length > 0, 'the entry asks for at least one image');
@@ -589,27 +604,91 @@ test('the committed badges are the ones docs/platforms.json asks for', () => {
   }
 });
 
-// A Windows checkout turns a committed SVG CRLF while the renderer writes LF, so the check has
-// to compare the text rather than the bytes; a changed image still has to read as stale.
-test('the badge check reads a CRLF working copy as current, and a changed image as stale', (t) => {
+// The count a stranger reads on the front page used to be a number a person typed, which is why it
+// said 48/48 twelve merged segments later. It is derived now, from two sources that measure different
+// things: the segment pages say how many slices closed, and a clone without them says how many commits
+// the changelog records. Neither figure is written in this test, which is the point - the number moves
+// when the tree does.
+test('the progress count is derived from the tree, not typed beside it', () => {
+  const data = JSON.parse(read('docs/platforms.json'));
+  const derived = deriveProgress(ROOT);
+  assert.equal(derived.source, 'CHANGELOG.md', 'a clone has the changelog and not the show');
+  assert.ok(derived.total > 0, 'the changelog names at least one commit');
+  assert.equal(
+    derived.closed + derived.open.length,
+    derived.total,
+    `every commit ${derived.source} names is recorded or waiting`,
+  );
+
+  // And the source it names in this workspace is the pages, which count a different thing: a slice
+  // closed, not a commit recorded. Nothing here compares the two - only the run that knows both does.
+  const show = join(ROOT, 'docs', 'rundown', 'segments');
+  if (existsSync(show)) {
+    const pages = deriveProgress(ROOT, show);
+    assert.equal(pages.source, 'docs/rundown/segments', 'a tree with the pages reads them');
+    assert.ok(pages.total > 0, 'the pages state a count');
+    assert.equal(pages.closed + pages.open.length, pages.total, 'every page is closed or named open');
+    assert.equal(pages.total, readdirSync(show).length, 'and the count is the directories the pages sit in');
+  }
+
+  // The count is not a constant: a file with one more recorded commit and one waiting is a
+  // different figure, so a number that never moves cannot be the one the check is comparing.
+  assert.deepEqual(fromChangelog('- **abc1234** x\n- **pending** y\n'), { closed: 1, total: 2, open: 1 });
+  assert.deepEqual(fromChangelog('nothing recorded\n'), { closed: 0, total: 0, open: 0 });
+  assert.ok(data.progress.total > 0, 'the committed entry carries a count at all');
+});
+
+// A checkout may turn a committed SVG CRLF while the renderer writes LF, so the check has
+// to compare the text rather than the bytes; a changed image still has to read as stale. The count is
+// written from the same run, so a fixture whose count moved twice is the case that proves both halves.
+test('the badge check reads a CRLF working copy as current, and a changed count or image as stale', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'clipspindle-badge-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const show = join(dir, 'segments');
+  mkdirSync(join(show, '01-one'), { recursive: true });
+  mkdirSync(join(show, '02-two'), { recursive: true });
+  writeFileSync(join(show, '01-one', 'segment.md'), '# 01-one\n\n## Gate\n\nnode --test\n');
+  writeFileSync(join(show, '02-two', 'segment.md'), '# 02-two\n\nnothing closed yet\n');
   const entry = {
-    progress: { closed: 1, total: 2 },
+    progress: { closed: 99, total: 99 },
     platforms: [{ id: 'cli', name: 'cli', state: 'live' }],
   };
   mkdirSync(join(dir, 'docs'), { recursive: true });
   writeFileSync(join(dir, 'docs', 'platforms.json'), `${JSON.stringify(entry)}\n`);
-  const wanted = badgesOf(entry);
+
+  // A write derives the figure from the pages: one of the two carries its gate, so it is 1/2.
+  assert.equal(render(dir, { show }).code, 0, 'the renderer writes the entry');
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'docs', 'platforms.json'), 'utf8')).progress, {
+    closed: 1,
+    total: 2,
+  });
+
+  // A Windows checkout: the committed images are CRLF, the renderer writes LF, and it is current.
+  const wanted = badgesOf(JSON.parse(readFileSync(join(dir, 'docs', 'platforms.json'), 'utf8')));
   mkdirSync(join(dir, 'docs', 'badges'), { recursive: true });
   for (const { file, text } of wanted) {
     writeFileSync(join(dir, ...file.split('/')), text.replace(/\n/g, '\r\n'));
   }
-  assert.equal(render(dir, { check: true }).code, 0, 'a CRLF working copy is current');
+  assert.equal(render(dir, { check: true, show }).code, 0, 'a CRLF working copy is current');
 
+  // The second page closes, so the tree now counts 2/2 and the entry still says 1/2.
+  writeFileSync(join(show, '02-two', 'segment.md'), '# 02-two\n\n## Gate\n\nnode --test\n');
+  const moved = render(dir, { check: true, show });
+  assert.equal(moved.code, 1, 'the entry moved behind the tree is stale');
+  assert.ok(
+    moved.lines.some((line) => line.includes('count 2/2')),
+    `the derived figure is printed:\n${moved.lines.join('\n')}`,
+  );
+  assert.ok(
+    moved.lines.some((line) => line.includes('entry  1/2')),
+    'and the typed one beside it, so the reader sees both numbers',
+  );
+
+  // The count put back, and the picture changed: the image is still the thing that fails.
+  assert.equal(render(dir, { show }).code, 0, 'the renderer rewrites the entry');
   const changed = wanted[0].file;
   writeFileSync(join(dir, ...changed.split('/')), 'changed\r\n');
-  const stale = render(dir, { check: true });
+  const stale = render(dir, { check: true, show });
   assert.equal(stale.code, 1, 'a changed image is stale');
   assert.ok(stale.lines.includes(`stale ${changed}`), 'and the stale image is named');
 });
