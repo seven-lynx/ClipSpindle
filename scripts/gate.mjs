@@ -12,9 +12,11 @@
 // was checked, which the line says.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { SHOW } from './verify-lint.mjs';
 
 /** The tree the checks run in: the repository this file is committed to. */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -83,7 +85,8 @@ export function counts(output) {
  * still decided by the first that failed.
  */
 export function gate(root = ROOT, { spawn = spawnSync, tools = {} } = {}) {
-  const results = CHECKS.map((check) => runCheck(check, root, { spawn, tools }));  const lines = results.map((result) =>
+  const results = CHECKS.map((check) => runCheck(check, root, { spawn, tools }));
+  const lines = results.map((result) =>
     result.skipped
       ? line('skip', result.name, result.detail)
       : line(result.code === 0 ? 'ok' : 'no', result.name, result.detail),
@@ -108,11 +111,41 @@ const USAGE = [
   '',
   '  node scripts/gate.mjs                     the show, the changelog, the suite; exit 1 on a red',
   '  node scripts/gate.mjs --tools <dir>       where the two local checks live',
+  '  node scripts/gate.mjs --segment <id>      read one segment page before closing it',
+  '        [--show <dir>]                      where the segment pages are; the caller names it',
   '  node scripts/gate.mjs --help',
   '',
   `  ${CHECKS.map((check) => check.name).join(', ')}`,
   'a check whose tree is not here says skip and why; only a check that ran can fail the gate',
 ];
+
+/** The sentence the segment scaffold writes, kept here so a refusal can quote it. */
+export const SCAFFOLD = [
+  'What this slice finishes, in one sentence.',
+  'the observable that means this slice is finished',
+];
+
+/**
+ * One segment page, read as the close it is. The scaffold writes prose that reads like a definition,
+ * so a slice could close on a sentence nobody wrote - the `claim` class in a page instead of a
+ * report. A bullet has to name a command, a flag or a path for a reader to run, which is the one
+ * shape a placeholder cannot imitate by accident.
+ */
+export function segmentProblem(page, id) {
+  if (page.includes(SCAFFOLD[0])) return `the page still carries the scaffold's "${SCAFFOLD[0]}"`;
+  const at = page.indexOf('## Definition of done');
+  if (at < 0) return 'the page has no Definition of done';
+  const body = page.slice(at).split(/\n## /)[0].split('\n').slice(1);
+  const bullets = body.filter((line) => /^\s*[-*]\s+\S/.test(line)).map((line) => line.replace(/^\s*[-*]\s+/, '').trim());
+  if (bullets.length === 0) return 'the Definition of done carries no bullet';
+  for (const bullet of bullets) {
+    if (bullet === SCAFFOLD[1]) return `the bullet is the scaffold's own: "${SCAFFOLD[1]}", which names no command or path`;
+    if (!/`[^`]+`|\bnode\s|\bnpm\s/.test(bullet)) {
+      return `the bullet names no command or path a reader could run: "${bullet}"`;
+    }
+  }
+  return { bullets };
+}
 
 export function main(argv = [], { stdout = () => {}, stderr = () => {} } = {}, root = ROOT) {
   if (argv.includes('--help') || argv.includes('-h')) {
@@ -121,6 +154,8 @@ export function main(argv = [], { stdout = () => {}, stderr = () => {} } = {}, r
   }
 
   let toolsDir = '';
+  let segment = '';
+  let show = path.join(SHOW, 'segments');
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
     if (flag === '--tools') {
@@ -128,6 +163,16 @@ export function main(argv = [], { stdout = () => {}, stderr = () => {} } = {}, r
       index += 1;
     } else if (flag.startsWith('--tools=')) {
       toolsDir = flag.slice('--tools='.length);
+    } else if (flag === '--segment') {
+      segment = argv[index + 1] ?? '';
+      index += 1;
+    } else if (flag.startsWith('--segment=')) {
+      segment = flag.slice('--segment='.length);
+    } else if (flag === '--show') {
+      show = argv[index + 1] ?? '';
+      index += 1;
+    } else if (flag.startsWith('--show=')) {
+      show = flag.slice('--show='.length);
     } else {
       stderr(`gate: not a flag: ${flag}`);
       return 2;
@@ -135,6 +180,15 @@ export function main(argv = [], { stdout = () => {}, stderr = () => {} } = {}, r
   }
   if (argv.includes('--tools') && toolsDir === '') {
     stderr('gate: --tools wants a directory');
+    return 2;
+  }
+  if (argv.includes('--segment') && segment === '') {
+    stderr('gate: --segment wants a segment id');
+    return 2;
+  }
+  if (segment !== '') return close(root, segment, show, { stdout, stderr });
+  if (show !== path.join(SHOW, 'segments')) {
+    stderr('gate: --show is only read beside --segment');
     return 2;
   }
 
@@ -150,6 +204,26 @@ export function main(argv = [], { stdout = () => {}, stderr = () => {} } = {}, r
   const out = result.code === 0 ? stdout : stderr;
   for (const text of result.lines) out(text);
   return result.code;
+}
+
+/** `--segment`: read one page and say what it says, or refuse the sentence that is not one. */
+function close(root, id, show, { stdout, stderr }) {
+  const page = path.join(path.resolve(root, show), id, 'segment.md');
+  let text;
+  try {
+    text = readFileSync(page, 'utf8');
+  } catch {
+    stderr(`gate: no segment page at ${show}/${id}/segment.md`);
+    return 1;
+  }
+  const read = segmentProblem(text, id);
+  if (typeof read === 'string') {
+    stderr(`segment ${id}: ${read}`);
+    return 1;
+  }
+  stdout(`segment ${id}: ${read.bullets.length} bullet(s) read`);
+  for (const bullet of read.bullets) stdout(`  ${bullet}`);
+  return 0;
 }
 
 /** This file's own path, resolved: a copied file is invoked from a path this module cannot guess. */

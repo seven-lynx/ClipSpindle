@@ -21,6 +21,18 @@ names where those two checks live on a maintainer's machine.
 - `npm test` is the suite on its own: it reads tracked files only and needs no media, model or
   network, so it is the half that runs anywhere.
 
+Two more commands are worth knowing before a slice is closed:
+
+```powershell
+node scripts/retro-check.mjs
+gate --segment <id>
+```
+
+- `node scripts/retro-check.mjs` reads `docs/retro-ledger.jsonl` - the mistakes this repository wrote
+  down - and refuses a row missing what the fold reads, or an id used twice.
+- `node scripts/gate.mjs --segment <id>` reads a segment page's Definition of done before the slice
+  closes, and refuses the sentence the scaffold writes.
+
 Then:
 
 - commit with a Conventional Commits message, and add an entry to `CHANGELOG.md` in the same

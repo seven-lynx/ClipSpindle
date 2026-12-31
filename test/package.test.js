@@ -5,6 +5,7 @@
 // `npm test` meaningful from the first commit instead of green by absence.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -660,4 +661,81 @@ test('a page naming a platform the entry has not got is refused, and one that ha
   assert.equal(platformProblem('# A step\n\nno header\n', entry), null, 'a page stating none is not refused');
   assert.match(platformProblem(page('node'), entry), /not a platform id/, 'an id it has not got is refused');
   assert.match(platformProblem(page('node'), entry), /"web"/, 'and the sentence names the ids it does have');
+});
+
+// A gate is a command before it is a function. The three tests above read `gate()`; these read the
+// process, because the half a stranger hits is the entry point - a flag parsed into a variable, a
+// spawn that throws, an exit code - and none of that is visible from the function.
+
+test('the gate runs as a command, and its last line is the verdict', () => {
+  const run = spawnSync(process.execPath, [join(ROOT, 'scripts', 'gate.mjs')], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 300000,
+  });
+  // `npm test` inside the gate is the suite that is running this test, so the child is held to the
+  // verdict rather than to the exit: a red exit here is the suite it re-ran, not the entry point.
+  const out = `${run.stdout}${run.stderr}`;
+  assert.match(out, /^gate: \d+ check\(s\) run, \d+ skipped, .*$/m, `a verdict line is printed:\n${out}`);
+  assert.match(out, /^(ok|no|skip)\s+(guard|changelog|test)\b/m, 'and one line per check');
+});
+
+test('a named tools directory that goes red is an exit, not a crash', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-gate-tools-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, 'guard.mjs'), 'process.exit(1);\n');
+  writeFileSync(join(dir, 'changelog.mjs'), 'process.exit(0);\n');
+
+  const run = spawnSync(process.execPath, [join(ROOT, 'scripts', 'gate.mjs'), `--tools=${dir}`], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 300000,
+  });
+  const out = `${run.stdout}${run.stderr}`;
+  assert.equal(run.status, 1, `a red guard is exit 1, not a stack trace:\n${out}`);
+  assert.match(out, /^no\s+guard\b/m, 'the check is named');
+  assert.match(out, /^gate: guard failed \(exit 1\)/m, 'and the verdict says which one');
+});
+
+// A segment closes on its Definition of done, and the scaffold writes a sentence that looks like one.
+// Nothing refused it, so a slice could close on "the observable that means this slice is finished",
+// which is the `claim` class in a page rather than in a report. `gate --segment` reads the page and
+// quotes the bullet it accepted.
+
+test('a segment close reads the Definition of done, and refuses the scaffold sentence', (t) => {
+  const ok = spawnSync(process.execPath, [join(ROOT, 'scripts', 'gate.mjs'), '--segment', '54-the-recurrence-is-gated'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 120000,
+  });
+  const out = `${ok.stdout}${ok.stderr}`;
+  assert.equal(ok.status, 0, `this slice's own page closes:\n${out}`);
+  assert.match(out, /^segment\s+54-the-recurrence-is-gated: \d+ bullet\(s\) read/m, 'and says how many it read');
+  const page = readFileSync(join(ROOT, '.rundown', 'segments', '54-the-recurrence-is-gated', 'segment.md'), 'utf8');
+  const firstBullet = page
+    .split('## Definition of done')[1]
+    .split(/\r?\n\s*\r?\n/)[1]
+    .replace(/^\s*-\s+/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  assert.ok(
+    out.replace(/\s+/g, ' ').includes(firstBullet.slice(0, 60)),
+    `the first bullet is quoted back:\n${out}`,
+  );
+
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-segments-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, '55-a-slice'), { recursive: true });
+  const scaffold = readFileSync('.rundown/segments/54-the-recurrence-is-gated/segment.md', 'utf8')
+    .replace(/## Definition of done[\s\S]*$/m, '## Definition of done\n\n- the observable that means this slice is finished\n');
+  writeFileSync(join(dir, '55-a-slice', 'segment.md'), scaffold);
+
+  const no = spawnSync(
+    process.execPath,
+    [join(ROOT, 'scripts', 'gate.mjs'), '--segment', '55-a-slice', '--show', dir],
+    { cwd: ROOT, encoding: 'utf8', timeout: 120000 },
+  );
+  assert.equal(no.status, 1, 'the scaffold sentence is a refusal');
+  assert.match(no.stderr, /the observable that means this slice is finished/, 'and the refusal quotes it');
+  assert.match(no.stderr, /names no command or path/, 'saying what the sentence is missing');
 });
