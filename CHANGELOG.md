@@ -32,6 +32,11 @@ release opens an `Unreleased` heading above it the same way.
   that path, byte for byte, and the test that reads it passes on the file rather than on nothing.
   Proved by `test/release.test.js`.
 
+- **pending** · 2026-12-31 · Read the release page back -
+  `docs/release-notes/v0.1.0.md` was written from the page, and the page then written from the file,
+  so the two now state the same thing: `gh release view v0.1.0 --json body` and the file match line
+  for line. Proved by `test/release.test.js`.
+
 - **487ac9a** · 2026-12-31 · Record the stamp -
   Fills the hash of the commit before it, and carries itself. Proved by `test/changelog.test.js`.
 
