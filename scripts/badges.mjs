@@ -54,7 +54,7 @@ const WIDTH = {
 };
 
 /** An id SPEC has: the image's name, lowercase and without spaces. */
-const PLATFORM_ID = /^[a-z0-9][a-z0-9._-]*$/;
+export const PLATFORM_ID = /^[a-z0-9][a-z0-9._-]*$/;
 
 /** The count badge's own file, which no platform may claim. */
 export const PROGRESS_ID = 'progress';
