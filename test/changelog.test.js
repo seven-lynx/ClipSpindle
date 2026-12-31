@@ -69,7 +69,7 @@ test('an entry waiting for its hash is the newest of its group, and there is at 
     // cross-cutting commit, which is a rule no phase can keep.
     const [entry] = pending;
     const above = found.slice(0, found.indexOf(entry)).filter((other) => other.group === entry.group);
-    assert.deepEqual(above, [], 'the newest entry of its group is the one that has no hash yet');
+    assert.deepEqual(above.map((other) => other.lines[0]), [], 'the newest entry of its group is the one that has no hash yet');
   }
 });
 

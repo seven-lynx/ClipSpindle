@@ -1,10 +1,6 @@
 # Changelog
 
-Eve- **pending** · 2026-12-31 · Record the segment''s first commits -
-  The two commits this slice has already landed - `fa8672d`, the release page written into the tree,
-  and `a9b9211`, the record that followed it - carry no entry of their own, and the changelog check
-  calls a commit like that unrecorded. This entry names both. Proved by `test/changelog.test.js`.
-ry commit lands here, in the same commit, newest first within its group: what changed, what
+Every commit lands here, in the same commit, newest first within its group: what changed, what
 proves it, and the commit it landed as. A commit that adds a module the command line does not
 dispatch yet says "Engine only" rather than implying a command that does not exist.
 
@@ -20,27 +16,36 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · Record the commits of this step -
-  The record commit this entry waits in, and the one before it, land together so the check that
-  reads the history is green on the tip rather than a commit behind.
+- **pending** · 2026-12-31 · Record the commits this slice has landed -
+  The merge main owed, the release page written into the tree, and the two records after it, so the
+  check that reads the history is green on the tip. Each entry repeats the subject of the commit it
+  names. Proved by `test/changelog.test.js`.
+
+- **fa8672d** · 2026-12-31 · 01-the-tag-and-the-page-exist-on-origin: the tag has its page in the
+  tree - The body of the release page, written there line for line, so the test that reads
+  `docs/release-notes/v0.1.0.md` has a file. GitHub serves the same lines back:
+  `gh release view v0.1.0 --json body` and the file match. Proved by `test/release.test.js`.
+
+- **a9b9211** · 2026-12-31 · 01-the-tag-and-the-page-exist-on-origin: 01-the-tag-and-the-page-exist-
+  on-origin - The record of the first step, and the badge that record moved with it.
   Proved by `test/changelog.test.js`.
 
-- **1a775b9** · 2026-12-31 · Record the #59 merge -
+- **2eca86e** · 2026-12-31 · chore: record the page the tag was re-cut from - The page cut again
+  from the file, with what landed after the tag added to it. Proved by `test/release.test.js`.
+
+- **877af4d** · 2026-12-31 · chore: record the commits this slice has landed - The head of this
+  file rebuilt once by hand, after an edit left an entry with a mangled subject.
+  Proved by `test/changelog.test.js`.
+
+- **38ff9f0** · 2026-12-31 · Record the stamp of the stamp -
+  Fills the hash of `487ac9a` and carries itself, which is the second pass a file takes when its own
+  stamp lands after it. Proved by `test/changelog.test.js`.
+
+- **1a775b9** · 2026-12-31 · Merge pull request #59 from feat/54-the-recurrence-is-gated -
   The merge commit `1a775b9` that landed segment 54 as "Merge pull request #59 from
-  seven-lynx/feat/54-the-recurrence-is-gated" is recorded here, because a merge commit carries
-  no entry of its own and this check would otherwise call it unrecorded.
-  Proved by `test/changelog.test.js`.
-
-- **fa8672d** · 2026-12-31 · Write the release page into the tree -
-  `test/release.test.js` reads `docs/release-notes/v0.1.0.md`, and the page v0.1.0 published had
-  no copy in the tree. Its body is written there line for line, and GitHub serves the same lines
-  back: `gh release view v0.1.0 --json body` and the file match.
-  Proved by `test/release.test.js`.
-
-- **a9b9211** · 2026-12-31 · Record the first step of the slice -
-  The record commit that step landed as, and the badge the record moved with it - the count in
-  `docs/platforms.json` and the image beside it.
-  Proved by `test/changelog.test.js`.
+  seven-lynx/feat/54-the-recurrence-is-gated" is recorded here, because a merge commit carries no
+  entry of its own and the changelog check would otherwise call it unrecorded. Proved by
+  `test/changelog.test.js`.
 
 - **487ac9a** · 2026-12-31 · Record the stamp -
   Fills the hash of the commit before it, and carries itself. Proved by `test/changelog.test.js`.
