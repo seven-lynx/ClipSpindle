@@ -16,6 +16,14 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
+- **pending** - 2026-12-31 - 54-the-recurrence-is-gated/03-a-red-verify-has-a-reason-to-be-red: Refuse a Verify: that cannot start -
+  The `cmd` class recurred 100 times after its closure and every row is a command that failed to run
+  rather than a work that was never there. `scripts/verify-lint.mjs` reads every step page's `Verify:`
+  and refuses the shapes that cannot start: a bare `cd` with nothing chained, a `cd` that climbs out
+  of the tree, and a node call naming a file the tree does not carry. It also found eleven pages
+  carrying the same `Verify:` line twice, collapsed to one. Proved by `test/reliability.test.js`,
+  which runs the linter over the show and over a fixture that climbs out.
+
 - **pending** - 2026-12-31 - 54-the-recurrence-is-gated/02-the-gate-is-where-the-rules-say: Prove the gate as a command -
   `test/package.test.js` read the gate as a function, so the entry point - the flag, the spawn, the
   exit - was the half nobody held, and `scripts/gate.mjs` carried two statements on one line where the
