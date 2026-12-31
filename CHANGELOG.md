@@ -16,7 +16,7 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · Record the stamp -
+- **487ac9a** · 2026-12-31 · Record the stamp -
   Fills the hash of the commit before it, and carries itself. Proved by `test/changelog.test.js`.
 
 - **7277ebc** · 2026-12-31 · Name the show the way a clone can read it -
