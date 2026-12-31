@@ -52,11 +52,11 @@ Runtime and OS:
   it is drawn in (package.json "engines", "dependencies"; README.md:37-38).
 - ffmpeg and ffprobe on PATH for `preview` and `export` only. ffmpeg draws the frames; ffprobe reads
   the film back so the export record cannot claim a film that does not exist (README.md:39-42).
-  ffmpeg is the default renderer, `DEFAULT_RENDERER = 'ffmpeg'` (src/render.js:100).
+  ffmpeg is the default renderer, `DEFAULT_RENDERER = 'ffmpeg'` (`DEFAULT_RENDERER`, src/render.js:100).
 
 Offline behavior: nothing leaves the machine. The page binds 127.0.0.1 and answers only a request
 addressed to `127.0.0.1`, `localhost` or `[::1]`; the tool opens no connection of its own
-(README.md:43-46, gui/server.js:136,449). `npm ci` installs the exact locked tree; `npm test` needs
+(README.md:43-46, `LOOPBACK`, gui/server.js:136,449). `npm ci` installs the exact locked tree; `npm test` needs
 no browser, media, or network (README.md:63-65).
 
 Install (README.md:57-67):
@@ -145,7 +145,7 @@ A run keeps its lock at jobs/gpu.lock (docs/formats.md "The lock file").
 Reset/clean: delete the derived directories (exports/, jobs/, logs/) to reset generated state; the
 authored text files remain the source of truth. There is no `clean` verb.
 
-Schema version: 2, stamped by every writer; `SCHEMA_VERSION = 2` (src/formats.js:23). A file stating
+Schema version: 2, stamped by every writer; `SCHEMA_VERSION = 2` (`SCHEMA_VERSION`, src/formats.js:23). A file stating
 a version above 2 is refused by name; below 2 is read and filled forward (docs/formats.md:20-24).
 
 Data flow through one project:
@@ -190,9 +190,9 @@ Defaults (all traced):
 
 - `--template` list: product-ad, feature-guide (src/templates/index.js:39-40,71).
 - `--script` untimed scene: `SCRIPT_DEFAULT_SECONDS = 4` (src/planner.js:80).
-- `--job`: `DEFAULT_JOB = 'generate'` (src/jobs.js:92); job names match
-  `JOB_ID /^[A-Za-z_][A-Za-z0-9_-]*$/` (src/jobs.js:89).
-- `--renderer`: `DEFAULT_RENDERER = 'ffmpeg'` (src/render.js:100).
+- `--job`: `DEFAULT_JOB = 'generate'` (`DEFAULT_JOB`, src/jobs.js:92); job names match
+  `JOB_ID /^[A-Za-z_][A-Za-z0-9_-]*$/` (`JOB_ID`, src/jobs.js:89).
+- `--renderer`: `DEFAULT_RENDERER = 'ffmpeg'` (`DEFAULT_RENDERER`, src/render.js:100).
 - `--format` list: landscape 16:9, vertical 9:16, square 1:1, portrait 4:5, classic 4:3, tall 3:4
   (src/export.js:101-108). Flagless export follows project.yaml's shape; a project stating no usable
   shape falls back to `DEFAULT_FORMAT = 'vertical'` (src/export.js:89,602).
@@ -290,7 +290,7 @@ Closed lists (enforced, refused with the names there are):
 - SHOT_STYLES: photoreal, documentary, cinematic, film_35mm, cold_fluorescent, overcast, neon_noir,
   claymation (src/formats.js:301-310).
 - TRANSITIONS: cut, fade (src/assemble.js:80).
-- ASPECT_RATIOS: 16:9, 9:16, 1:1, 4:5, 4:3, 3:4 (src/project.js:63).
+- ASPECT_RATIOS: 16:9, 9:16, 1:1, 4:5, 4:3, 3:4 (`ASPECT_RATIOS`, src/project.js:63).
 - Backends: local, mock (docs/formats.md Backends).
 - Profiles: low-memory, balanced, quality (src/profiles.js:53-74).
 - COLOR_ROLES: background, text, accent (src/brand.js:78).
@@ -382,7 +382,7 @@ exports/<format>.yaml (what a delivery actually used).
   preview/export need playable media (README.md:169-171). local generation needs the weights and
   program the project names, and it opens no connection of its own because the program does
   (README.md:47-50). The page answers only loopback Host/Origin, otherwise 403
-  (gui/server.js:136,285).
+  (`LOOPBACK`, gui/server.js:136,285).
 - First release: v0.1.0 is tagged, and its release page carries the notes at
   https://github.com/seven-lynx/clipspindle/releases/tag/v0.1.0; package.json states 0.1.0
   (README.md Status).

@@ -16,7 +16,15 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-30 · Use the house spelling in the new lines —
+- **pending** · 2026-12-31 · The guide's citations name their identifier —
+  Eight sentences in `docs/user-guide.md` pointed at a line that declares a constant without
+  naming it, so a reader following the citation landed on a line they could not match to the
+  prose. Each one now names the identifier its line carries: `DEFAULT_RENDERER`, `LOOPBACK`,
+  `SCHEMA_VERSION`, `DEFAULT_JOB`, `JOB_ID` and `ASPECT_RATIOS`. The remaining twenty-three
+  citations are ranges or comment blocks, which no single line declares, and they are left
+  alone. Proved by `test/citations.test.js`.
+
+- **2d44726** · 2026-12-30 · Use the house spelling in the new lines —
   Three sentences this slice added said `colour`; the house spells it `color`, so `docs/formats.md`,
   `CHANGELOG.md` and `test/render.test.js` now say the word the ruling names. Proved by
   `test/changelog.test.js`.

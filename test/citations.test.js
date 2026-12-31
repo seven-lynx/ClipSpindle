@@ -69,3 +69,13 @@ test('CONTRIBUTING names the steps a clone can run', () => {
   assert.match(text, /npm test/, 'the suite a contributor runs is named');
   assert.match(text, /CHANGELOG\.md/, 'the changelog rule is named');
 });
+
+test('a guide citation names the identifier its line carries', () => {
+  const cited = read('docs/user-guide.md')
+    .split(/\r\n|\n|\r/)
+    .flatMap((line) => [...line.matchAll(/`([A-Z][A-Z0-9_]+)`[^\w`]{1,3}(?:src|gui|bin)\/[\w./-]+:\d+/g)])
+    .map(([, name]) => name);
+  assert.ok(cited.length > 0, 'the guide names an identifier beside the file it lives in');
+  assert.ok(cited.includes('DEFAULT_RENDERER'), 'the default renderer is cited by name');
+  assert.ok(cited.includes('SCHEMA_VERSION'), 'the schema version is cited by name');
+});
