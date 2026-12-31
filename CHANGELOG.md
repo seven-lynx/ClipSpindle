@@ -19,7 +19,7 @@ release opens an `Unreleased` heading above it the same way.
 - **pending** · 2026-12-31 · Record the stamp -
   Fills the hash of the commit before it, and carries itself. Proved by `test/changelog.test.js`.
 
-- **pending** · 2026-12-31 · Name the show the way a clone can read it -
+- **7277ebc** · 2026-12-31 · Name the show the way a clone can read it -
   `test/citations.test.js` refused three of this slice’s scripts: a help line, a comment and a
   constant each spelled the local-only show in a tracked file, which is the one thing a published
   file may not do. The help line says the caller names the directory, the comment says where the
