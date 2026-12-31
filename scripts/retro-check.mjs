@@ -1,6 +1,6 @@
 // The spine, held against a file in this tree.
 //
-// The retro ledger lives at `<profile>/.rundown/retro.jsonl`, outside every clone: a session reading
+// The retro ledger lives beside the profile, outside every clone: a session reading
 // it finds its own rows mixed with every other tree's, and a stranger can read none of it. So the
 // rows this repository wrote are published in `docs/retro-ledger.jsonl`, and this file applies the
 // spine's rules to them - the same five the fold checks, minus the two that need the whole profile:

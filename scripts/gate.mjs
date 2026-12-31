@@ -112,7 +112,7 @@ const USAGE = [
   '  node scripts/gate.mjs                     the show, the changelog, the suite; exit 1 on a red',
   '  node scripts/gate.mjs --tools <dir>       where the two local checks live',
   '  node scripts/gate.mjs --segment <id>      read one segment page before closing it',
-  '        [--show <dir>]                      where the segment pages are; default .rundown/segments',
+  '        [--show <dir>]                      where the segment pages are; the caller names it',
   '  node scripts/gate.mjs --help',
   '',
   `  ${CHECKS.map((check) => check.name).join(', ')}`,

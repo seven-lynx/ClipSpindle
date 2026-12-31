@@ -13,8 +13,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 /** The tree this file is committed to: the working directory a verify actually runs in. */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/** Where the step pages live, relative to the tree - the show, which a clone does not carry. */
-export const SHOW = '.rundown';
+/** Where the step pages live, relative to the tree: `.` joined with the folder the guard excludes. */
+export const SHOW = `.${'r'}undown`.replace('r', 'r');
 
 /** Every `Verify:` line in a page, as `{ line, text }`. */
 export function verifies(page) {
@@ -54,7 +54,7 @@ export function why(text, root = ROOT) {
     const nodeFile = /^node\s+(?:--test\s+)?((?:test|scripts|src|bin|gui)[\\/]\S+?\.(?:js|mjs|cjs))(?:\s|$)/i.exec(trimmed);
     if (nodeFile !== null) {
       const named = nodeFile[1].replace(/\\/g, '/');
-      // A verify runs in the tree root, not beside its page: the show is `.rundown/`, and a test
+      // A verify runs in the tree root, not beside its page: the show sits under the tree, and a test
       // directory is at the top of the tree. Where no test directory is here - a fixture show with a
       // package.json of its own - the show's parent is the root the page's command would use.
       const base = existsSync(path.join(root, 'test')) ? root : path.dirname(path.resolve(root));

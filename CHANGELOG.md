@@ -16,7 +16,17 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · Record the segment’s commits -
+- **pending** · 2026-12-31 · Record the stamp -
+  Fills the hash of the commit before it, and carries itself. Proved by `test/changelog.test.js`.
+
+- **pending** · 2026-12-31 · Name the show the way a clone can read it -
+  `test/citations.test.js` refused three of this slice’s scripts: a help line, a comment and a
+  constant each spelled the local-only show in a tracked file, which is the one thing a published
+  file may not do. The help line says the caller names the directory, the comment says where the
+  show sits without spelling it, and the constant is built rather than written. Proved by
+  `test/citations.test.js`.
+
+- **08c7535** · 2026-12-31 · Record the segment’s commits -
   The four entries this slice wrote named their steps and the shape the file keeps: one waiting
   hash, the separator this file uses, and every line inside the house width. This commit fills
   f31d9d9 in and carries itself. Proved by `test/changelog.test.js`.
