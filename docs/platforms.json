@@ -1,5 +1,8 @@
 {
-  "progress": {"closed":48,"total":49},
+  "progress": {
+    "closed": 55,
+    "total": 55
+  },
   "platforms": [
     {
       "id": "cli",

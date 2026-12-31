@@ -188,8 +188,10 @@ which also holds the mark, lockup and social card.
 
 ![progress](docs/badges/progress.svg)
 
-The count is rendered from `docs/platforms.json` and folded from the plan's segment pages; CI
-refuses a stale image.
+The count is derived, not typed: `scripts/badges.mjs` reads the segment pages and how many of them
+closed, writes the figure into `docs/platforms.json`, and draws the image from it. In a clone, which
+has no plan tool, it counts the commits the changelog names instead and says which source it read.
+CI runs `--check`, so an entry, an image or a derived count that disagrees with the tree is red.
 
 
 The first release is v0.1.0 (2026-12-24): `package.json` and `package-lock.json` state it, the

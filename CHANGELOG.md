@@ -2,7 +2,14 @@
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · 48-the-release-exists-on-origin/03-the-package-names-the-version-it-
+- **pending** · 2026-12-31 · 48-the-release-exists-on-origin/04-the-status-panel-reads-the-releases:
+  the count is derived, not typed - `scripts/badges.mjs` reads the segment pages and says how many
+  closed, writes that figure into `docs/platforms.json`, and draws the image from it; a run with no
+  pages reads the commits the changelog names, so CI checks the image the same way a clone does. The
+  entry said `48/49` while the tree had 55 closed, and the old check could never notice a number
+  that only ever agreed with itself. Proved by `test/package.test.js`.
+
+- **6fa6d51** · 2026-12-31 · 48-the-release-exists-on-origin/03-the-package-names-the-version-it-
   ships: the command line prints the version it ships - `--version` prints the number `package.json`
   states, read from the file rather than typed a second time in `bin/clipspindle.js`, so a report
   can quote one number and a release has one place to move it. Proved by `test/package.test.js`.
