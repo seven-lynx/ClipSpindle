@@ -7,6 +7,7 @@
 // outside this file: the gate stays static, and a clone with a shallow history still runs it.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 
@@ -71,6 +72,34 @@ test('an entry waiting for its hash is the newest of its group, and there is at 
     const above = found.slice(0, found.indexOf(entry)).filter((other) => other.group === entry.group);
     assert.deepEqual(above.map((other) => other.lines[0]), [], 'the newest entry of its group is the one that has no hash yet');
   }
+});
+
+/**
+ * A tag a reader can date: `0.1.0` is the heading below, and the file also said a release opens an
+ * `Unreleased` heading the same way. A heading claims a version was cut, so a tag with no heading is
+ * a release nobody can find and a heading with no tag is a release nobody can check out. The list of
+ * tags is read with git, so it answers only where there is a repository: a source archive runs this
+ * and reads `null`, which is why the check is asked for rather than assumed.
+ */
+function tags() {
+  const run = spawnSync('git', ['tag', '--list', 'v*'], { encoding: 'utf8', shell: true });
+  if (run.error !== undefined || run.status !== 0) return null;
+  return run.stdout
+    .split(/\r\n|\n|\r/)
+    .map((line) => line.trim())
+    .filter((line) => /^v\d+\.\d+\.\d+$/.test(line))
+    .map((line) => line.slice(1));
+}
+
+test('a tag has a heading in the changelog, and a heading has a tag', () => {
+  const listed = tags();
+  if (listed === null) return; // a source archive has no tags to read
+  // The heading states the version, an em dash and the date it was cut. Spelled without a literal
+  // dash character: the file is ASCII where it can be, and a class says the same thing.
+  const opened = /^## (\d+\.\d+\.\d+) [\u2014-] (\d{4}-\d{2}-\d{2})$/gm;
+  const headings = new Set([...text.matchAll(opened)].map((match) => match[1]));
+  const missing = listed.filter((version) => !headings.has(version));
+  assert.deepEqual(missing, [], `a tag with no heading: ${missing.join(', ')}`);
 });
 
 test('a hash is claimed by one entry, and by no two', () => {

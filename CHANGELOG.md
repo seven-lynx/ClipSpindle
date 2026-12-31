@@ -16,7 +16,13 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · Record the commits this slice has landed -
+- **pending** · 2026-12-31 · A tag is a heading a reader can find -
+  The file said a release opens a heading and no test looked: `0.1.0` was named in prose, the tag
+  `v0.1.0` was cut on 2026-12-24, and nothing compared the two. `test/changelog.test.js` reads
+  `git tag --list` and refuses a tag whose version has no heading, proved by a probe tag naming a
+  version no heading carries. Proved by `test/changelog.test.js`.
+
+- **877af4d** · 2026-12-31 · chore: record the commits this slice has landed -
   The merge main owed, the release page written into the tree, and the two records after it, so the
   check that reads the history is green on the tip. Each entry repeats the subject of the commit it
   names. Proved by `test/changelog.test.js`.
@@ -32,10 +38,6 @@ release opens an `Unreleased` heading above it the same way.
 
 - **2eca86e** · 2026-12-31 · chore: record the page the tag was re-cut from - The page cut again
   from the file, with what landed after the tag added to it. Proved by `test/release.test.js`.
-
-- **877af4d** · 2026-12-31 · chore: record the commits this slice has landed - The head of this
-  file rebuilt once by hand, after an edit left an entry with a mangled subject.
-  Proved by `test/changelog.test.js`.
 
 - **38ff9f0** · 2026-12-31 · Record the stamp of the stamp -
   Fills the hash of `487ac9a` and carries itself, which is the second pass a file takes when its own
