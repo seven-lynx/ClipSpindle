@@ -16,7 +16,13 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · 53-the-pull-request-and-the-gate-are-what-a-stranger-runs/
+- **57a828c** · 2026-12-31 · Merge pull request 58 from
+  seven-lynx/feat/53-the-gate-a-stranger-runs — the merge that put the gate segment on main, with
+  the pull request template read as a form, scripts/gate.mjs stating the three checks once, and
+  CONTRIBUTING.md naming it. A merge commit moves no file, so it carries no entry of its own;
+  this one names it. Proved by `test/changelog.test.js`.
+
+- **438a0b4** · 2026-12-31 · 53-the-pull-request-and-the-gate-are-what-a-stranger-runs/
   03-a-contributor-is-told-the-gate: Tell a contributor the gate —
   `CONTRIBUTING.md` named `npm ci` and `npm test` and nothing else, so the page that describes a
   change described one of the three checks a commit is held to. It now names `node scripts/gate.mjs`
