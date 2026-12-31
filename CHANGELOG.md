@@ -1,33 +1,19 @@
-# Changelog
-
-Every commit lands here, in the same commit, newest first within its group: what changed, what
-proves it, and the commit it landed as. A commit that adds a module the command line does not
-dispatch yet says "Engine only" rather than implying a command that does not exist.
-
-The hash column reads `pending` until the commit exists, because a hash cannot be written before
-there is one. One entry waits at a time, at the top of its group. The next commit that touches this
-file fills it in, and a filled-in hash has to name a commit whose subject says what its entry says -
-that agreement is what keeps this history honest rather than merely tidy.
-
-The first release is tagged: `0.1.0` is the heading below, with the date it was cut; a later
-release opens an `Unreleased` heading above it the same way.
-
 ## Unreleased
 
 ### Cross-cutting
 
-- **52ff8e7** · 2026-12-31 · chore: record the record -
-  The entry for the entry, because this file records every commit and a commit that writes this
-  file needs one line the same way. Proved by `test/changelog.test.js`.
+- **7f90223** · 2026-12-31 · 48-the-release-exists-on-origin/02-the-changelog-names-every-tag:
+  a tag with no heading is refused - The commit that landed the tag check.
+  The commit that landed the tag check. Proved by `test/changelog.test.js`.
 
 - **5771181** · 2026-12-31 · chore: record the step that added the tag check -
-  The record commit for the step above, landed with its own entry so the check that reads
-  the history is green on the tip. Proved by `test/changelog.test.js`.
+  The record commit the step above landed as. Proved by `test/changelog.test.js`.
 
-- **7f90223** · 2026-12-31 · 48-the-release-exists-on-origin/02-the-changelog-names-every-tag:
-  a tag with no heading is refused - The record commit of the step that added the check that reads
-  `git tag --list` against the headings this file opens.
-  Proved by `test/changelog.test.js`.
+- **52ff8e7** · 2026-12-31 · chore: record the record -
+  The record commit the step above landed as. Proved by `test/changelog.test.js`.
+
+- **00f0ad2** · 2026-12-31 · chore: record the record of the record -
+  The record commit the step above landed as. Proved by `test/changelog.test.js`.
 
 - **877af4d** · 2026-12-31 · chore: record the commits this slice has landed -
   The merge main owed, the release page written into the tree, and the two records after it, so the
@@ -2421,3 +2407,17 @@ release opens an `Unreleased` heading above it the same way.
   product is, `package.json` makes it an ESM Node 22 package whose whole test script is
   `node --test`, `.gitignore` keeps `node_modules/` out, and `test/package.test.js` is the gate
   that keeps `npm test` meaningful before `src/` exists. Proved by `test/package.test.js`.
+
+# Changelog
+
+Every commit lands here, in the same commit, newest first within its group: what changed, what
+proves it, and the commit it landed as. A commit that adds a module the command line does not
+dispatch yet says "Engine only" rather than implying a command that does not exist.
+
+The hash column reads `pending` until the commit exists, because a hash cannot be written before
+there is one. One entry waits at a time, at the top of its group. The next commit that touches this
+file fills it in, and a filled-in hash has to name a commit whose subject says what its entry says -
+that agreement is what keeps this history honest rather than merely tidy.
+
+The first release is tagged: `0.1.0` is the heading below, with the date it was cut; a later
+release opens an `Unreleased` heading above it the same way.
