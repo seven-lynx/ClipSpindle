@@ -2,7 +2,14 @@
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · 48-the-release-exists-on-origin/04-the-status-panel-reads-the-releases:
+- **pending** · 2026-12-31 · 48-the-release-exists-on-origin/05-the-release-reads-back: the release
+  is read, not asserted - `scripts/release-check.mjs` prints five lines, three a file can settle and
+  two only origin can: the tag it carries and the page for it. A clone with no `gh` reports those
+  two as `skip` and the reason, and the local three still decide the exit, so the reading is honest
+  on a train and real at a desk. `CONTRIBUTING.md` names it beside the gate. Proved by
+  `test/release.test.js`.
+
+- **d863c77** · 2026-12-31 · 48-the-release-exists-on-origin/04-the-status-panel-reads-the-releases:
   the count is derived, not typed - `scripts/badges.mjs` reads the segment pages and says how many
   closed, writes that figure into `docs/platforms.json`, and draws the image from it; a run with no
   pages reads the commits the changelog names, so CI checks the image the same way a clone does. The

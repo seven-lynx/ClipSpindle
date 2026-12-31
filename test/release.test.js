@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import { initProject } from '../src/init.js';
 import { planProject } from '../src/planner.js';
+import { localFacts, releaseCheck } from '../scripts/release-check.mjs';
 import { readStoryboardTree, updateScene } from '../src/storyboard.js';
 import { toValue } from '../src/yaml.js';
 
@@ -215,4 +216,56 @@ test('a local generation renders, previews and exports through the command line'
 
   const probed = measured(exportFile);
   assert.ok(Math.abs(probed.seconds - 2) <= 1 / probed.rate + 1e-9, 'the film lasts what the cut says');
+});
+
+// A release is a claim about a server, and the checks that read one read files. `release-check.mjs`
+// folds the three facts a file states and the two only origin can answer. The local three are proved
+// here on a fixture both ways; the remote pair is proved by what a clone with no `gh` reports, which
+// is the half CI has, and the live run is the command a maintainer reads.
+
+test('the release check reads the version, the heading and the notes off the tree', () => {
+  const facts = localFacts(ROOT);
+  assert.deepEqual(
+    facts.map((fact) => fact.name),
+    ['version', 'heading', 'notes'],
+    'three local lines, in the order a reader meets them',
+  );
+  for (const fact of facts) {
+    assert.equal(fact.state, 'ok', `${fact.name} reads clean here: ${fact.detail}`);
+  }
+});
+
+test('a fixture whose package states a version the changelog does not head is red, naming both', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'docs', 'release-notes'), { recursive: true });
+  for (const file of ['package.json', 'package-lock.json', 'CHANGELOG.md']) {
+    writeFileSync(join(dir, file), read(file));
+  }
+  writeFileSync(join(dir, 'docs', 'release-notes', `v${JSON.parse(read('package.json')).version}.md`), read(`docs/release-notes/v${JSON.parse(read('package.json')).version}.md`));
+  assert.equal(releaseCheck(dir, { offline: true }).code, 0, 'the same files in a tmpdir read clean');
+
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+  pkg.version = '0.2.0';
+  writeFileSync(join(dir, 'package.json'), `${JSON.stringify(pkg, null, 2)}\n`);
+
+  const red = releaseCheck(dir, { offline: true });
+  assert.equal(red.code, 1, 'a version the changelog does not head is a failure');
+  const heading = red.lines.find((line) => line.includes('heading'));
+  assert.match(heading, /0\.2\.0/, 'the line names the number the package states');
+  assert.match(heading, /0\.1\.0/, 'and the one the changelog opens on');
+  assert.match(red.lines.at(-1), /^release: \d+ check\(s\) failed/, 'the verdict says how many');
+});
+
+test('a clone with no gh reports the remote pair as skip, and the local three still decide', (t) => {
+  // The check asks `gh --version` first; on a machine that has it, this test proves the shape of the
+  // pair rather than the skip, because a skip invented on a machine that can reach origin is a lie.
+  const result = releaseCheck(ROOT);
+  assert.ok(result.lines.length >= 4, 'at least the local three and a verdict');
+  for (const name of ['tag', 'page']) {
+    const line = result.lines.find((entry) => entry.includes(` ${name} `));
+    assert.ok(line !== undefined, `${name} is always printed, answered or skipped`);
+    assert.match(line, /^(ok|fail|skip)\s/, `${name} states what it found`);
+  }
+  assert.match(result.lines.at(-1), /^release: \d+ check\(s\) run, \d+ skipped/, 'the verdict counts both');
 });
