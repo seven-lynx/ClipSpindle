@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { badgesOf, render } from '../scripts/badges.mjs';
+import { PROGRESS_ID, PLATFORM_ID, badgesOf, render } from '../scripts/badges.mjs';
+import { platformIds, platformOf, platformProblem, readPlatforms } from '../src/platforms-entry.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const exists = (rel) => existsSync(new URL(`../${rel}`, import.meta.url));
@@ -517,4 +518,34 @@ test('a platform entry carries one state: override when set, else its own state'
   const wanted = badgesOf(entry);
   assert.match(wanted[0].text, />live</, 'an old states map no longer decides the badge');
   assert.match(wanted[1].text, />paused</, 'a person override wins over the entry state');
+});
+
+// A step page states `Platform: <id>`, and the id has to be one the entry names, because a badge is
+// drawn for each and `done` refuses a page naming one it has not got. That refusal used to arrive
+// after the step was green - a page said `Platform: node` when the entry's only id is `cli` - so the
+// list itself is proved here, on the turn the page is written.
+test('the platform ids are the ones docs/platforms.json carries, and no other', () => {
+  const entry = readPlatforms(new URL('../docs/platforms.json', import.meta.url));
+  const ids = platformIds(entry);
+  assert.ok(ids.length > 0, 'the entry names at least one platform');
+  for (const id of ids) assert.match(id, PLATFORM_ID, `${id} is an id the badge renderer can draw`);
+  assert.equal(new Set(ids).size, ids.length, 'no two platforms share an id');
+  assert.ok(!ids.includes(PROGRESS_ID), 'no platform claims the count badge');
+
+  // The ids the docs and the pages may name are exactly the entry's, so a doc naming a platform this
+  // tree draws no badge for is the same mistake as a page naming one.
+  assert.deepEqual(platformIds({ platforms: entry.platforms }), ids, 'the list is the entry read one way');
+  assert.deepEqual(platformIds({}), [], 'an entry with no platforms names none');
+});
+
+test('a page naming a platform the entry has not got is refused, and one that has it is not', () => {
+  const entry = { platforms: [{ id: 'cli' }, { id: 'web' }] };
+  const page = (id) => `# A step\n\nid: s/01\n\nPlatform: ${id}\n\nOwns: src/x.js\n`;
+
+  assert.equal(platformOf(page('cli')), 'cli', 'the header is the id after it');
+  assert.equal(platformOf('# A step\n\nno header\n'), null, 'a page with no header says so');
+  assert.equal(platformProblem(page('cli'), entry), null, 'an id the entry names is accepted');
+  assert.equal(platformProblem('# A step\n\nno header\n', entry), null, 'a page stating none is not refused');
+  assert.match(platformProblem(page('node'), entry), /not a platform id/, 'an id it has not got is refused');
+  assert.match(platformProblem(page('node'), entry), /"web"/, 'and the sentence names the ids it does have');
 });

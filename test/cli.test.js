@@ -39,6 +39,7 @@ import { readProject } from '../src/project.js';
 import { status } from '../src/status.js';
 import { timelineOf } from '../src/timeline.js';
 import { VARIANTS_FILE, planVariant, readVariants, recordVariant } from '../src/variants.js';
+import { branchBefore, branchChanged, describeVerify } from '../src/verify.js';
 import { parse, stringify, toValue } from '../src/yaml.js';
 
 const BIN = fileURLToPath(new URL('../bin/clipspindle.js', import.meta.url));
@@ -1366,4 +1367,21 @@ test('review decisions name the file digest, and no latest shortcut is accepted'
   assert.equal(latest.status, 2);
   assert.match(latest.stderr, /no --latest here; review takes/);
   assert.doesNotMatch(latest.stdout + latest.stderr, /approve latest/i);
+});
+
+// A record reads the branch twice, and a `Verify:` that moves it between the reads used to be
+// refused with the bare `feat/<segment>` line - the session then re-read `brief` to learn which
+// commit it had missed. The sentence names both values instead, because a read is a measurement.
+test('a done names the branch it read before and after the Verify, and an unchanged tree says nothing', () => {
+  const before = branchBefore('feat/a-segment');
+  assert.equal(branchChanged(before, branchBefore('feat/a-segment')), null, 'the same clean branch is not a refusal');
+  assert.equal(branchChanged(before, branchBefore('feat/a-segment', true)).includes('dirty'), true, 'a dirty tree is named');
+
+  const moved = branchChanged(before, branchBefore('feat/other'));
+  assert.ok(moved !== null, 'a branch that moved is a refusal');
+  assert.ok(moved.includes('"feat/a-segment"') && moved.includes('"feat/other"'), 'naming both values it read');
+
+  const both = branchChanged(before, branchBefore('feat/other', true));
+  assert.ok(both.includes('dirty'), 'and a moved branch with a dirty tree says both');
+  assert.equal(branchBefore(undefined).branch, '', 'a read of no branch is the empty one, not a crash');
 });

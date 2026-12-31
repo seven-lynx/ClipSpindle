@@ -16,7 +16,39 @@ release opens an `Unreleased` heading above it the same way.
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · Record the changelog correction —
+- **pending** · 2026-12-31 · Record the segment's commits —
+  The entries for the commits above name their subjects, and a hash cannot be written before the
+  commit exists. This one fills in the hashes and lands its own entry in the same change.
+  Proved by `test/changelog.test.js`.
+
+- **b3643c7** · 2026-12-31 · Publish the segment count —
+  The segment closes at 46 of 46, so the count badge and the entry it is drawn from move
+  together; `scripts/badges.mjs` wrote both, and `test/package.test.js` proves the committed
+  image is the one the entry asks for.
+  Proved by `test/package.test.js`.
+
+- **0736ae5** · 2026-12-31 · Name the branch a done read —
+  `done --verify` refused a branch carrying an unrecorded commit with `feat/<segment>` and
+  nothing else, so a session re-read `brief` to learn what it had missed. `src/verify.js` now
+  reads the branch and the tree twice and holds the sentence that names both values, and
+  `test/cli.test.js` proves the unchanged case, a branch that moved, and a dirty tree.
+  Proved by `test/cli.test.js`.
+
+- **232068f** · 2026-12-31 · Prove the platform ids the entry carries —
+  A step page naming `Platform: node` was refused only after its step was green, because the
+  entry's only id is `cli`. `src/platforms-entry.js` reads a page's header and refuses an id
+  the entry has not got, naming the ids it does have; `scripts/badges.mjs` exports
+  `PLATFORM_ID`, and the suite proves every id is one the renderer can draw.
+  Proved by `test/package.test.js`.
+
+- **d9b4399** · 2026-12-31 · Refuse a Verify line a command prompt cannot run —
+  A step page written with backticks around its `Verify:` command was refused only when the step
+  came up in the order, and five pages were rewritten by hand to recover. `src/verify.js` reads
+  the line as `cmd.exe` will run it and refuses backticks, emphasis, a here-string and an
+  unfilled scaffold; the `verify <page>` verb prints the one-line verdict and its exit code.
+  Proved by `test/citations.test.js`.
+
+- **a10e196** · 2026-12-31 · Record the changelog correction —
   The entry for `b80c82d` carried a title that paraphrased the commit's subject, so the changelog
   check could not match the two and called the commit unrecorded; the entry now repeats the
   subject. The commits that followed are records of records, so each carries its own entry in the

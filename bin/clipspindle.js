@@ -82,6 +82,7 @@ import { TEMPLATES } from '../src/templates/index.js';
 import { TimelineError, timelineOf, writeTimeline } from '../src/timeline.js';
 import { validate } from '../src/validate.js';
 import { VariantsError, planVariant, readVariants, recordVariant } from '../src/variants.js';
+import { describeVerify } from '../src/verify.js';
 import { YamlError, parse, toValue } from '../src/yaml.js';
 
 /** The command line was wrong: nothing was attempted, so nothing was refused. */
@@ -95,6 +96,7 @@ Commands:
   plan [dir]          Draft storyboard.yaml from the brief in brief.md, or from a markdown script
                       when --script names one.
   validate [dir]      Report what stands between a project and a run.
+  verify <page>       Read a step page's Verify: line the way cmd.exe will run it.
   status [dir]        Name the project, the setting that won in each layer, and each scene's asset.
   generate [dir]      Fill the scenes a job still owes, recording what produced each asset.
   approve [dir] <scene> [--take <n>] [--job <name>]
@@ -734,8 +736,34 @@ const COMMANDS = {
       return report.ok ? 0 : 1;
     },
   },
+  verify: {
+    summary: 'Read a step page\'s Verify: line the way cmd.exe will run it.',
+    run(argv) {
+      const { flags, positionals } = parseFlags(argv, [], 'verify', ['json']);
+      if (flags.help) {
+        process.stdout.write(`${USAGE}\n`);
+        return 0;
+      }
+      if (positionals.length !== 1) {
+        throw new UsageError('verify takes one path: the step page whose Verify: line to read');
+      }
+
+      // A `Verify:` is a command, so its refusals are the ones a command prompt makes rather than a
+      // reviewer's: markdown around a test file, emphasis, a here-string, an unfilled scaffold. The
+      // verb exists because that refusal used to arrive when the step came up in the order, after
+      // the page had already been read as prose; one line and an exit code is the whole of it.
+      let page;
+      try {
+        page = readFileSync(positionals[0], 'utf8');
+      } catch (error) {
+        throw new UsageError(`verify cannot read ${positionals[0]}: ${error.code ?? error.message}`);
+      }
+      const verdict = describeVerify(positionals[0], page);
+      process.stdout.write(`${flags.json ? JSON.stringify(verdict) : verdict.line}\n`);
+      return verdict.code;
+    },
+  },
   status: {
-    summary: 'Name the project, the setting that won in each layer, and each scene\'s asset.',
     run(argv) {
       const { flags, positionals } = parseFlags(argv, [], 'status', ['json']);
       if (flags.help) {
