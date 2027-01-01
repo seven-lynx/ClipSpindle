@@ -97,9 +97,10 @@ a delivery, every layer touched, on segment 03 (`Segment 03: Assembly and export
 
 The remaining release-readiness rows, one bullet each. A row this tree cannot pay says so.
 
-- RR-01: a dated Given/When/Then table for section 15 of the local plan, with the command that
-  proves each row; the phone-screen judgment inside it is the owner's.
-- RR-02: section 19 reconciled with the show - paid bullets marked paid, an owner named for the rest.
+- RR-01: the last dated acceptance run at a release commit is the owner's to make - the table and
+  its commands are in the local plan, section 15, dated 2026-12-31.
+- RR-02: kept - the local plan, section 19, is reconciled with the show as of 2026-12-31; this page
+  is where the order carries what is still owed.
 - RR-08: a CI step for the two local checks, in the mode that says what a clone cannot do.
 - RR-10: rollback written - `git pull && npm ci` up, `git checkout v0.1.0 && npm ci` back, and what
   an older binary does with a newer `schema_version`.

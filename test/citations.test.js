@@ -138,3 +138,19 @@ test('the product brief is tracked at the root, and the README points at it', ()
   assert.match(brief, /^Problem:\s*\S/m, 'the Problem line states the complaint');
   assert.match(read('README.md'), /\]\(PLAN\.md\)/, 'the README links the brief');
 });
+
+// The Roadmap block is how a stranger sees what is still owed, so a row that quietly drops out is
+// a promise nobody carries. Each remaining release-readiness row is named once, and a row this tree
+// cannot pay says why rather than vanishing.
+test('the Roadmap names every remaining release-readiness row, and says what it cannot pay', () => {
+  const brief = read('PLAN.md');
+  const start = brief.indexOf('## Roadmap');
+  assert.ok(start !== -1, 'the Roadmap block is there');
+  const block = brief.slice(start);
+  for (const row of ['RR-01', 'RR-10', 'RR-17', 'RR-21', 'RR-24', 'RR-26', 'RR-28', 'RR-29', 'RR-30', 'RR-33']) {
+    assert.match(block, new RegExp(`^- ${row}:`, 'm'), `the Roadmap names ${row}`);
+  }
+  assert.match(block, /Not applicable: RR-11/, 'an installer-less release says RR-11 is not applicable');
+  assert.match(block, /RR-16/, 'so does the row about data leaving the machine');
+  assert.match(block, /RR-31/, 'and the updater row');
+});

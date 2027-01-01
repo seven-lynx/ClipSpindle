@@ -2,7 +2,15 @@
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · 62-the-brief-is-published: the brief is published - `PLAN.md` at the
+- **pending** · 2026-12-31 · 63-the-roadmap-carries-what-is-owed: the roadmap carries what is owed
+  - `PLAN.md` names each remaining release-readiness row once, and marks the three this tree cannot
+  pay (no installer, nothing leaves the machine, no updater) as not applicable rather than
+  dropping them; `test/citations.test.js` fails when a row stops being named. The local plan's
+  section 15 became a dated Given/When/Then table with the command that proves each row, and
+  section 19 was reconciled with the show: the paid bullets struck, and an owner named for each
+  one still owed. Proved by `test/citations.test.js`.
+
+- **b0f7bbe** · 2026-12-31 · 62-the-brief-is-published: the brief is published - `PLAN.md` at the
   root is tracked, one page, and carries User, Problem, Appetite (proposed, owner to confirm),
   Non-goals with a reason on each, Data with retention and deletion, Interfaces with four `req-N`
   MUST statements and a Verification row each, Risks with a timebox, Done, First slice, and a
