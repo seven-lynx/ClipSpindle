@@ -2,7 +2,17 @@
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · 63-the-roadmap-carries-what-is-owed: the roadmap carries what is owed
+- **pending** · 2026-12-31 · 64-the-docs-say-what-it-prints: the docs say what it prints - the
+  README quotes what `assemble` and `preview` actually print for the shipped template
+  (`edit/rough-cut.yaml: 12 scenes, 30s`, `preview: edit/preview.mp4 - 30s, 31306 bytes`) where it
+  said "the four scenes", and says the report reads `fail` on captions because the template burns
+  none in. "Get it" now names the release for what it is - source only, nothing built, nothing
+  signed - and gives upgrade (`git pull && npm ci`) and rollback (`git checkout v0.1.0 && npm ci`)
+  with what an older build does to a newer `schema_version`. The v0.1.0 notes drop "Added since
+  the tag", stop claiming a loudness measurement the template's export skips, and carry the same
+  upgrade, rollback and not-applicable lines. Proved by `test/release.test.js`.
+
+- **64359a4** · 2026-12-31 · 63-the-roadmap-carries-what-is-owed: the roadmap carries what is owed
   - `PLAN.md` names each remaining release-readiness row once, and marks the three this tree cannot
   pay (no installer, nothing leaves the machine, no updater) as not applicable rather than
   dropping them; `test/citations.test.js` fails when a row stops being named. The local plan's

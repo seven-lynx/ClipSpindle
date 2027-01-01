@@ -80,6 +80,22 @@ The source archive for
 release too. Cloning without the checkout follows the default branch. The
 [v0.1.0 release notes](docs/release-notes/v0.1.0.md) say what it ships and what it leaves out.
 
+What that release is: **the source, and nothing built from it**. No binary is compiled, no archive
+of one is attached, and nothing is code-signed - there is no installer and no executable to sign,
+so a person reads the code they are about to run and runs it with the Node they already have.
+
+**Upgrade.** `git pull && npm ci`, then `git checkout <newer tag> && npm ci` to sit on a release
+rather than the default branch. A project lives in its own directory outside this repository, so
+its files are untouched by either.
+
+**Roll back.** `git checkout v0.1.0 && npm ci`. An older build refuses a project written by a newer
+one rather than half-reading it: `SCHEMA_VERSION` is checked on every read, so the refusal names
+`schema_version` and the number it found. Nothing in a project is rewritten by a downgrade.
+
+**Not applicable**, and why: there are no unattended or silent install flags, because there is no
+installer - `npm ci` installs the locked tree and asks nothing; and there is no auto-update feed,
+because a clone *is* the install and the tool would not move the code under a person's feet.
+
 `npm ci` installs exactly the tree `package-lock.json` pins rather than resolving the range again;
 `npm test` runs the suite, which reads the project's own files and needs no browser, no media and
 no network.
@@ -98,11 +114,18 @@ node bin/clipspindle.js assemble spring-launch
 node bin/clipspindle.js preview spring-launch
 ```
 
-`validate` answers `nothing to report`, `assemble` writes `edit/rough-cut.yaml` with the four scenes
-in order, and `preview` renders thirty seconds to `edit/preview.mp4` - a real film of the template's
-placeholder scenes, with no model and no imported media involved. `export spring-launch --format
-vertical` writes `exports/vertical.mp4`, the record beside it, the report that says it shipped, and
-`vertical-publish.txt` - the copy a person pastes into an upload form.
+`validate` answers `nothing to report`, and `assemble` writes `edit/rough-cut.yaml` and says what
+it wrote: `edit/rough-cut.yaml: 12 scenes, 30s`, then one line per scene with its start, length and
+join. `preview` renders those thirty seconds to `edit/preview.mp4` - a real film of the template's
+placeholder scenes, with no model and no imported media involved - and prints
+`preview: edit/preview.mp4 - 30s, 31306 bytes`. `export spring-launch --format vertical` writes
+`exports/vertical.mp4`, the record beside it, the report (`exports/vertical.report.yaml`) and
+`vertical-publish.txt`, the copy a person pastes into an upload form.
+
+That report reads `fail` for the shipped template, and it is right to: the template's scenes state
+narration and its cut burns no captions in, so the captions check fails and the loudness check is
+skipped with `the film carries no audio track`. The export still exits 0 and writes the film - the
+report is what tells a person the delivery is not ready to post, and saying so is the point.
 
 The scenes a template writes say `TODO:` where its opinion ends and yours begins. To plan from your
 own words instead, fill in `brief.md` (`## What this is` is the one section `plan` reads) and then:
