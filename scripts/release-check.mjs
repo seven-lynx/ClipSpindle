@@ -104,6 +104,15 @@ export function localFacts(root) {
   return facts;
 }
 
+/**
+ * A `gh` answer that is a credential problem rather than a fact about origin. A CI runner ships `gh`
+ * and does not log it in, so a command that answers "not logged in" has been answered by a machine
+ * that cannot ask origin at all - the same absence as a clone with no `gh`, and the same skip.
+ */
+function noCredentials(answer) {
+  return /gh auth login|not logged in|authentication|HTTP 401/i.test(answer.out);
+}
+
 /** The two facts only origin can state, as promises of `{ name, state, detail }`. */
 export function remoteFacts(version, root) {
   const tag = `v${version}`;
@@ -133,12 +142,16 @@ export function remoteFacts(version, root) {
     ? { name: 'tag', state: 'skip', detail: `gh could not be run: ${listed.why}` }
     : listed.code === 0
       ? { name: 'tag', state: 'ok', detail: `origin carries ${tag} (${repo})` }
-      : { name: 'tag', state: 'fail', detail: `origin has no ${tag} (${listed.out.split('\n')[0]})` };
+      : noCredentials(listed)
+        ? { name: 'tag', state: 'skip', detail: 'gh is not logged in, so origin was not asked' }
+        : { name: 'tag', state: 'fail', detail: `origin has no ${tag} (${listed.out.split('\n')[0]})` };
 
   const page = run('gh', ['release', 'view', tag, '--repo', repo, '--json', 'tagName,url'], root);
   let pageFact;
   if (!page.ok) {
     pageFact = { name: 'page', state: 'skip', detail: `gh could not be run: ${page.why}` };
+  } else if (page.code !== 0 && noCredentials(page)) {
+    pageFact = { name: 'page', state: 'skip', detail: 'gh is not logged in, so origin was not asked' };
   } else if (page.code !== 0) {
     pageFact = { name: 'page', state: 'fail', detail: `no release page for ${tag}: ${page.out.split('\n')[0]}` };
   } else {

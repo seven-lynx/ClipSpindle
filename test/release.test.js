@@ -6,9 +6,9 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -267,5 +267,53 @@ test('a clone with no gh reports the remote pair as skip, and the local three st
     assert.ok(line !== undefined, `${name} is always printed, answered or skipped`);
     assert.match(line, /^(ok|fail|skip)\s/, `${name} states what it found`);
   }
-  assert.match(result.lines.at(-1), /^release: \d+ check\(s\) run, \d+ skipped/, 'the verdict counts both');
+  // The verdict says how many ran and how many were skipped, whichever machine asked. On one that
+  // can reach origin the pair is answered; on a runner that ships `gh` and never logs it in, the pair
+  // is skipped - and a verdict written as `run` alone was true only on the first kind of machine.
+  assert.match(
+    result.lines.at(-1),
+    /^release: \d+ check\(s\) (?:run, \d+ skipped, all recorded|failed)/,
+    'the verdict counts both',
+  );
+});
+
+// A CI runner ships `gh` and does not log it in. The command then answers, and its answer is that it
+// cannot ask origin - the same absence as a clone with no `gh`. Read as a fact about origin, that
+// answer said `origin has no v0.1.0`, and every push was red on two runners for a check that had
+// never been made. This pins the skip to the command's own words, so the shape cannot drift back.
+test('a gh that cannot log in is a skip, not a claim that origin has no tag', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'clipspindle-release-gh-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  copyFileSync(join(ROOT, 'package.json'), join(dir, 'package.json'));
+  copyFileSync(join(ROOT, 'package-lock.json'), join(dir, 'package-lock.json'));
+  copyFileSync(join(ROOT, 'CHANGELOG.md'), join(dir, 'CHANGELOG.md'));
+  mkdirSync(join(dir, 'docs', 'release-notes'), { recursive: true });
+  copyFileSync(join(ROOT, 'docs', 'release-notes', 'v0.1.0.md'), join(dir, 'docs', 'release-notes', 'v0.1.0.md'));
+  // Origin has to be a github.com URL, or the check skips before it ever asks `gh`.
+  spawnSync('git', ['init', '--quiet'], { cwd: dir });
+  spawnSync('git', ['remote', 'add', 'origin', 'https://github.com/seven-lynx/ClipSpindle.git'], { cwd: dir });
+
+  // A program named `gh` that answers `--version` and refuses everything else, as a runner's does.
+  const bin = join(dir, 'bin');
+  mkdirSync(bin, { recursive: true });
+  const script = join(bin, process.platform === 'win32' ? 'gh.cmd' : 'gh');
+  const body = process.platform === 'win32'
+    ? '@echo off\r\nif "%~1"=="--version" (echo gh version 2.0.0 & exit /b 0)\r\necho To get started with GitHub CLI, please run: gh auth login 1>&2\r\nexit /b 4\r\n'
+    : '#!/bin/sh\nif [ "$1" = "--version" ]; then echo gh version 2.0.0; exit 0; fi\necho "To get started with GitHub CLI, please run: gh auth login" >&2\nexit 4\n';
+  writeFileSync(script, body);
+  chmodSync(script, 0o755);
+
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}${delimiter}${before}`;
+  t.after(() => {
+    process.env.PATH = before;
+  });
+
+  const result = releaseCheck(dir);
+  for (const name of ['tag', 'page']) {
+    const line = result.lines.find((entry) => entry.includes(` ${name} `));
+    assert.match(line, /^skip\s/, `${name} is skipped when gh cannot log in: ${line}`);
+    assert.match(line, /not logged in/, 'and the reason says which absence it is');
+  }
+  assert.match(result.lines.at(-1), /^release: 3 check\(s\) run, 2 skipped, all recorded/, 'the local three still decide');
 });

@@ -3,6 +3,22 @@
 ### Cross-cutting
 
 - **pending** · 2026-12-31 · 61-the-gate-skips-what-a-clone-has-not-got: the gate skips what a clone
+  has not got - the tests that read the maintainer's step record now say so and skip, the way a
+  missing `ffmpeg` skips, instead of failing in every clone, and the scaffold refusal in
+  `test/package.test.js` builds its own page so a clone still proves it. Two other checks that could
+  not ask were red on every push for the same reason: `scripts/release-check.mjs` read a `gh` that
+  answers "gh auth login" as the fact `origin has no v0.1.0`, and
+  `.github/pull_request_template.md` was tracked in letters only a filesystem that folds case could
+  find. A clean clone of `main` printed `772 tests, 769 pass, 3 fail`; after this it prints
+  `772 tests, 769 pass, 0 fail, 3 skipped`, and the maintainer's tree prints `773 pass, 0 skipped`.
+  The README's "what a green run does not prove" gained the row that names both files. Proved by
+  `test/package.test.js`, `test/reliability.test.js` and `test/release.test.js`.
+- **1970ef1** · 2026-12-31 · Merge pull request #60: the release exists on origin - the subject is
+  `Merge pull request #60 from seven-lynx/feat/48-the-release-exists-on-origin`, the merge that
+  landed segment 48's last five steps, recorded here because a merge commit's subject is not one a
+  step wrote. Proved by `test/changelog.test.js`.
+
+- **4d07a75** · 2026-12-31 · 61-the-gate-skips-what-a-clone-has-not-got: the gate skips what a clone
   has not got - the two tests that read the maintainer's step record now say so and skip, the way
   a missing `ffmpeg` skips, instead of failing in every clone; the scaffold refusal in
   `test/package.test.js` builds its own page, so a clone still proves it. A clean clone of `main`
@@ -13,7 +29,7 @@
 
 ### The release that exists on origin
 
-- **pending** · 2026-12-31 · 48-the-release-exists-on-origin/05-the-release-reads-back: the release
+- **d42b719** · 2026-12-31 · 48-the-release-exists-on-origin/05-the-release-reads-back: the release
   is read, not asserted - `scripts/release-check.mjs` prints five lines, three a file can settle and
   two only origin can: the tag it carries and the page for it. A clone with no `gh` reports those
   two as `skip` and the reason, and the local three still decide the exit, so the reading is honest
