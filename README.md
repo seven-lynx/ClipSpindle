@@ -265,6 +265,10 @@ local. What a green run does not prove is worth the same honesty:
 - **No font is measured on a machine without one.** `test/overlays.test.js` skips the caption
   budget and `test/render.test.js` skips a caption wrapped in the kit's own type, where no system
   font is installed. What covers it: a machine with a font, which every desktop has.
+- **No step page is read in a clone.** `test/reliability.test.js` skips the show-wide Verify: lint
+  and `test/package.test.js` skips its read of the real segment page, where the maintainer's local
+  record is absent - that record is excluded from git on purpose. What covers it: the gate on the
+  machine that writes the record, where both run.
 
 ## Licence
 
