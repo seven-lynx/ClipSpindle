@@ -317,3 +317,23 @@ test('a gh that cannot log in is a skip, not a claim that origin has no tag', (t
   }
   assert.match(result.lines.at(-1), /^release: 3 check\(s\) run, 2 skipped, all recorded/, 'the local three still decide');
 });
+
+// A release note is a reader's document, and a sentence in it that the program contradicts is worse
+// than no sentence: the v0.1.0 notes said a delivery is levelled to -14 LUFS while the shipped
+// template's export prints `skipped: loudness`, and carried an "Added since the tag" section no
+// reader of the tag can act on. The README said the template assembles "the four scenes" while
+// `assemble` prints twelve. These are held to what the commands print.
+test('the release notes and the README say what the program prints', () => {
+  const notes = readFileSync(join(ROOT, 'docs', 'release-notes', 'v0.1.0.md'), 'utf8');
+  assert.ok(!/Added since the tag/.test(notes), 'no section a reader of the tag cannot use');
+  assert.match(notes, /skipped\b[\s\S]{0,80}loudness|loudness[\s\S]{0,80}skipped/, 'the loudness skip is stated');
+  assert.match(notes, /Roll back: `git checkout v0\.1\.0 && npm ci`/, 'rollback is a command, not a wish');
+  assert.match(notes, /nothing is code-signed/, 'the release says it is unsigned');
+  assert.match(notes, /not applicable[\s\S]{0,120}auto-update feed/i, 'and that the updater feed is not applicable');
+
+  const readme = readFileSync(join(ROOT, 'README.md'), 'utf8');
+  assert.ok(!/the four scenes/.test(readme), 'the template is not described as four scenes');
+  assert.match(readme, /12 scenes, 30s/, 'the README quotes what assemble prints');
+  assert.match(readme, /Roll back\.\*\* `git checkout v0\.1\.0 && npm ci`/, 'the README carries rollback too');
+  assert.match(readme, /the source, and nothing built from it/i, 'and says what the release is');
+});
