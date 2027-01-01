@@ -2,7 +2,16 @@
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · 64-the-docs-say-what-it-prints: the docs say what it prints - the
+- **pending** · 2026-12-31 · 65-the-page-has-its-picture: the page has its picture -
+  `docs/branding/` names the icon set's one surface (the browser tab) and why there is no
+  `.ico` and no manifest,
+  and `docs/screenshots/desktop.png` (1440x900) and `mobile.png` (390x844) are the real page,
+  rendered by `node gui/server.js` against the product-ad template and captured with a headless
+  browser. The art baseline's own rule looked for `src/gui` and passed a repo serving its page from
+  `gui/`, so it could not fire; it now sees both, and `test/branding.test.js` reads the two PNG
+  headers so a re-export at the wrong size fails here first. Proved by `test/branding.test.js`.
+
+- **29ddeae** · 2026-12-31 · 64-the-docs-say-what-it-prints: the docs say what it prints - the
   README quotes what `assemble` and `preview` actually print for the shipped template
   (`edit/rough-cut.yaml: 12 scenes, 30s`, `preview: edit/preview.mp4 - 30s, 31306 bytes`) where it
   said "the four scenes", and says the report reads `fail` on captions because the template burns

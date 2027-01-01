@@ -79,3 +79,19 @@ test('the README names the brand doc', () => {
     'the README links docs/branding/README.md',
   );
 });
+
+// The repo serves a page from `gui/`, so it has a UI surface and the policy asks for two
+// screenshots of it. The checker that enforces the policy read `src/gui` and nothing else, so it
+// passed with no screenshots at all - a rule that could not fire. These are the real page, at the
+// sizes the policy names, read from the PNG header rather than trusted to stay.
+test('the UI screenshots are the sizes the policy names', () => {
+  const size = (rel) => {
+    const bytes = readFileSync(new URL(`../${rel}`, import.meta.url));
+    assert.deepEqual([...bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], `${rel} is a PNG`);
+    return [bytes.readUInt32BE(16), bytes.readUInt32BE(20)];
+  };
+  assert.deepEqual(size('docs/screenshots/desktop.png'), [1440, 900], 'desktop.png is 1440x900');
+  assert.deepEqual(size('docs/screenshots/mobile.png'), [390, 844], 'mobile.png is 390x844');
+  assert.match(read('docs/branding/README.md'), /One surface, and only one/, 'the icon set names its one surface');
+  assert.ok(existsSync(new URL('../gui/index.html', import.meta.url)), 'and that surface is the page gui/ serves');
+});
