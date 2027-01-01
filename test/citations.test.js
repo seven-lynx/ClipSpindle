@@ -124,3 +124,33 @@ test('a Verify refusal is one line a script can read', () => {
   assert.ok(bad.line.startsWith('no seg/01: '), 'and the line opens with the id it refused');
   assert.match(bad.line, /backtick/, 'and says which character stopped it');
 });
+
+// A stranger cloning this repository meets no product brief at all until it is published: the plan
+// lived in a directory git excludes, so the first thing a reader needs was the one thing the tree
+// did not carry. `PLAN.md` is that brief, tracked, at the root, and the README points at it.
+test('the product brief is tracked at the root, and the README points at it', () => {
+  assert.ok(existsSync(`${ROOT}${path.sep}PLAN.md`), 'PLAN.md is at the root');
+  const brief = read('PLAN.md');
+  for (const heading of ['Non-goals', 'Done', 'Verification', 'First slice', 'Roadmap']) {
+    assert.match(brief, new RegExp(`^## ${heading}$`, 'm'), `the brief carries ## ${heading}`);
+  }
+  assert.match(brief, /^User:\s*\S/m, 'the User line names one person rather than a category');
+  assert.match(brief, /^Problem:\s*\S/m, 'the Problem line states the complaint');
+  assert.match(read('README.md'), /\]\(PLAN\.md\)/, 'the README links the brief');
+});
+
+// The Roadmap block is how a stranger sees what is still owed, so a row that quietly drops out is
+// a promise nobody carries. Each remaining release-readiness row is named once, and a row this tree
+// cannot pay says why rather than vanishing.
+test('the Roadmap names every remaining release-readiness row, and says what it cannot pay', () => {
+  const brief = read('PLAN.md');
+  const start = brief.indexOf('## Roadmap');
+  assert.ok(start !== -1, 'the Roadmap block is there');
+  const block = brief.slice(start);
+  for (const row of ['RR-01', 'RR-10', 'RR-17', 'RR-21', 'RR-24', 'RR-26', 'RR-28', 'RR-29', 'RR-30', 'RR-33']) {
+    assert.match(block, new RegExp(`^- ${row}:`, 'm'), `the Roadmap names ${row}`);
+  }
+  assert.match(block, /Not applicable: RR-11/, 'an installer-less release says RR-11 is not applicable');
+  assert.match(block, /RR-16/, 'so does the row about data leaving the machine');
+  assert.match(block, /RR-31/, 'and the updater row');
+});
