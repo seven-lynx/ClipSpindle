@@ -36,6 +36,24 @@ Anchored directly in `gui/index.html` CSS custom properties (`--ink`, `--page`, 
 - **Don't** replace the upright editing spindle with a circular camera lens shutter (`ShotKit`), a contact sheet (`Calotype`), or a CRT television (`Videodyne`).
 - **Don't** add cloud upload icons or network globes (`ClipSpindle` is strictly local-first and opens no network connections of its own).
 
+## Where the icon set is used
+
+One surface, and only one: the browser tab of the local page (`gui/index.html` serves
+`favicon.svg`). There is no desktop app, so there is no tray or window icon and no `.ico`; there
+is no installable web app, so there is no PWA manifest and no `192` or `256` PNG that a manifest
+would name. The `512` PNG is the store-and-press asset and `social-card.png` is the link preview,
+not install icons. When a desktop shell or a manifest lands, the `.ico` and the PNG ladder land
+with it - until then they would be files nothing loads.
+
+## Screenshots
+
+[`docs/screenshots/desktop.png`](../screenshots/desktop.png) is `1440x900` and
+[`docs/screenshots/mobile.png`](../screenshots/mobile.png) is `390x844`, both taken from
+`node gui/server.js <project> --port <n>` against the `product-ad` template with a headless Chrome
+at those window sizes, on 2026-12-31. They are the real page, not a mock: the project name, its
+scene count, its settings table and the job panel are what the server rendered. Re-take them after
+a change to `gui/`; `art-baseline-check` fails when a repo with a UI surface has none.
+
 ## Canonical Assets
 
 - [`mark.svg`](mark.svg) — Primary vector mark (`512x512` viewBox, transparent outside tile)
