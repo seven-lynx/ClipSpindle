@@ -8,32 +8,23 @@
   MUST statements and a Verification row each, Risks with a timebox, Done, First slice, and a
   `## Roadmap` block with one bullet per remaining release-readiness row. A stranger cloning this
   repository had no product brief at all: the plan lived in a directory git excludes. The local
-  plan links to it instead of copying it, and `README.md` points at it. `test/citations.test.js`
-  holds the brief to its headings and the link.
-- **pending** · 2026-12-31 · 61-the-gate-skips-what-a-clone-has-not-got: the gate skips what a clone
-  has not got - the tests that read the maintainer's step record now say so and skip, the way a
-  missing `ffmpeg` skips, instead of failing in every clone, and the scaffold refusal in
-  `test/package.test.js` builds its own page so a clone still proves it. Two other checks that could
-  not ask were red on every push for the same reason: `scripts/release-check.mjs` read a `gh` that
-  answers "gh auth login" as the fact `origin has no v0.1.0`, and
-  `.github/pull_request_template.md` was tracked in letters only a filesystem that folds case could
-  find. A clean clone of `main` printed `772 tests, 769 pass, 3 fail`; after this it prints
-  `772 tests, 769 pass, 0 fail, 3 skipped`, and the maintainer's tree prints `773 pass, 0 skipped`.
-  The README's "what a green run does not prove" gained the row that names both files. Proved by
-  `test/package.test.js`, `test/reliability.test.js` and `test/release.test.js`.
+  plan links to it instead of copying it, and `README.md` points at it. Proved by
+  `test/citations.test.js`.
+
+- **3aa4185** · 2026-12-31 · Merge pull request #62: the gate skips what a clone has not got - the
+  subject is `Merge pull request #62 from seven-lynx/fix/61-the-gate-skips-what-a-clone-has-not-
+  got`, the merge that un-reds `The gate` on both runners. Proved by `test/changelog.test.js`.
+
 - **1970ef1** · 2026-12-31 · Merge pull request #60: the release exists on origin - the subject is
   `Merge pull request #60 from seven-lynx/feat/48-the-release-exists-on-origin`, the merge that
-  landed segment 48's last five steps, recorded here because a merge commit's subject is not one a
-  step wrote. Proved by `test/changelog.test.js`.
+  landed segment 48. Proved by `test/changelog.test.js`.
 
-- **4d07a75** · 2026-12-31 · 61-the-gate-skips-what-a-clone-has-not-got: the gate skips what a clone
-  has not got - the two tests that read the maintainer's step record now say so and skip, the way
-  a missing `ffmpeg` skips, instead of failing in every clone; the scaffold refusal in
-  `test/package.test.js` builds its own page, so a clone still proves it. A clean clone of `main`
-  printed `772 tests, 769 pass, 3 fail`; after this it prints `772 tests, 769 pass, 0 fail,
-  3 skipped`, and the maintainer's tree still prints `772 pass, 0 skipped`. The README's "what a
-  green run does not prove" gained the row that names both files. Proved by `test/package.test.js`
-  and `test/reliability.test.js`.
+- **d256c23** · 2026-12-31 · 61-the-gate-skips-what-a-clone-has-not-got: the gate skips what a clone
+  has not got - the tests that read the maintainer step record skip with a reason when it is absent;
+  `scripts/release-check.mjs` reads a `gh` that answers "gh auth login" as the absence it is, not
+  as `origin has no v0.1.0`; and `.github/pull_request_template.md` is tracked in the lowercase
+  letters the test and GitHub both read it by. Proved by `test/package.test.js`,
+  `test/reliability.test.js` and `test/release.test.js`.
 
 ### The release that exists on origin
 
@@ -986,7 +977,6 @@
   film meets before anything is written. Its tree is the tree the branch already had; the delivery
   added a parent rather than a file. Proved by `test/changelog.test.js`.
 
-
 - **1b716c9** · 2026-12-20 · Refuse a script that cannot be a film — the reader now decides what a
   script cannot be before anything is written. A file with no `##` heading at all is refused in a
   sentence carrying the lines it read, so an empty file and one whose headings are a level short are
@@ -1001,7 +991,6 @@
   already answers with exit `1` and no file on disk. Proved by `test/planner.test.js`, which holds
   both sides of the bound - `300` is a scene a film holds, `301` is not - and runs each refusal
   through `plan --script` to read its exit code and the empty tree it left.
-
 
 - **fa9b518** · 2026-12-20 · Say where the words came from — a storyboard now records what planned
   it. `plan` writes `source` with the file it read and the kind of input it was - `brief.md` and
@@ -1069,7 +1058,6 @@
   tell-apart — the merge that put the held machine's exit code on `main`. Its tree is the tree the
   branch already had: the delivery added a parent rather than a file, and the entry for the step
   beside this one was written before it. Proved by `test/changelog.test.js`.
-
 
 - **0fdb06e** · 2026-12-20 · A held machine has its own exit code — `src/profiles.js` gains
   `SlotHeldError`, raised by the one refusal `acquireSlot` makes when `jobs/gpu.lock` names another
@@ -1192,7 +1180,6 @@
   merge commit rather than a squash because a squash rewrites the hashes `94557a5` and `09020d8`
   claim in this file, and its own entry is written after it rather than in it. Proved by
   `test/changelog.test.js`.
-
 
 - **f14ba6a** · 2026-12-19 · Update the published progress badge — the badge script folds segment
   41's five landed steps into 24 of 41, and `docs/platforms.json` plus the two rendered SVGs under
@@ -1571,7 +1558,6 @@
   file whose only job is to describe work. This one names it after the step, stamps `6d5abdf`
   beside it, and records this commit. `CHANGELOG.md`. Proved by `test/changelog.test.js`.
 
-
 - **6d5abdf** · 2026-12-05 · The suite says what it does not run — the README said what the suite is
   and never what a green run leaves unproven, so a reader deciding whether to trust one had to read
   the headers of twenty-odd test files to find out, and a reader does not. It is a list now, each
@@ -1582,7 +1568,6 @@
   is not named, so the list cannot drift behind the suite that made it true. It caught its own
   first draft: three files skip, not the two the step's prose implied. `README.md`,
   `test/package.test.js`. Proved by `test/package.test.js`.
-
 
 - **609f3fd** · 2026-12-05 · Run the renderer once on a fixture film — every test of a render read
   the argv the renderer would be handed, because the renderer was a script the test wrote: real
@@ -1597,7 +1582,6 @@
   `docs/formats.md` states which half proves what. `test/fixtures.test.js`,
   `docs/formats.md`, `.github/workflows/ci.yml`. Proved by `test/fixtures.test.js`.
 
-
 - **5e93601** · 2026-12-05 · Ask a better question — a report arrives as "it does not work", and
   the two facts that would make it answerable are the version and the command the person has
   already run to find the fault. The repository asked for neither, so the first round of every
@@ -1610,7 +1594,6 @@
   `.github/ISSUE_TEMPLATE/feature_request.yml`, `.github/ISSUE_TEMPLATE/config.yml`,
   `test/package.test.js`. Proved by `test/package.test.js`.
 
-
 - **42b1812** · 2026-12-05 · Say how to report a hole — the tool runs a project's media through
   `ffmpeg` and serves a page over the same functions the command line calls, and a person who
   finds a way past that had nowhere to send it but a public issue, where a usable report is a
@@ -1621,7 +1604,6 @@
   for. It says what an answer looks like and by when. `README.md` points at it in the requirements,
   before the install step, because a policy nobody links is one nobody reads. `SECURITY.md`,
   `README.md`, `test/package.test.js`. Proved by `test/package.test.js`.
-
 
 - **2c97e61** · 2026-12-05 · Run the suite on every push — `npm test` is the one check between a
   change and `main`, and it ran when somebody remembered to run it: the README already promised
@@ -1635,12 +1617,10 @@
   starts depending on one machine. `.github/workflows/ci.yml`, `test/package.test.js`.
   Proved by `test/package.test.js`.
 
-
 - **e433cf2** · 2026-12-05 · Wrap the delivery entry at the house line length — three lines of the
   entry below ran past a hundred columns, which `test/changelog.test.js` reads as a failure, so the
   segment gate stopped on a file whose only job is to describe work. This one reflows them, and
   stamps `02ffe95` beside them in the same commit. Proved by `test/changelog.test.js`.
-
 
 - **02ffe95** · 2026-12-05 · The delivery measures its own film — the record's frame, rate and
   length were the plan's arithmetic, so an encoder that ran out of room or a graph that dropped a
@@ -1655,7 +1635,6 @@
   `test/validate.test.js`, `test/formats.test.js`, `test/cli.test.js`. Proved by
   `test/render.test.js` and `test/validate.test.js`.
 
-
 - **e87d811** · 2026-12-05 · Export the shape the project states — a delivery that named no format
   followed `DEFAULT_FORMAT`, so a project stating `4:5` was delivered as `9:16` while `preview` of
   the same project was `4:5`: two commands describing one film in two shapes, and neither saying so.
@@ -1665,7 +1644,6 @@
   case, because the YAML subset has no form for a `null` and the shape is stated once in
   `aspect_ratio`; `--json` still reports `"format": null`. `src/export.js`, `bin/clipspindle.js`,
   `docs/formats.md`. Proved by `test/formats.test.js` and `test/render.test.js`.
-
 
 - **6ba9a60** · 2026-12-05 · Give the step its entry, and stamp the one before — recording a step
   runs its `Verify:` and lands the work in the same command, so the commit carrying segment 16's
@@ -1764,7 +1742,6 @@
   gives the column its truer name - the section its header answers to, paid or still owed - so
   a retired citation fails the suite. Comment text only: no behaviour changes. Proved by
   `test/formats.test.js` and `test/package.test.js`.
-
 
 - **5f81f97** · 2026-12-04 · Say what the doc states — five headers stopped calling a debt the doc
   has paid, and kept the ones that are still debts. `src/project.js` no longer says
@@ -2313,7 +2290,6 @@
   `test/overlays.test.js`, which asserts the measured budget and the fitting lines against a face on
   the machine and the estimate on every machine, and `test/render.test.js`, which asserts that a
   film's cues are wrapped to the face its kit names.
-
 
 - **bad988d** · 2026-12-04 · Merge pull request #5 from seven-lynx/feat/variation-mode — the merge
   that landed the last slice in `main`, which reached this branch with the rebase and is a commit
