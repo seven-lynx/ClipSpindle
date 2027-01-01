@@ -597,7 +597,19 @@ test('the retro checker runs as a command over this tree', (t) => {
 // its closure, and every row is a command that could not start rather than a work that was never
 // there; `scripts/verify-lint.mjs` refuses the three shapes this tree's own rows name.
 
+/**
+ * The show is a maintainer's local record, excluded from git on purpose, so a clone never has it.
+ * The two tests that read it skip for that reason rather than fail, the way a missing `ffmpeg`
+ * skips, and the reason says what the clone can still prove: every tracked test file.
+ */
+function showIsPresent(t) {
+  if (existsSync(join(ROOT, '.rundown'))) return true;
+  t.skip('no local step record in this clone, so the pages are unread and the tracked tests stand as the proof');
+  return false;
+}
+
 test('every Verify: line in the show can start, and a climb out of the tree is refused', (t) => {
+  if (!showIsPresent(t)) return;
   const show = pages(join(ROOT, '.rundown'));
   assert.ok(show.length > 100, `the show carries the step pages: ${show.length}`);
   const green = checkVerifies(show);
@@ -620,6 +632,7 @@ test('every Verify: line in the show can start, and a climb out of the tree is r
 });
 
 test('the verify linter runs as a command over this show', (t) => {
+  if (!showIsPresent(t)) return;
   const ok = spawnSync(process.execPath, [join(ROOT, 'scripts', 'verify-lint.mjs')], { cwd: ROOT, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);
   assert.match(ok.stdout, /^ok\s+\d+ Verify: line\(s\) over \d+ step page\(s\) can start$/m);

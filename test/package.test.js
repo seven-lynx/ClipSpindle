@@ -780,34 +780,50 @@ test('a named tools directory that goes red is an exit, not a crash', (t) => {
 // Nothing refused it, so a slice could close on "the observable that means this slice is finished",
 // which is the `claim` class in a page rather than in a report. `gate --segment` reads the page and
 // quotes the bullet it accepted.
+//
+// The page this test reads is the show, a maintainer's local record excluded from git on purpose, so
+// a clone never has it. The half that reads the real page skips for that reason; the half that
+// refuses the scaffold sentence builds its own page, so it runs everywhere.
+const SCAFFOLD = [
+  '# 55-a-slice',
+  '',
+  'Owns: the definition of done.',
+  '',
+  '## Definition of done',
+  '',
+  '- the observable that means this slice is finished',
+  '',
+].join('\n');
 
 test('a segment close reads the Definition of done, and refuses the scaffold sentence', (t) => {
-  const ok = spawnSync(process.execPath, [join(ROOT, 'scripts', 'gate.mjs'), '--segment', '54-the-recurrence-is-gated'], {
-    cwd: ROOT,
-    encoding: 'utf8',
-    timeout: 120000,
-  });
-  const out = `${ok.stdout}${ok.stderr}`;
-  assert.equal(ok.status, 0, `this slice's own page closes:\n${out}`);
-  assert.match(out, /^segment\s+54-the-recurrence-is-gated: \d+ bullet\(s\) read/m, 'and says how many it read');
-  const page = readFileSync(join(ROOT, '.rundown', 'segments', '54-the-recurrence-is-gated', 'segment.md'), 'utf8');
-  const firstBullet = page
-    .split('## Definition of done')[1]
-    .split(/\r?\n\s*\r?\n/)[1]
-    .replace(/^\s*-\s+/, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-  assert.ok(
-    out.replace(/\s+/g, ' ').includes(firstBullet.slice(0, 60)),
-    `the first bullet is quoted back:\n${out}`,
-  );
+  const page = join(ROOT, '.rundown', 'segments', '54-the-recurrence-is-gated', 'segment.md');
+  if (existsSync(page)) {
+    const ok = spawnSync(process.execPath, [join(ROOT, 'scripts', 'gate.mjs'), '--segment', '54-the-recurrence-is-gated'], {
+      cwd: ROOT,
+      encoding: 'utf8',
+      timeout: 120000,
+    });
+    const out = `${ok.stdout}${ok.stderr}`;
+    assert.equal(ok.status, 0, `this slice's own page closes:\n${out}`);
+    assert.match(out, /^segment\s+54-the-recurrence-is-gated: \d+ bullet\(s\) read/m, 'and says how many it read');
+    const firstBullet = readFileSync(page, 'utf8')
+      .split('## Definition of done')[1]
+      .split(/\r?\n\s*\r?\n/)[1]
+      .replace(/^\s*-\s+/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    assert.ok(
+      out.replace(/\s+/g, ' ').includes(firstBullet.slice(0, 60)),
+      `the first bullet is quoted back:\n${out}`,
+    );
+  } else {
+    t.skip('no local step record in this clone, so the real segment page is unread');
+  }
 
   const dir = mkdtempSync(join(tmpdir(), 'clipspindle-segments-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, '55-a-slice'), { recursive: true });
-  const scaffold = readFileSync('.rundown/segments/54-the-recurrence-is-gated/segment.md', 'utf8')
-    .replace(/## Definition of done[\s\S]*$/m, '## Definition of done\n\n- the observable that means this slice is finished\n');
-  writeFileSync(join(dir, '55-a-slice', 'segment.md'), scaffold);
+  writeFileSync(join(dir, '55-a-slice', 'segment.md'), SCAFFOLD);
 
   const no = spawnSync(
     process.execPath,

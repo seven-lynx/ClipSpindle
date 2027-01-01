@@ -2,6 +2,17 @@
 
 ### Cross-cutting
 
+- **pending** · 2026-12-31 · 61-the-gate-skips-what-a-clone-has-not-got: the gate skips what a clone
+  has not got - the two tests that read the maintainer's step record now say so and skip, the way
+  a missing `ffmpeg` skips, instead of failing in every clone; the scaffold refusal in
+  `test/package.test.js` builds its own page, so a clone still proves it. A clean clone of `main`
+  printed `772 tests, 769 pass, 3 fail`; after this it prints `772 tests, 769 pass, 0 fail,
+  3 skipped`, and the maintainer's tree still prints `772 pass, 0 skipped`. The README's "what a
+  green run does not prove" gained the row that names both files. Proved by `test/package.test.js`
+  and `test/reliability.test.js`.
+
+### The release that exists on origin
+
 - **pending** · 2026-12-31 · 48-the-release-exists-on-origin/05-the-release-reads-back: the release
   is read, not asserted - `scripts/release-check.mjs` prints five lines, three a file can settle and
   two only origin can: the tag it carries and the page for it. A clone with no `gh` reports those
