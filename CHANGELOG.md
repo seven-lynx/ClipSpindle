@@ -2,6 +2,14 @@
 
 ### Cross-cutting
 
+- **pending** · 2026-12-31 · 62-the-brief-is-published: the brief is published - `PLAN.md` at the
+  root is tracked, one page, and carries User, Problem, Appetite (proposed, owner to confirm),
+  Non-goals with a reason on each, Data with retention and deletion, Interfaces with four `req-N`
+  MUST statements and a Verification row each, Risks with a timebox, Done, First slice, and a
+  `## Roadmap` block with one bullet per remaining release-readiness row. A stranger cloning this
+  repository had no product brief at all: the plan lived in a directory git excludes. The local
+  plan links to it instead of copying it, and `README.md` points at it. `test/citations.test.js`
+  holds the brief to its headings and the link.
 - **pending** · 2026-12-31 · 61-the-gate-skips-what-a-clone-has-not-got: the gate skips what a clone
   has not got - the tests that read the maintainer's step record now say so and skip, the way a
   missing `ffmpeg` skips, instead of failing in every clone, and the scaffold refusal in

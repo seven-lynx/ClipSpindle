@@ -124,3 +124,17 @@ test('a Verify refusal is one line a script can read', () => {
   assert.ok(bad.line.startsWith('no seg/01: '), 'and the line opens with the id it refused');
   assert.match(bad.line, /backtick/, 'and says which character stopped it');
 });
+
+// A stranger cloning this repository meets no product brief at all until it is published: the plan
+// lived in a directory git excludes, so the first thing a reader needs was the one thing the tree
+// did not carry. `PLAN.md` is that brief, tracked, at the root, and the README points at it.
+test('the product brief is tracked at the root, and the README points at it', () => {
+  assert.ok(existsSync(`${ROOT}${path.sep}PLAN.md`), 'PLAN.md is at the root');
+  const brief = read('PLAN.md');
+  for (const heading of ['Non-goals', 'Done', 'Verification', 'First slice', 'Roadmap']) {
+    assert.match(brief, new RegExp(`^## ${heading}$`, 'm'), `the brief carries ## ${heading}`);
+  }
+  assert.match(brief, /^User:\s*\S/m, 'the User line names one person rather than a category');
+  assert.match(brief, /^Problem:\s*\S/m, 'the Problem line states the complaint');
+  assert.match(read('README.md'), /\]\(PLAN\.md\)/, 'the README links the brief');
+});

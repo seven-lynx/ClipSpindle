@@ -12,6 +12,8 @@ footage that already exists, or a title card the tool draws.
 **Core idea:** ClipSpindle manages the production workflow; generation models are replaceable
 components within it.
 
+The brief - who it is for, what it refuses to be, and what is still owed - is [`PLAN.md`](PLAN.md).
+
 ## What a project is
 
 A project is a directory of text, plus the media the text names - not a rendered video with a
