@@ -2,7 +2,29 @@
 
 ### Cross-cutting
 
-- **pending** · 2026-12-31 · 65-the-page-has-its-picture: the page has its picture -
+- **pending** · 2027-01-01 · 55-the-show-names-its-slices/01-record-the-unrecorded-merges: record
+  the three merges the changelog has not got - `CHANGELOG.md` records the merge commits that
+  carried PRs 63, 64 and 65, so the changelog gate exits 0 again, and the stamped hash
+  `f635aa3` fills a slot still pending when this commit began. The entries the three branches
+  wrote describe the work; these three name the merges that landed it. Proved by
+  `test/package.test.js` and `test/changelog.test.js`.
+
+- **b107f58** · 2026-12-31 · Merge pull request #65: the page has its picture - the subject is
+  `Merge pull request #65 from seven-lynx/docs/65-the-page-has-its-picture`, the merge that
+  landed the two page screenshots, the branding note and the header test that reads them.
+  Proved by `test/changelog.test.js`.
+
+- **598434f** · 2026-12-31 · Merge pull request #64: the docs say what it prints - the subject is
+  `Merge pull request #64 from seven-lynx/docs/64-the-docs-say-what-it-prints`, the merge that
+  put the strings `assemble` and `preview` really print into `README.md` and the v0.1.0 release
+  notes, and dropped "Added since the tag" from them. Proved by `test/changelog.test.js`.
+
+- **751f35c** · 2026-12-31 · Merge pull request #63: the roadmap carries what is owed - the
+  subject is `Merge pull request #63 from seven-lynx/docs/62-the-brief-is-published`, the merge
+  that made `PLAN.md` name each remaining release-readiness row once and added the test that
+  fails when one stops being named. Proved by `test/changelog.test.js`.
+
+- **f635aa3** · 2026-12-31 · 65-the-page-has-its-picture: the page has its picture -
   `docs/branding/` names the icon set's one surface (the browser tab) and why there is no
   `.ico` and no manifest,
   and `docs/screenshots/desktop.png` (1440x900) and `mobile.png` (390x844) are the real page,
